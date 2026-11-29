@@ -45,7 +45,7 @@ class MemberInfolist
                         ImageEntry::make('photo')
                             ->hiddenLabel()
                             ->defaultImageUrl(fn (Member $record): string => 'https://ui-avatars.com/api/?background=000&color=fff&name='.$record->name)
-                            ->size(180)
+                            ->imageSize(180)
                             ->circular()
                             ->columnSpan(1),
                         Group::make()

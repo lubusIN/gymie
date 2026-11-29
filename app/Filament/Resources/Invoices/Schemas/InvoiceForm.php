@@ -54,7 +54,7 @@ class InvoiceForm
                                     )),
                                 Select::make('subscription_id')
                                     ->label(__('app.fields.subscription'))
-                                    ->reactive()
+                                    ->live()
                                     ->relationship(
                                         name: 'subscription',
                                         titleAttribute: 'id',
@@ -103,15 +103,15 @@ class InvoiceForm
                                 DatePicker::make('date')
                                     ->label(__('app.fields.date'))
                                     ->required()
-                                    ->reactive()
+                                    ->live()
                                     ->default(now()),
                                 DatePicker::make('due_date')
                                     ->label(__('app.fields.due_date'))
                                     ->required()
-                                    ->reactive(),
+                                    ->live(),
                                 DiscountSelect::make('discount')
                                     ->native(false)
-                                    ->reactive()
+                                    ->live()
                                     ->afterStateUpdated(
                                         function (Get $get, Set $set) {
                                             $fee = self::floatState($get, 'subscription_fee');

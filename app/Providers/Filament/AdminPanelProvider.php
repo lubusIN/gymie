@@ -162,7 +162,7 @@ class AdminPanelProvider extends PanelProvider
                 NavigationItem::make(__('app.navigation.dashboard'))
                     ->icon('heroicon-o-chart-bar')
                     ->url(fn () => Dashboard::getUrl())
-                    ->isActiveWhen(fn () => request()->routeIs('filament.admin.pages.dashboard'))
+                    ->activeWhen(fn () => request()->routeIs('filament.admin.pages.dashboard'))
             );
     }
 

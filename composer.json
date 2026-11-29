@@ -21,6 +21,7 @@
         "spatie/laravel-query-builder": "^6.4"
     },
     "require-dev": {
+        "baer-software/larabeacon": "^3.6",
         "dedoc/scramble": "^0.13",
         "fakerphp/faker": "^1.23",
         "laravel/pail": "^1.2.2",

@@ -133,7 +133,7 @@ class Settings extends Page implements HasForms
                                     ->native(false)
                                     ->label(__('app.settings.fields.financial_year_start'))
                                     ->helperText('Rounded to the first day of that month.')
-                                    ->reactive()
+                                    ->live()
                                     ->afterStateUpdated(function (?string $state, callable $set): void {
                                         if (filled($state)) {
                                             $start = Carbon::parse($state)
@@ -170,7 +170,7 @@ class Settings extends Page implements HasForms
                                     ->label(__('app.settings.fields.country'))
                                     ->options(Helpers::getCountries())
                                     ->searchable()
-                                    ->reactive()
+                                    ->live()
                                     ->afterStateUpdated(fn($state, callable $set) => [
                                         $set('general.state', null),
                                         $set('general.city', null),
@@ -179,12 +179,12 @@ class Settings extends Page implements HasForms
                                     ->label(__('app.settings.fields.state'))
                                     ->options(fn($get) => Helpers::getStates($get('general.country')))
                                     ->searchable()
-                                    ->reactive(),
+                                    ->live(),
                                 Select::make('general.city')
                                     ->label(__('app.settings.fields.city'))
                                     ->options(fn($get) => Helpers::getCities($get('general.state')))
                                     ->searchable()
-                                    ->reactive(),
+                                    ->live(),
                                 TextInput::make('general.zip')
                                     ->label(__('app.settings.fields.zip'))
                                     ->maxLength(10),

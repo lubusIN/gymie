@@ -77,7 +77,7 @@ class InvoiceTable
             ])
             ->filters([
                 Filter::make('date')
-                    ->schema([
+                    ->form([
                         DatePicker::make('date_from')->label(__('app.fields.date_from')),
                         DatePicker::make('date_to')->label(__('app.fields.date_to')),
                     ])
@@ -186,7 +186,7 @@ class InvoiceTable
                                     ->label(__('app.fields.amount_with_currency', ['currency' => Helpers::getCurrencyCode()]))
                                     ->required()
                                     ->numeric()
-                                    ->reactive()
+                                    ->live()
                                     ->default(fn (Invoice $record): float => (float) ($record->due_amount ?? 0))
                                     ->placeholder(__('app.placeholders.enter_amount'))
                                     ->validationAttribute('amount')

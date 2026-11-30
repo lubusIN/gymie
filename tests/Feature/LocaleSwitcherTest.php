@@ -2,6 +2,7 @@
 
 use App\Contracts\SettingsRepository;
 use App\Filament\Livewire\LocaleSwitcher;
+use Filament\Notifications\Notification;
 use Livewire\Livewire;
 
 it('persists the selected locale in settings', function (): void {
@@ -47,7 +48,7 @@ it('persists the selected locale in settings', function (): void {
         ->assertSet('locale', 'fr');
 
     expect(data_get($repository->lastPut, 'general.locale'))->toBe('fr');
-    expect(session('filament.notifications.0.title'))->toBe('Langue mise à jour');
+    Notification::assertNotified('Langue mise à jour');
 });
 
 it('ignores unsupported locales', function (): void {

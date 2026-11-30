@@ -87,6 +87,12 @@ jobs:
           coverage: none
           tools: composer:v2
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+
       - name: Install PHP dependencies
         run: composer install --no-interaction --prefer-dist --optimize-autoloader
 
@@ -94,6 +100,11 @@ jobs:
         run: |
           cp .env.example .env
           php artisan key:generate --no-interaction
+
+      - name: Build frontend assets
+        run: |
+          npm ci
+          npm run build
 
       - name: Run tests
         run: php artisan test --compact

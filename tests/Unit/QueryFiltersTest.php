@@ -26,7 +26,9 @@ it('uses direct comparisons for indexed date-only filters', function (): void {
 
     QueryFilters::applyIndexFilters($query, $request, 'invoices');
 
+    $dateColumn = $query->getQuery()->getGrammar()->wrap('date');
+
     expect($query->toSql())
-        ->toContain('"date" = ?')
+        ->toContain("{$dateColumn} = ?")
         ->not->toContain('strftime');
 });

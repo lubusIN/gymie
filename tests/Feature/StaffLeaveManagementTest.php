@@ -247,17 +247,23 @@ it('shows only actions valid for each leave state even to super admins', functio
     Livewire::test(ListStaffLeaves::class)
         ->assertTableActionVisible('approve', $pendingLeave)
         ->assertTableActionVisible('reject', $pendingLeave)
-        ->assertTableActionHidden('cancel_leave', $pendingLeave)
+        ->assertTableActionHidden('cancel_leave', $pendingLeave);
+
+    Livewire::test(ListStaffLeaves::class)
         ->assertTableActionHidden('approve', $approvedLeave)
         ->assertTableActionHidden('reject', $approvedLeave)
         ->assertTableActionVisible('cancel_leave', $approvedLeave)
         ->assertTableActionHidden('edit', $approvedLeave)
-        ->assertTableActionHidden('delete', $approvedLeave)
+        ->assertTableActionHidden('delete', $approvedLeave);
+
+    Livewire::test(ListStaffLeaves::class)
         ->assertTableActionHidden('approve', $rejectedLeave)
         ->assertTableActionHidden('reject', $rejectedLeave)
         ->assertTableActionHidden('cancel_leave', $rejectedLeave)
         ->assertTableActionHidden('edit', $rejectedLeave)
-        ->assertTableActionHidden('delete', $rejectedLeave)
+        ->assertTableActionHidden('delete', $rejectedLeave);
+
+    Livewire::test(ListStaffLeaves::class)
         ->assertTableActionHidden('approve', $cancelledLeave)
         ->assertTableActionHidden('reject', $cancelledLeave)
         ->assertTableActionHidden('cancel_leave', $cancelledLeave)

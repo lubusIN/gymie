@@ -1,0 +1,54 @@
+
+name: Manage Playground workspace
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        type: choice
+        options: [prepare, retention, publish]
+        default: prepare
+      preparation_run:
+        description: Successful preparation run ID
+        type: string
+      archive_sha256:
+        description: Reviewed workspace archive digest
+        type: string
+      active_release:
+        description: Verified active release key for retention
+        type: string
+      dry_run:
+        description: Report without changing releases
+        type: boolean
+        default: true
+      retain:
+        description: Retention target (0 disables cleanup)
+        type: number
+        default: 3
+      plan_sha256:
+        description: Reviewed retention plan digest
+        type: string
+
+permissions: {}
+
+jobs:
+  prepare:
+    if: inputs.operation == 'prepare'
+    permissions:
+      contents: read
+    uses: lubusIN/laravel-playground/.github/workflows/prebuilt-workspace.yml@364da5c5304cc959de07926f9e344698cd251534
+
+  releases:
+    if: inputs.operation != 'prepare'
+    permissions:
+      contents: write
+      actions: read
+    uses: lubusIN/laravel-playground/.github/workflows/prebuilt-release.yml@364da5c5304cc959de07926f9e344698cd251534
+    with:
+      operation: ${{ inputs.operation }}
+      dry_run: ${{ inputs.dry_run }}
+      preparation_run: ${{ inputs.preparation_run }}
+      archive_sha256: ${{ inputs.archive_sha256 }}
+      active_release: ${{ inputs.active_release }}
+      retain: ${{ inputs.retain }}
+      plan_sha256: ${{ inputs.plan_sha256 }}

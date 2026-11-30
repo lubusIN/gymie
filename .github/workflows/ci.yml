@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - 3.x
+      - review/online-payment-integration
 
 permissions:
   contents: read

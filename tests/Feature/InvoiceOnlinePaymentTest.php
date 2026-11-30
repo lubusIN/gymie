@@ -72,6 +72,12 @@ it('rejects mixed payment modes and limits checkout to supported currencies', fu
     expect($configuration->canAcceptOnlinePayments())->toBeFalse();
 });
 
+it('does not allow checkout when standalone payments are disabled', function (): void {
+    config()->set('payments.standalone_enabled', false);
+
+    expect(app(OnlinePaymentConfiguration::class)->canAcceptOnlinePayments())->toBeFalse();
+});
+
 it('shows only a valid signed payment link for an outstanding invoice', function (): void {
     $invoice = payableInvoice();
     $paymentLink = app(InvoiceCheckoutService::class)->paymentLink($invoice);

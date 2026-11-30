@@ -17,7 +17,8 @@ final readonly class OnlinePaymentConfiguration
     /** Determine whether the gym owner has enabled online invoice payments. */
     public function isEnabled(): bool
     {
-        return (bool) data_get($this->settings->get(), 'payments.enable_online_payments', false);
+        return (bool) config('payments.standalone_enabled', true)
+            && (bool) data_get($this->settings->get(), 'payments.enable_online_payments', false);
     }
 
     /** Return the single gateway selected for this installation. */

@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'standalone_enabled' => (bool) env('GYMIE_STANDALONE_PAYMENTS_ENABLED', true),
     'provider' => env('GYMIE_PAYMENT_PROVIDER', 'stripe'),
     'mode' => env('GYMIE_PAYMENT_MODE'),
     'provider_accounts' => [

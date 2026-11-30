@@ -6,8 +6,11 @@ use App\Models\Attendance;
 use App\Models\Enquiry;
 use App\Models\Expense;
 use App\Models\Invoice;
+use App\Models\InvoicePaymentAttempt;
 use App\Models\InvoiceTransaction;
 use App\Models\Member;
+use App\Models\PaymentReconciliationException;
+use App\Models\PaymentRefund;
 use App\Models\Plan;
 use App\Models\Service;
 use App\Models\StaffActivity;
@@ -28,6 +31,9 @@ class StaffActivityObserver
         Subscription::class => ['renewed_from_subscription_id', 'member_id', 'plan_id', 'start_date', 'end_date', 'status'],
         Invoice::class => ['number', 'subscription_id', 'date', 'due_date', 'payment_method', 'status', 'tax', 'discount', 'discount_amount', 'paid_amount', 'total_amount', 'due_amount', 'subscription_fee'],
         InvoiceTransaction::class => ['invoice_id', 'type', 'amount', 'occurred_at', 'payment_method', 'reference_id'],
+        InvoicePaymentAttempt::class => ['invoice_id', 'provider', 'status', 'amount_minor', 'currency', 'received_amount_minor', 'received_currency', 'failure_reason', 'reviewed_by', 'review_note'],
+        PaymentReconciliationException::class => ['invoice_id', 'invoice_payment_attempt_id', 'reason_code', 'status', 'resolved_by', 'resolved_at', 'resolution_note'],
+        PaymentRefund::class => ['invoice_id', 'payment_id', 'provider', 'provider_refund_id', 'amount_minor', 'currency', 'status', 'reason', 'failure_code'],
         Expense::class => ['name', 'amount', 'date', 'due_date', 'paid_at', 'category', 'status', 'vendor', 'payment_method', 'payment_reference'],
         Attendance::class => ['member_id', 'subscription_id', 'checked_in_by_id', 'checked_in_at'],
         StaffAttendance::class => ['staff_id', 'checked_in_by_id', 'checked_in_at'],

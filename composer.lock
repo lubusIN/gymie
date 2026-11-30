@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "9bc55e0dfae9c28aa86bfc28f481c8a0",
+    "content-hash": "0798ae23da30889ebd45fbfb5a2b8201",
     "packages": [
         {
             "name": "anourvalar/eloquent-serialize",
@@ -2636,6 +2636,78 @@
                 }
             ],
             "time": "2026-08-24T17:13:02+00:00"
+        },
+        {
+            "name": "gymie/payment-gateways",
+            "version": "v0.2.0-alpha.1",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/lubusIN/gymie-payment-gateways-public.git",
+                "reference": "70cf826f37c52482ac71cdd71856a7943985ec35"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/lubusIN/gymie-payment-gateways-public/zipball/70cf826f37c52482ac71cdd71856a7943985ec35",
+                "reference": "70cf826f37c52482ac71cdd71856a7943985ec35",
+                "shasum": ""
+            },
+            "require": {
+                "illuminate/contracts": "^12.0 || ^13.0",
+                "illuminate/http": "^12.0 || ^13.0",
+                "illuminate/support": "^12.0 || ^13.0",
+                "php": "^8.4"
+            },
+            "require-dev": {
+                "larastan/larastan": "^3.9",
+                "laravel/pint": "^1.13",
+                "orchestra/testbench": "^11.0",
+                "pestphp/pest": "^4.0",
+                "pestphp/pest-plugin-laravel": "^4.0"
+            },
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Gymie\\PaymentGateways\\PaymentGatewaysServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Gymie\\PaymentGateways\\": "src/"
+                }
+            },
+            "autoload-dev": {
+                "psr-4": {
+                    "Gymie\\PaymentGateways\\Tests\\": "tests/"
+                }
+            },
+            "scripts": {
+                "analyse": [
+                    "phpstan analyse --memory-limit=1G --no-progress"
+                ],
+                "format": [
+                    "pint --format agent"
+                ],
+                "test": [
+                    "pest --compact"
+                ]
+            },
+            "license": [
+                "MIT"
+            ],
+            "description": "Reusable Stripe and Razorpay gateway infrastructure for Gymie.",
+            "support": {
+                "source": "https://github.com/lubusIN/gymie-payment-gateways-public/tree/v0.2.0-alpha.1",
+                "issues": "https://github.com/lubusIN/gymie-payment-gateways-public/issues"
+            },
+            "funding": [
+                {
+                    "type": "github",
+                    "url": "https://github.com/lubusIN"
+                }
+            ],
+            "time": "2026-11-30T13:47:52+00:00"
         },
         {
             "name": "kirschbaum-development/eloquent-power-joins",
@@ -13140,7 +13212,9 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {},
+    "stability-flags": {
+        "gymie/payment-gateways": 15
+    },
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {

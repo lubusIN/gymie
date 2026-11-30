@@ -35,6 +35,7 @@ class InvoiceIssuedMail extends Mailable
         public readonly string $memberName,
         public readonly ?string $note,
         public readonly string $pdfBytes,
+        public readonly ?string $paymentUrl = null,
     ) {}
 
     /**
@@ -66,6 +67,7 @@ class InvoiceIssuedMail extends Mailable
                 'memberName' => $this->memberName,
                 'messageBody' => $this->messageBody,
                 'note' => $this->note,
+                'paymentUrl' => $this->paymentUrl,
             ],
         );
     }

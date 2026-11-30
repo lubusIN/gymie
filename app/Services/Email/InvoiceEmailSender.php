@@ -15,6 +15,8 @@ use App\Services\Communication\CommunicationDeliveryTracker;
 use App\Services\Communication\CommunicationPreferenceService;
 use App\Services\Communication\CommunicationTemplateRenderer;
 use App\Services\Communication\EmailDeliveryContext;
+use App\Services\Payments\InvoiceCheckoutService;
+use App\Services\Payments\OnlinePaymentConfiguration;
 use App\Support\Data;
 use App\Support\Invoices\InvoiceDocument;
 use App\Support\Invoices\InvoicePdfRenderer;
@@ -31,6 +33,8 @@ final class InvoiceEmailSender
         private readonly CommunicationTemplateRenderer $templateRenderer,
         private readonly CommunicationDeliveryTracker $deliveryTracker,
         private readonly CommunicationPreferenceService $preferenceService,
+        private readonly InvoiceCheckoutService $checkoutService,
+        private readonly OnlinePaymentConfiguration $paymentConfiguration,
     ) {}
 
     /** Send an "invoice issued" email with its PDF attached. */
@@ -204,6 +208,7 @@ final class InvoiceEmailSender
                     memberName: $memberName,
                     note: $messageNote,
                     pdfBytes: $this->renderer->render($invoice),
+                    paymentUrl: $this->paymentUrl($invoice),
                 ));
 
                 $this->deliveryTracker->sent($deliveryId, $rendered['subject']);
@@ -302,6 +307,17 @@ final class InvoiceEmailSender
     {
         return (float) ($invoice->due_amount ?? 0) > 0
             && in_array($invoice->status?->value, ['issued', 'partial', 'overdue'], true);
+    }
+
+    /** Return a secure member-facing payment URL for any payable invoice. */
+    private function paymentUrl(Invoice $invoice): ?string
+    {
+        if (! $this->paymentConfiguration->canAcceptOnlinePayments()
+            || ! $this->hasOutstandingBalance($invoice)) {
+            return null;
+        }
+
+        return $this->checkoutService->paymentLink($invoice);
     }
 
     private function memberName(Invoice $invoice): string

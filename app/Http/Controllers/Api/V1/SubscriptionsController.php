@@ -69,6 +69,10 @@ class SubscriptionsController extends ApiController
         };
 
         $invoiceData = $data['invoice'] ?? null;
+        if (PaymentMethod::isOnline(Data::nullableString($invoiceData['payment_method'] ?? null))) {
+            $status = 'pending';
+        }
+
         unset($data['invoice'], $data['status'], $data['end_date'], $data['start_date']);
 
         $subscription = Subscription::create([

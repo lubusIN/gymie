@@ -11,11 +11,14 @@ use App\Support\Billing\InvoiceCalculator;
 use Carbon\Carbon;
 use Database\Factories\InvoiceFactory;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
@@ -36,6 +39,12 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string|null $subscription_fee
  * @property-read Subscription|null $subscription
  * @property-read Collection<int, InvoiceTransaction> $transactions
+ * @property-read Collection<int, InvoicePaymentAttempt> $paymentAttempts
+ * @property-read Collection<int, PaymentIntent> $paymentIntents
+ * @property-read Collection<int, PaymentAllocation> $paymentAllocations
+ * @property-read Collection<int, PaymentRefund> $paymentRefunds
+ * @property-read Collection<int, PaymentOutboxEvent> $paymentOutboxEvents
+ * @property-read InvoicePaymentAttempt|null $latestPaymentAttempt
  */
 #[ObservedBy(InvoiceObserver::class)]
 class Invoice extends Model
@@ -121,11 +130,88 @@ class Invoice extends Model
     }
 
     /**
+     * Get the online checkout attempts created for this invoice.
+     *
+     * @return HasMany<InvoicePaymentAttempt, $this>
+     */
+    public function paymentAttempts(): HasMany
+    {
+        return $this->hasMany(InvoicePaymentAttempt::class);
+    }
+
+    /** Get the logical online collection requests for this invoice. */
+    public function paymentIntents(): HasMany
+    {
+        return $this->hasMany(PaymentIntent::class);
+    }
+
+    /** Get confirmed provider funds assigned to this invoice. */
+    public function paymentAllocations(): HasMany
+    {
+        return $this->hasMany(PaymentAllocation::class);
+    }
+
+    /** Get provider refund requests made against payments allocated to this invoice. */
+    public function paymentRefunds(): HasMany
+    {
+        return $this->hasMany(PaymentRefund::class);
+    }
+
+    /** Get durable membership-fulfillment work created by this invoice's allocations. */
+    public function paymentOutboxEvents(): HasManyThrough
+    {
+        return $this->hasManyThrough(
+            PaymentOutboxEvent::class,
+            PaymentAllocation::class,
+            'invoice_id',
+            'aggregate_id',
+            'id',
+            'id',
+        )->where('payment_outbox_events.aggregate_type', 'payment_allocation');
+    }
+
+    /**
+     * Get the most recently created online payment attempt.
+     *
+     * @return HasOne<InvoicePaymentAttempt, $this>
+     */
+    public function latestPaymentAttempt(): HasOne
+    {
+        return $this->hasOne(InvoicePaymentAttempt::class)->latestOfMany();
+    }
+
+    /** Scope invoices whose payment or membership activation requires staff attention. */
+    public function scopeNeedsPaymentAttention(Builder $query): Builder
+    {
+        return $query->where(function (Builder $query): void {
+            $query->whereHas(
+                'paymentAttempts',
+                fn (Builder $query): Builder => $query->where('status', InvoicePaymentAttempt::StatusReview),
+            )->orWhereHas(
+                'paymentAttempts.reconciliationExceptions',
+                fn (Builder $query): Builder => $query->where('status', 'open'),
+            )->orWhereHas(
+                'paymentRefunds',
+                fn (Builder $query): Builder => $query
+                    ->where('status', PaymentRefund::StatusFailed)
+                    ->orWhere(function (Builder $query): void {
+                        $query->where('status', PaymentRefund::StatusPending)
+                            ->where('submitted_at', '<=', now()->subMinutes(15));
+                    }),
+            )->orWhereHas(
+                'paymentOutboxEvents',
+                fn (Builder $query): Builder => $query->where('state', 'failed'),
+            );
+        });
+    }
+
+    /**
      * Sync the invoice's paid_amount, due_amount, and status based on its transactions.
      */
     public function syncFromTransactions(): void
     {
         $previousStatus = $this->status?->value;
+        $previousDueAmount = (float) ($this->due_amount ?? 0);
         $paymentsTotal = (float) $this->transactions()
             ->where('type', 'payment')
             ->sum('amount');
@@ -152,6 +238,13 @@ class Invoice extends Model
 
         $this->refresh();
 
+        if (
+            abs($previousDueAmount - (float) ($this->due_amount ?? 0)) > 0.00001
+            || in_array($this->status?->value, ['cancelled', 'refund', 'paid'], true)
+        ) {
+            $this->expirePendingPaymentAttempts('invoice_balance_changed');
+        }
+
         $currentStatus = $this->status?->value;
 
         if ($previousStatus !== null && $previousStatus !== $currentStatus) {
@@ -164,6 +257,19 @@ class Invoice extends Model
                 $this->fireModelEvent('becameOverdue', false);
             }
         }
+    }
+
+    /** Prevent an outdated checkout from collecting a superseded invoice balance. */
+    private function expirePendingPaymentAttempts(string $reason): void
+    {
+        $this->paymentAttempts()
+            ->where('status', InvoicePaymentAttempt::StatusPending)
+            ->whereNull('completed_at')
+            ->update([
+                'status' => InvoicePaymentAttempt::StatusExpired,
+                'failed_at' => now(),
+                'failure_reason' => $reason,
+            ]);
     }
 
     /**

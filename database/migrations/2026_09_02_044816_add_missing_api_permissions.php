@@ -1,7 +1,7 @@
 <?php
 
-use Illuminate\Database\Migrations\Migration;
 use BezhanSalleh\FilamentShield\Support\Utils;
+use Illuminate\Database\Migrations\Migration;
 
 return new class extends Migration
 {
@@ -20,7 +20,7 @@ return new class extends Migration
         foreach ($permissions as $permission) {
             $permissionModel::firstOrCreate($permission);
         }
-        
+
         $roleModel = Utils::getRoleModel();
         $superAdmin = $roleModel::where('name', 'super_admin')->first();
         if ($superAdmin) {

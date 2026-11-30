@@ -12,6 +12,7 @@ use App\Support\Filament\HasDateRangeFilters;
 use App\Support\Filament\TableUi;
 use Filament\Actions\Action;
 use Filament\Pages\Dashboard\Concerns\HasFilters;
+use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 use Illuminate\Contracts\View\View;
@@ -65,7 +66,7 @@ class ListInvoices extends ListRecordsWithTableTabs
 
     public function getTabs(): array
     {
-        return TableUi::statusTabs(Invoice::class, [
+        $tabs = TableUi::statusTabs(Invoice::class, [
             Status::Issued,
             Status::Partial,
             Status::Overdue,
@@ -73,6 +74,17 @@ class ListInvoices extends ListRecordsWithTableTabs
             Status::Refund,
             Status::Cancelled,
         ], fn (Builder $query): Builder => $this->applyDateRangeToQuery($query));
+
+        $attentionQuery = $this->applyDateRangeToQuery(Invoice::query()->needsPaymentAttention());
+
+        $tabs['payment_issues'] = Tab::make(__('app.payments.needs_attention'))
+            ->badge($attentionQuery->count())
+            ->badgeColor('danger')
+            ->modifyQueryUsing(
+                fn (Builder $query): Builder => $query->needsPaymentAttention(),
+            );
+
+        return $tabs;
     }
 
     /** @return array<class-string> */

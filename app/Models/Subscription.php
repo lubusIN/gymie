@@ -7,6 +7,7 @@ use App\Enums\Status;
 use App\Enums\SubscriptionActivityType;
 use App\Observers\SubscriptionCommunicationObserver;
 use App\Support\AppConfig;
+use App\Support\Billing\PaymentMethod;
 use Carbon\CarbonInterface;
 use Database\Factories\SubscriptionFactory;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
@@ -21,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 use Spatie\Activitylog\Models\Activity;
 
 /**
@@ -81,7 +83,23 @@ class Subscription extends Model
         return $query
             ->where('start_date', '<=', $date->toDateString())
             ->where('end_date', '>=', $date->toDateString())
-            ->whereIn('status', [Status::Ongoing->value, Status::Expiring->value]);
+            ->whereIn('status', [Status::Ongoing->value, Status::Expiring->value])
+            ->whereDoesntHave('invoice', self::unpaidOnlineInvoice(...));
+    }
+
+    /** @param Builder<Invoice> $query */
+    private static function unpaidOnlineInvoice(Builder $query): void
+    {
+        $query->withTrashed()
+            ->whereIn('payment_method', ['online', ...PaymentMethod::providers()])
+            ->where(fn (Builder $invoice) => $invoice->where('due_amount', '>', 0)
+                ->orWhereIn('status', [Status::Cancelled->value, Status::Refund->value])
+                ->orWhereNotNull('deleted_at'));
+    }
+
+    public function awaitsOnlinePayment(): bool
+    {
+        return $this->invoice()->where(self::unpaidOnlineInvoice(...))->exists();
     }
 
     /**
@@ -89,6 +107,16 @@ class Subscription extends Model
      */
     protected static function booted(): void
     {
+        static::updating(function (self $subscription): void {
+            if ($subscription->isDirty('status')
+                && in_array($subscription->status, [Status::Upcoming, Status::Ongoing, Status::Expiring], true)
+                && $subscription->awaitsOnlinePayment()) {
+                throw ValidationException::withMessages([
+                    'status' => __('app.payments.membership_payment_required'),
+                ]);
+            }
+        });
+
         static::created(function (self $subscription): void {
             $subscriptionEvent = $subscription->renewed_from_subscription_id
                 ? SubscriptionActivityType::SubscriptionRenewed

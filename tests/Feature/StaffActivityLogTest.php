@@ -3,6 +3,7 @@
 use App\Filament\Resources\Users\Pages\ViewUser;
 use App\Filament\Resources\Users\RelationManagers\StaffActivitiesRelationManager;
 use App\Models\Expense;
+use App\Models\InvoicePaymentAttempt;
 use App\Models\Member;
 use App\Models\StaffActivity;
 use App\Models\User;
@@ -60,6 +61,32 @@ it('does not present background model changes as staff activity', function (): v
     Expense::factory()->create();
 
     expect(StaffActivity::query()->staff()->count())->toBe(0);
+});
+
+it('records safe payment review changes without provider identifiers', function (): void {
+    $staff = User::factory()->create();
+    $this->actingAs($staff);
+    $attempt = InvoicePaymentAttempt::factory()->create([
+        'provider_payment_reference' => 'pi_sensitive_provider_reference',
+    ]);
+
+    $attempt->update([
+        'status' => InvoicePaymentAttempt::StatusReview,
+        'failure_reason' => 'provider_payment_mismatch',
+    ]);
+
+    $activity = StaffActivity::query()
+        ->staff()
+        ->where('subject_type', InvoicePaymentAttempt::class)
+        ->where('subject_id', $attempt->getKey())
+        ->where('event', 'updated')
+        ->sole();
+    $changes = $activity->attribute_changes->toArray();
+
+    expect(data_get($changes, 'attributes.status'))->toBe(InvoicePaymentAttempt::StatusReview)
+        ->and(data_get($changes, 'attributes.failure_reason'))->toBe('provider_payment_mismatch')
+        ->and(data_get($changes, 'attributes'))->not->toHaveKey('provider_payment_reference')
+        ->and(json_encode($changes))->not->toContain('pi_sensitive_provider_reference');
 });
 
 it('protects the staff activity resource with dedicated permissions', function (): void {

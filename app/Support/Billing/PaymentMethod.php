@@ -6,11 +6,8 @@ namespace App\Support\Billing;
  * Payment method normalization + display helpers.
  *
  * The app stores payment method values as strings on invoices/transactions.
- * For dashboards and tables, we intentionally group them as:
- * - Online (gateway / link based)
- * - Offline (cash / UPI / cheque, etc.)
- *
- * This keeps UI consistent while still allowing the raw stored value to evolve.
+ * Raw provider values remain available for reconciliation and reporting, while
+ * the generic "online" value represents payments recorded without a provider.
  */
 final class PaymentMethod
 {
@@ -31,7 +28,19 @@ final class PaymentMethod
     {
         $value = self::normalize($value);
 
-        return in_array($value, ['online', 'stripe'], true);
+        return in_array($value, ['online', 'stripe', 'razorpay'], true);
+    }
+
+    /** Determine whether the value identifies a supported payment provider. */
+    public static function isProvider(?string $value): bool
+    {
+        return in_array(self::normalize($value), self::providers(), true);
+    }
+
+    /** @return list<string> */
+    public static function providers(): array
+    {
+        return ['stripe', 'razorpay'];
     }
 
     /**
@@ -39,9 +48,17 @@ final class PaymentMethod
      */
     public static function channelLabel(?string $value): string
     {
-        return self::isOnline($value)
-            ? __('app.payment_methods.online')
-            : __('app.payment_methods.offline');
+        return match (self::normalize($value)) {
+            'cash' => __('app.payment_methods.cash'),
+            'upi' => __('app.payment_methods.upi'),
+            'card' => __('app.payment_methods.card'),
+            'bank_transfer' => __('app.payment_methods.bank_transfer'),
+            'cheque' => __('app.payment_methods.cheque'),
+            'stripe' => __('app.payment_methods.stripe'),
+            'razorpay' => __('app.payment_methods.razorpay'),
+            'online' => __('app.payment_methods.online'),
+            default => __('app.payment_methods.other'),
+        };
     }
 
     /**
@@ -52,9 +69,9 @@ final class PaymentMethod
     public static function options(): array
     {
         return [
-            'cash' => __('app.payment_methods.offline'),
+            'cash' => __('app.payment_methods.cash'),
             'online' => __('app.payment_methods.online'),
-            'cheque' => __('app.payment_methods.cheque_legacy'),
+            'cheque' => __('app.payment_methods.cheque'),
         ];
     }
 }

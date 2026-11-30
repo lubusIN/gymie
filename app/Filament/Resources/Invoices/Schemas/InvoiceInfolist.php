@@ -3,7 +3,10 @@
 namespace App\Filament\Resources\Invoices\Schemas;
 
 use App\Filament\Resources\Invoices\Pages\ViewInvoice;
+use App\Filament\Resources\Invoices\RelationManagers\InvoicePaymentAttemptsRelationManager;
+use App\Filament\Resources\Invoices\RelationManagers\InvoiceRefundsRelationManager;
 use App\Filament\Resources\Invoices\RelationManagers\InvoiceTransactionsRelationManager;
+use App\Filament\Resources\Invoices\RelationManagers\PaymentOutboxEventsRelationManager;
 use App\Filament\Resources\Members\MemberResource;
 use App\Filament\Resources\Subscriptions\SubscriptionResource;
 use App\Helpers\Helpers;
@@ -63,6 +66,33 @@ class InvoiceInfolist
                                         'pageClass' => ViewInvoice::class,
                                     ],
                                 )->key('invoice_transactions_relation_manager'),
+                                LivewireComponent::make(
+                                    InvoiceRefundsRelationManager::class,
+                                    fn (Invoice $record): array => [
+                                        'ownerRecord' => $record,
+                                        'pageClass' => ViewInvoice::class,
+                                    ],
+                                )
+                                    ->key('invoice_refunds_relation_manager')
+                                    ->visible(fn (Invoice $record): bool => $record->paymentRefunds()->exists()),
+                                LivewireComponent::make(
+                                    InvoicePaymentAttemptsRelationManager::class,
+                                    fn (Invoice $record): array => [
+                                        'ownerRecord' => $record,
+                                        'pageClass' => ViewInvoice::class,
+                                    ],
+                                )
+                                    ->key('invoice_payment_attempts_relation_manager')
+                                    ->visible(fn (Invoice $record): bool => $record->paymentAttempts()->exists()),
+                                LivewireComponent::make(
+                                    PaymentOutboxEventsRelationManager::class,
+                                    fn (Invoice $record): array => [
+                                        'ownerRecord' => $record,
+                                        'pageClass' => ViewInvoice::class,
+                                    ],
+                                )
+                                    ->key('invoice_payment_recovery_relation_manager')
+                                    ->visible(fn (Invoice $record): bool => $record->paymentOutboxEvents()->exists()),
                             ]),
                     ]),
             ]);

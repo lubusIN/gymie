@@ -5,6 +5,8 @@ namespace App\Filament\Schemas;
 use App\Filament\Resources\CommunicationTemplates\CommunicationTemplateResource;
 use App\Helpers\Helpers;
 use App\Services\Communication\EmailDeliveryContext;
+use App\Services\Payments\OnlinePaymentConfiguration;
+use App\Support\Data;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
@@ -37,6 +39,7 @@ final class SettingsForm
                         self::invoiceTab(),
                         self::memberTab(),
                         self::chargesTab(),
+                        self::paymentsTab(),
                         self::expensesTab(),
                         self::subscriptionsTab(),
                     ]),
@@ -264,6 +267,53 @@ final class SettingsForm
                     ->hint(__('app.settings.hints.press_enter_to_add'))
                     ->placeholder(__('app.settings.hints.type_category'))
                     ->separator(','),
+            ]);
+    }
+
+    private static function paymentsTab(): Tab
+    {
+        return Tab::make(__('app.settings.tabs.payments'))
+            ->icon('heroicon-o-credit-card')
+            ->schema([
+                Toggle::make('payments.enable_online_payments')
+                    ->label(__('app.settings.fields.online_payments_enabled'))
+                    ->helperText(__('app.settings.hints.online_payments_enabled'))
+                    ->default(false),
+                Section::make(__('app.settings.sections.payment_gateway'))
+                    ->columns(2)
+                    ->schema([
+                        Select::make('payments.provider')
+                            ->label(__('app.settings.fields.payment_provider'))
+                            ->options([
+                                'stripe' => 'Stripe',
+                                'razorpay' => 'Razorpay',
+                            ])
+                            ->default('stripe')
+                            ->live()
+                            ->required(fn (Get $get): bool => (bool) $get('payments.enable_online_payments')),
+                        TextEntry::make('payment_gateway_status')
+                            ->label(__('app.settings.fields.payment_gateway_status'))
+                            ->state(fn (Get $get): string => app(OnlinePaymentConfiguration::class)->isProviderConfigured(
+                                Data::string($get('payments.provider'), 'stripe'),
+                            )
+                                ? __('app.settings.options.payment_gateway.configured')
+                                : __('app.settings.options.payment_gateway.not_configured'))
+                            ->badge()
+                            ->color(fn (Get $get): string => app(OnlinePaymentConfiguration::class)->isProviderConfigured(
+                                Data::string($get('payments.provider'), 'stripe'),
+                            )
+                                ? 'success'
+                                : 'danger'),
+                        TextEntry::make('payment_webhook_url')
+                            ->label(__('app.settings.fields.payment_webhook_url'))
+                            ->state(fn (Get $get): string => route(
+                                Data::string($get('payments.provider'), 'stripe') === 'razorpay'
+                                    ? 'payments.webhooks.razorpay'
+                                    : 'payments.webhooks.stripe',
+                            ))
+                            ->copyable()
+                            ->columnSpanFull(),
+                    ]),
             ]);
     }
 

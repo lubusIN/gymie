@@ -35,6 +35,15 @@ it('sends invoice issued email with reply-to when gym email is configured', func
             'taxes' => 0,
             'discounts' => [],
         ],
+        'payments' => [
+            'provider' => 'stripe',
+            'enable_online_payments' => true,
+        ],
+    ]);
+    config()->set([
+        'gymie-payment-gateways.stripe.publishable_key' => 'pk_test_email',
+        'gymie-payment-gateways.stripe.secret_key' => 'sk_test_email',
+        'gymie-payment-gateways.stripe.webhook_secret' => 'whsec_email',
     ]);
 
     Mail::fake();
@@ -63,6 +72,7 @@ it('sends invoice issued email with reply-to when gym email is configured', func
         'subscription_fee' => 1000,
         'discount_amount' => 0,
         'paid_amount' => 0,
+        'payment_method' => 'cash',
     ]);
 
     app(InvoiceEmailSender::class)->sendInvoiceIssuedEmail(
@@ -72,9 +82,12 @@ it('sends invoice issued email with reply-to when gym email is configured', func
     );
 
     Mail::assertSent(InvoiceIssuedMail::class, function (InvoiceIssuedMail $mail) use ($invoice): bool {
+        $mail->assertSeeInHtml('Pay now');
+
         return $mail->invoice->is($invoice)
             && $mail->hasFrom('notifications@gymie.test', 'Demo Gym')
             && $mail->hasReplyTo('gym@example.com')
+            && filled($mail->paymentUrl)
             && count($mail->attachments()) === 1;
     });
 });

@@ -180,6 +180,9 @@ final class SubscriptionForm
                                             ->inline()
                                             ->inlineLabel(false)
                                             ->live()
+                                            ->helperText(fn (Get $get): ?string => PaymentMethod::isOnline(SubscriptionFormSupport::stringState($get, 'payment_method'))
+                                                ? __('app.online_payments.after_create_help')
+                                                : null)
                                             ->afterStateUpdated(function (Get $get, Set $set, ?string $state): void {
                                                 if (PaymentMethod::isOnline($state)) {
                                                     $set('paid_amount', 0);

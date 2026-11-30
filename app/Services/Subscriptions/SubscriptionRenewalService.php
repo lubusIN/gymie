@@ -6,6 +6,7 @@ use App\Helpers\Helpers;
 use App\Models\Invoice;
 use App\Models\Plan;
 use App\Models\Subscription;
+use App\Support\AppConfig;
 use App\Support\Billing\PaymentMethod;
 use App\Support\Data;
 use Carbon\Carbon;
@@ -46,7 +47,7 @@ class SubscriptionRenewalService
     {
         /** @var array{subscription: Subscription, invoice: Invoice} $result */
         $result = Subscription::query()->getConnection()->transaction(function () use ($record, $data): array {
-            $timezone = \App\Support\AppConfig::timezone();
+            $timezone = AppConfig::timezone();
             $today = Carbon::today($timezone);
 
             $plan = Plan::findOrFail(Data::int($data['plan_id']));
@@ -54,10 +55,14 @@ class SubscriptionRenewalService
             $startDate = Carbon::parse(Data::string($data['start_date']))->toDateString();
             $endDate = Data::string($data['end_date'] ?? null) ?: Helpers::calculateSubscriptionEndDate($startDate, Data::int($plan->id));
             $endDate = Carbon::parse($endDate)->toDateString();
+            $invoiceData = $data['invoice'] ?? [];
+            $paymentMethod = Data::nullableString($invoiceData['payment_method'] ?? null);
 
-            $status = Carbon::parse($startDate)->gt($today)
-                ? 'upcoming'
-                : 'ongoing';
+            $status = match (true) {
+                PaymentMethod::isOnline($paymentMethod) => 'pending',
+                Carbon::parse($startDate)->gt($today) => 'upcoming',
+                default => 'ongoing',
+            };
 
             $newSubscription = Subscription::create([
                 'renewed_from_subscription_id' => $record->id,
@@ -68,13 +73,11 @@ class SubscriptionRenewalService
                 'status' => $status,
             ]);
 
-            if ($record->end_date && $record->end_date->lt($today)) {
+            if ($status !== 'pending' && $record->end_date && $record->end_date->lt($today)) {
                 $record->update([
                     'status' => 'renewed',
                 ]);
             }
-
-            $invoiceData = $data['invoice'] ?? [];
 
             $fee = round(Data::float($plan->amount), 2);
 
@@ -85,7 +88,6 @@ class SubscriptionRenewalService
                 $discountAmount = (float) Helpers::getDiscountAmount($discountPct, $fee);
             }
 
-            $paymentMethod = Data::nullableString($invoiceData['payment_method'] ?? null);
             $paidAmount = max(Data::float($invoiceData['paid_amount'] ?? 0), 0);
 
             if (PaymentMethod::isOnline($paymentMethod)) {

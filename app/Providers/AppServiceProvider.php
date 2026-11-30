@@ -9,8 +9,11 @@ use App\Models\Attendance;
 use App\Models\Enquiry;
 use App\Models\Expense;
 use App\Models\Invoice;
+use App\Models\InvoicePaymentAttempt;
 use App\Models\InvoiceTransaction;
 use App\Models\Member;
+use App\Models\PaymentReconciliationException;
+use App\Models\PaymentRefund;
 use App\Models\Plan;
 use App\Models\Service;
 use App\Models\StaffAttendance;
@@ -65,9 +68,12 @@ class AppServiceProvider extends ServiceProvider
             Enquiry::class,
             Expense::class,
             Invoice::class,
+            InvoicePaymentAttempt::class,
             InvoiceTransaction::class,
             Member::class,
             Plan::class,
+            PaymentReconciliationException::class,
+            PaymentRefund::class,
             Service::class,
             StaffAttendance::class,
             StaffLeave::class,
@@ -130,6 +136,14 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('attendance-check-in', function (Request $request): Limit {
             return Limit::perMinute(10)->by((string) $request->ip());
+        });
+
+        RateLimiter::for('invoice-payment', function (Request $request): Limit {
+            return Limit::perMinute(10)->by((string) $request->ip());
+        });
+
+        RateLimiter::for('payment-webhooks', function (Request $request): Limit {
+            return Limit::perMinute(120)->by((string) $request->ip());
         });
     }
 }

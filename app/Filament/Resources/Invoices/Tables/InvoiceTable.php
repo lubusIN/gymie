@@ -104,7 +104,10 @@ final class InvoiceTable
                     $livewire,
                     Invoice::class,
                     'invoices',
-                    ['partial' => __('app.status.partially_paid')],
+                    [
+                        'partial' => __('app.status.partially_paid'),
+                        'payment_issues' => __('app.payments.needs_attention'),
+                    ],
                 );
             })
             ->emptyStateDescription(function ($livewire): string {
@@ -116,7 +119,10 @@ final class InvoiceTable
                     $livewire,
                     Invoice::class,
                     'invoices',
-                    ['partial' => __('app.status.partially_paid')],
+                    [
+                        'partial' => __('app.status.partially_paid'),
+                        'payment_issues' => __('app.payments.needs_attention'),
+                    ],
                 );
             })
             ->emptyStateActions([

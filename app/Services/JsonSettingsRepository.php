@@ -3,7 +3,10 @@
 namespace App\Services;
 
 use App\Contracts\SettingsRepository;
+use App\Models\InvoicePaymentAttempt;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 
 /**
  * JSON-backed settings repository (OSS default).
@@ -79,6 +82,15 @@ class JsonSettingsRepository implements SettingsRepository
     public function put(array $settings): void
     {
         $normalized = $this->normalize($settings);
+        $currentCurrency = strtoupper((string) data_get($this->get(), 'general.currency', 'INR'));
+        $newCurrency = strtoupper((string) data_get($normalized, 'general.currency', $currentCurrency));
+
+        if ($currentCurrency !== $newCurrency && Schema::hasTable('invoice_payment_attempts')
+            && InvoicePaymentAttempt::query()->exists()) {
+            throw ValidationException::withMessages([
+                'general.currency' => __('app.payments.currency_locked'),
+            ]);
+        }
 
         if (app()->runningUnitTests()) {
             static::$testOverride = $normalized;
@@ -209,10 +221,11 @@ class JsonSettingsRepository implements SettingsRepository
         if (
             ! array_key_exists('provider', $payments) ||
             ! is_string($payments['provider']) ||
-            trim($payments['provider']) === ''
+            ! in_array($payments['provider'], ['stripe', 'razorpay'], true)
         ) {
             $payments['provider'] = 'stripe';
         }
+        $payments['enable_online_payments'] = (bool) ($payments['enable_online_payments'] ?? false);
         $settings['payments'] = $payments;
 
         return $settings;

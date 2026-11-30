@@ -128,6 +128,10 @@ class InvoiceForm
                                     ->default('cash')
                                     ->inline()
                                     ->inlineLabel(false)
+                                    ->live()
+                                    ->helperText(fn (Get $get): ?string => PaymentMethod::isOnline(self::stringState($get, 'payment_method'))
+                                        ? __('app.online_payments.after_create_help')
+                                        : null)
                                     ->required(),
                             ]),
                         Fieldset::make(__('app.titles.summary'))

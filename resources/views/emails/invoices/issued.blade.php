@@ -35,6 +35,17 @@
         @endif
     </table>
 
+    @if (filled($paymentUrl))
+        <div style="margin-top: 22px; text-align: center;">
+            <a href="{{ $paymentUrl }}" style="display: inline-block; padding: 12px 22px; border-radius: 8px; background: #0f766e; color: #ffffff; font-size: 14px; font-weight: 700; text-decoration: none;">
+                {{ __('app.online_payments.pay_now') }}
+            </a>
+            <div style="margin-top: 10px; font-size: 11px; color: #6b7280;">
+                {{ __('app.online_payments.secure_email_note') }}
+            </div>
+        </div>
+    @endif
+
     <div style="margin-top: 18px; font-size: 12px; color: #6b7280;">
         {{ __('app.emails.reply_to_email') }}
     </div>

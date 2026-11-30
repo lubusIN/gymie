@@ -14,6 +14,7 @@
         "bezhansalleh/filament-shield": "^4.0",
         "filament/filament": "^5.0",
         "flowframe/laravel-trend": "^0.5.0",
+        "gymie/payment-gateways": "0.2.0-alpha.1",
         "laravel/framework": "^13.0",
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^3.0",
@@ -101,5 +102,10 @@
         }
     },
     "minimum-stability": "stable",
-    "prefer-stable": true
+    "prefer-stable": true,
+    "repositories": [{
+        "name": "payment-gateways",
+        "type": "vcs",
+        "url": "https://github.com/lubusIN/gymie-payment-gateways-public.git"
+    }]
 }

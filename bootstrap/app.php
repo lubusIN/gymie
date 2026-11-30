@@ -27,6 +27,10 @@ return Application::configure(basePath: dirname(__DIR__))
             SetAppLocale::class,
             ForceJsonResponse::class,
         ]);
+
+        $middleware->preventRequestForgery(except: [
+            'payments/webhooks/*',
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         $exceptions->dontReportDuplicates();

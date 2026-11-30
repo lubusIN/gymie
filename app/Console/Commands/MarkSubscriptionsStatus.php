@@ -51,7 +51,7 @@ class MarkSubscriptionsStatus extends Command
             $expiredCount = $this->updateStatusInChunks(Subscription::query()
                 ->where('end_date', '<', $today->toDateString())
                 ->whereNotIn('status', ['expired', 'renewed'])
-                ->whereDoesntHave('renewals'), Status::Expired);
+                ->whereDoesntHave('renewals', fn (Builder $renewals) => $renewals->where('status', '!=', Status::Pending->value)), Status::Expired);
 
             if ($expiredCount > 0) {
                 $summary[] = "{$expiredCount} expired";
@@ -62,7 +62,7 @@ class MarkSubscriptionsStatus extends Command
             $renewedCount = $this->updateStatusInChunks(Subscription::query()
                 ->where('end_date', '<', $today->toDateString())
                 ->where('status', '!=', 'renewed')
-                ->whereHas('renewals'), Status::Renewed);
+                ->whereHas('renewals', fn (Builder $renewals) => $renewals->where('status', '!=', Status::Pending->value)), Status::Renewed);
 
             if ($renewedCount > 0) {
                 $summary[] = "{$renewedCount} renewed";
@@ -133,6 +133,7 @@ class MarkSubscriptionsStatus extends Command
     {
         $updatedCount = 0;
         $query
+            ->where('status', '!=', Status::Pending->value)
             ->with([
                 'member:id,name,email,code',
                 'plan:id,name',
@@ -142,6 +143,11 @@ class MarkSubscriptionsStatus extends Command
                 /** @param Collection<int, Subscription> $subscriptions */
                 function (Collection $subscriptions) use (&$updatedCount, $status): void {
                     foreach ($subscriptions as $subscription) {
+                        if (in_array($status, [Status::Upcoming, Status::Ongoing, Status::Expiring], true)
+                            && $subscription->awaitsOnlinePayment()) {
+                            continue;
+                        }
+
                         if ($subscription->update(['status' => $status])) {
                             $updatedCount++;
                         }

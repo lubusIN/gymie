@@ -41,3 +41,30 @@ it('hides invoice mutation actions from staff without update permission', functi
         ->assertTableActionHidden('refund', $paidInvoice)
         ->assertTableActionHidden('email_receipt', $paidInvoice);
 });
+
+it('requires the dedicated refund permission even when staff can update invoices', function (): void {
+    $staff = User::factory()->create();
+    $staff->givePermissionTo([
+        Permission::findOrCreate('ViewAny:Invoice', 'web'),
+        Permission::findOrCreate('View:Invoice', 'web'),
+        Permission::findOrCreate('Update:Invoice', 'web'),
+    ]);
+    $invoice = Invoice::factory()->create([
+        'date' => now()->toDateString(),
+        'subscription_fee' => 100,
+        'discount_amount' => 0,
+        'paid_amount' => 50,
+    ])->refresh();
+
+    $this->actingAs($staff);
+    Filament::setCurrentPanel('admin');
+
+    Livewire::test(ListInvoices::class)
+        ->assertTableActionHidden('refund', $invoice)
+        ->assertTableActionVisible('add_payment', $invoice);
+
+    $staff->givePermissionTo(Permission::findOrCreate('Refund:Invoice', 'web'));
+
+    Livewire::test(ListInvoices::class)
+        ->assertTableActionVisible('refund', $invoice);
+});

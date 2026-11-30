@@ -247,6 +247,8 @@ return [
     'custom_permissions' => [
         'Import:Member' => 'Import members',
         'Export:Member' => 'Export members',
+        'Refund:Invoice' => 'Refund invoice payments',
+        'Reconcile:Payment' => 'Reconcile and recover payments',
     ],
 
     /*

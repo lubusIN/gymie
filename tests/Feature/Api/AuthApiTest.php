@@ -68,6 +68,16 @@ it('rejects login for inactive user', function (): void {
         'password' => 'password',
         'device_name' => 'tests',
     ])
-    ->assertStatus(422)
-    ->assertJsonValidationErrors(['email' => 'This account has been deactivated.']);
+        ->assertStatus(422)
+        ->assertJsonValidationErrors(['email' => 'This account has been deactivated.']);
+});
+
+it('revokes existing API tokens when a user is deactivated', function (): void {
+    $user = User::factory()->create();
+    $token = $user->createToken('test')->plainTextToken;
+
+    $user->update(['status' => 'inactive']);
+
+    expect($user->tokens()->exists())->toBeFalse();
+    $this->withToken($token)->getJson('/api/v1/me')->assertUnauthorized();
 });

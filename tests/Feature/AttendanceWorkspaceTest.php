@@ -32,7 +32,11 @@ beforeEach(function (): void {
 
 it('records a visit for an active member', function (): void {
     $member = Member::factory()->create(['status' => Status::Active]);
-    $subscription = Subscription::factory()->for($member)->current()->create();
+    $subscription = Subscription::factory()->for($member)->create([
+        'start_date' => '2026-09-01',
+        'end_date' => '2026-09-30',
+        'status' => Status::Ongoing,
+    ]);
     $service = app(AttendanceService::class);
 
     $attendance = $service->checkIn(
@@ -48,7 +52,11 @@ it('records a visit for an active member', function (): void {
 
 it('records at most one visit per member per business day', function (): void {
     $member = Member::factory()->create(['status' => Status::Active]);
-    Subscription::factory()->for($member)->current()->create();
+    Subscription::factory()->for($member)->create([
+        'start_date' => '2026-09-01',
+        'end_date' => '2026-09-30',
+        'status' => Status::Ongoing,
+    ]);
     $service = app(AttendanceService::class);
     $service->checkIn($member, $this->user, Carbon::parse('2026-09-28 08:00:00'));
 
@@ -112,7 +120,11 @@ it('requires a current membership', function (): void {
 
 it('records member visits from the attendance workspace', function (): void {
     $member = Member::factory()->create(['status' => Status::Active]);
-    Subscription::factory()->for($member)->current()->create();
+    Subscription::factory()->for($member)->create([
+        'start_date' => '2026-09-01',
+        'end_date' => '2026-09-30',
+        'status' => Status::Ongoing,
+    ]);
 
     Livewire::test(ListAttendances::class)
         ->callAction('check_in', [

@@ -10,4 +10,4 @@ jobs:
     permissions:
       contents: write
       actions: read
-    uses: lubusIN/laravel-playground/.github/workflows/playground-prebuilt.yml@f22afff5f9895a8911905cb6dd7ce00ff4fda006
+    uses: lubusIN/laravel-playground/.github/workflows/playground-prebuilt.yml@d1b43d49d5198416324be09a3e3616ddee1b415a

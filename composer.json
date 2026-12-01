@@ -14,7 +14,7 @@
         "bezhansalleh/filament-shield": "^4.0",
         "filament/filament": "^5.12.1",
         "flowframe/laravel-trend": "^0.5.0",
-        "laravel/framework": "^13.0",
+        "laravel/framework": "^13.43",
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^3.0",
         "nnjeim/world": "^1.1",
@@ -62,6 +62,24 @@
             "@php artisan migrate --graceful --ansi"
         ],
         "dev": "npx concurrently -c \"#93c5fd,#c4b5fd,#fdba74\" \"php artisan serve\" \"php artisan queue:listen --tries=1\" \"npm run dev\" --names='server,queue,vite'",
+        "deploy": [
+            "@php artisan storage:link",
+            "@php artisan migrate --force --ansi",
+            "@php artisan shield:generate --all --panel=admin --ansi",
+            "@php artisan filament:upgrade",
+            "@php artisan livewire:publish --assets --ansi",
+            "@php artisan optimize:clear --ansi",
+            "@php artisan optimize --ansi"
+        ],
+        "deploy-demo": [
+            "@php artisan storage:link",
+            "@php artisan migrate:fresh --seed --force --ansi",
+            "@php artisan shield:generate --all --panel=admin --ansi",
+            "@php artisan filament:upgrade",
+            "@php artisan livewire:publish --assets --ansi",
+            "@php artisan optimize:clear --ansi",
+            "@php artisan optimize --ansi"
+        ],
         "prepare-env": [
             "@php -r \"file_exists('.env') || copy('.env.example', '.env');\"",
             "@php artisan config:clear",
@@ -81,7 +99,7 @@
             "@php artisan shield:generate --all --panel=admin --ansi"
         ],
         "test": "php artisan test --compact",
-        "audit": "composer audit --locked --no-interaction"
+        "security-audit": "composer audit --locked --no-interaction"
     },
     "extra": {
         "laravel": {

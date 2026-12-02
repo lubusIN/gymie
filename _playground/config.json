@@ -1,3 +1,4 @@
+
 {
   "version": 1,
   "name": "Gymie",
@@ -7,7 +8,7 @@
     "extensions": ["intl", "pdo_sqlite"]
   },
   "network": {
-  "mode": "public"
+    "mode": "public"
   },
   "environment": {
     "APP_ENV": "local",
@@ -27,12 +28,19 @@
         "script": "setup-demo"
       },
       {
+        "type": "artisan",
+        "command": "filament:assets"
+      },
+      {
         "type": "npm-install"
       },
       {
         "type": "npm-build"
       }
     ]
+  },
+  "prebuilt": {
+    "sanitizeSql": "sanitize.sql"
   },
   "login": {
     "enabled": true,

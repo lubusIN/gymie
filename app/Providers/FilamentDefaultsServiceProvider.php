@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Filament\Pages\ListRecordsWithTableTabs;
 use App\Helpers\Helpers;
 use App\Support\Data;
+use App\Support\Filament\RevalidateFormErrors;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
@@ -15,10 +16,12 @@ use Filament\Actions\RestoreAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Support\Assets\Css;
+use Filament\Support\Assets\Js;
 use Filament\Support\Enums\Alignment;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Facades\FilamentAsset;
@@ -31,18 +34,28 @@ use Filament\Tables\View\TablesRenderHook;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Js as BladeJs;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Livewire\LivewireManager;
 
 final class FilamentDefaultsServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        $this->app->make(LivewireManager::class)->componentHook(RevalidateFormErrors::class);
+    }
+
     /** Configure shared Filament assets and component defaults. */
     public function boot(): void
     {
         FilamentAsset::register([
             Css::make('gymie-styles', resource_path('css/custom.css')),
         ]);
+
+        FilamentAsset::register([
+            Js::make('form-validation', resource_path('js/filament/form-validation.js')),
+        ], 'filament/gymie');
 
         $this->configureActions();
         $this->configureFormsAndTables();
@@ -92,6 +105,16 @@ final class FilamentDefaultsServiceProvider extends ServiceProvider
 
     private function configureFormsAndTables(): void
     {
+        Field::configureUsing(function (Field $field): void {
+            $field->afterStateUpdatedJs(function (Field $component): ?string {
+                $path = $component->getRootContainer()->getStatePath();
+
+                return filled($path)
+                    ? 'window.gymieSyncInvalidForm($wire, '.BladeJs::from($path).')'
+                    : null;
+            });
+        });
+
         Table::configureUsing(function (Table $table): void {
             $table
                 ->defaultSort('id', 'desc')

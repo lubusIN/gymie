@@ -582,6 +582,11 @@ return [
         'days' => 'jours',
     ],
     'attendance' => [
+        'already_checked_in' => 'Arrivée déjà enregistrée',
+        'already_checked_in_today' => ':name a déjà enregistré son arrivée aujourd’hui à :time.',
+        'already_checked_in_on_date' => ':name a déjà enregistré son arrivée le :date à :time.',
+        'check_in_error' => 'Impossible d’enregistrer l’arrivée',
+        'check_in_error_help' => 'Réessayez. Si le problème persiste, contactez l’assistance.',
         'members' => 'Membres',
         'staff' => 'Personnel',
         'no_current_membership' => 'Aucun abonnement en cours',

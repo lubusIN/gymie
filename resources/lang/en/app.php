@@ -583,6 +583,11 @@ return [
         'days' => 'days',
     ],
     'attendance' => [
+        'already_checked_in' => 'Already checked in',
+        'already_checked_in_today' => ':name has already checked in today at :time.',
+        'already_checked_in_on_date' => ':name already checked in on :date at :time.',
+        'check_in_error' => 'Could not record check-in',
+        'check_in_error_help' => 'Please try again. If the problem persists, contact support.',
         'members' => 'Members',
         'staff' => 'Staff',
         'no_current_membership' => 'No current membership',

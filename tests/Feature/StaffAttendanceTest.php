@@ -12,6 +12,7 @@ use App\Models\StaffAttendance;
 use App\Models\User;
 use App\Services\AttendanceService;
 use Filament\Facades\Filament;
+use Filament\Notifications\Notification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
@@ -80,6 +81,22 @@ it('records staff attendance from the attendance workspace', function (): void {
 
     expect($attendance->checked_in_at->format('Y-m-d H:i:s'))->toBe('2026-10-07 08:00:00')
         ->and($activity->causer_id)->toBe($this->user->id);
+});
+
+it('warns about duplicate staff attendance and closes the check-in modal', function (): void {
+    $this->travelTo('2026-10-07 09:00:00');
+    $staff = User::factory()->create(['name' => 'Casey Reed', 'status' => Status::Active]);
+    app(AttendanceService::class)->checkInStaff($staff, $this->user, Carbon::parse('2026-10-07 08:00:00'));
+
+    Livewire::test(ListStaffAttendances::class)
+        ->callAction('check_in_staff', ['staff_id' => $staff->id, 'checked_in_at' => '2026-10-07 09:00:00'])
+        ->assertNotified(Notification::make()
+            ->warning()
+            ->title('Already checked in')
+            ->body('Casey Reed has already checked in today at 08:00 AM.'))
+        ->assertActionNotMounted('check_in_staff');
+
+    expect(StaffAttendance::query()->whereBelongsTo($staff, 'staff')->count())->toBe(1);
 });
 
 it('shows staff attendance on the individual staff profile', function (): void {

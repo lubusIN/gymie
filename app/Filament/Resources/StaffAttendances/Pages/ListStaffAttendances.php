@@ -9,6 +9,8 @@ use App\Filament\Resources\StaffAttendances\StaffAttendanceResource;
 use App\Models\User;
 use App\Services\AttendanceService;
 use App\Support\AppConfig;
+use App\Support\AttendanceAlreadyRecorded;
+use App\Support\Filament\AttendanceCheckInNotification;
 use App\Support\Filament\HasDateRangeFilters;
 use DomainException;
 use Filament\Actions\Action;
@@ -22,6 +24,7 @@ use Filament\Tables\Table;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Throwable;
 
 class ListStaffAttendances extends ListRecordsWithTableTabs
 {
@@ -97,17 +100,26 @@ class ListStaffAttendances extends ListRecordsWithTableTabs
                     assert($recordedBy instanceof User);
 
                     try {
+                        $staff = User::query()->findOrFail($data['staff_id']);
                         $service->checkInStaff(
-                            User::query()->findOrFail($data['staff_id']),
+                            $staff,
                             $recordedBy,
                             Carbon::parse($data['checked_in_at'], AppConfig::timezone()),
                         );
+                    } catch (AttendanceAlreadyRecorded $exception) {
+                        AttendanceCheckInNotification::duplicate((string) $staff->name, $exception);
+
+                        return;
                     } catch (DomainException $exception) {
                         Notification::make()
                             ->title($exception->getMessage())
                             ->danger()
                             ->send();
                         $action->halt();
+
+                        return;
+                    } catch (Throwable $exception) {
+                        AttendanceCheckInNotification::failed($exception);
 
                         return;
                     }

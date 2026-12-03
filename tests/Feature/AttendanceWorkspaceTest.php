@@ -11,11 +11,15 @@ use App\Models\Member;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\AttendanceService;
+use App\Support\AttendanceAlreadyRecorded;
 use Database\Seeders\AttendanceSeeder;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
+use Filament\Notifications\Notification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
@@ -131,11 +135,106 @@ it('records member visits from the attendance workspace', function (): void {
             'member_id' => $member->id,
             'checked_in_at' => '2026-09-28 08:00:00',
         ])
-        ->assertHasNoActionErrors();
+        ->assertHasNoActionErrors()
+        ->assertNotified(__('app.notifications.member_checked_in'))
+        ->assertActionNotMounted('check_in');
 
     $attendance = Attendance::query()->whereBelongsTo($member)->firstOrFail();
 
     expect($attendance->checked_in_at->format('Y-m-d H:i:s'))->toBe('2026-09-28 08:00:00');
+});
+
+it('warns on repeated check-ins and accepts another visit after local midnight', function (): void {
+    config(['app.timezone' => 'Asia/Kolkata', 'app.time_format' => 'H:i']);
+    $previousTimezone = date_default_timezone_get();
+    date_default_timezone_set('Asia/Kolkata');
+
+    try {
+        $this->travelTo(Carbon::parse('2026-09-29 23:58:00', 'Asia/Kolkata'));
+        $member = Member::factory()->create(['name' => 'Alex Morgan', 'status' => Status::Active]);
+        Subscription::factory()->for($member)->create([
+            'start_date' => '2026-09-01',
+            'end_date' => '2026-10-01',
+            'status' => Status::Ongoing,
+        ]);
+        app(AttendanceService::class)->checkIn($member, $this->user, Carbon::parse('2026-09-29 18:24:00', 'UTC'));
+
+        $page = Livewire::test(ListAttendances::class);
+        foreach ([0, 1] as $_) {
+            $page->callAction('check_in', [
+                'member_id' => $member->id,
+                'checked_in_at' => '2026-09-29 23:58:00',
+            ])
+                ->assertNotified(Notification::make()
+                    ->warning()
+                    ->title('Already checked in')
+                    ->body('Alex Morgan has already checked in today at 23:54.'))
+                ->assertActionNotMounted('check_in');
+        }
+        expect(Attendance::query()->whereBelongsTo($member)->count())->toBe(1);
+
+        $this->travelTo(Carbon::parse('2026-09-30 00:01:00', 'Asia/Kolkata'));
+        $page->callAction('check_in', [
+            'member_id' => $member->id,
+            'checked_in_at' => '2026-09-30 00:00:00',
+        ])
+            ->assertNotified(__('app.notifications.member_checked_in'))
+            ->assertActionNotMounted('check_in');
+
+        expect(Attendance::query()->whereBelongsTo($member)->count())->toBe(2);
+    } finally {
+        $this->travelBack();
+        date_default_timezone_set($previousTimezone);
+    }
+});
+
+it('uses the original visit when another check-in wins the insert race', function (): void {
+    $member = Member::factory()->create(['status' => Status::Active]);
+    $subscription = Subscription::factory()->for($member)->create([
+        'start_date' => '2026-09-01',
+        'end_date' => '2026-09-30',
+        'status' => Status::Ongoing,
+    ]);
+
+    $winnerInserted = false;
+    DB::connection()->beforeExecuting(function (string $sql) use (&$winnerInserted, $member, $subscription): void {
+        if ($winnerInserted || ! preg_match('/^insert into ["`]attendances["`]/i', $sql)) {
+            return;
+        }
+
+        $winnerInserted = true;
+        Attendance::query()->create([
+            'member_id' => $member->id,
+            'subscription_id' => $subscription->id,
+            'checked_in_at' => '2026-09-28 08:00:00',
+        ]);
+    });
+
+    expect(fn () => app(AttendanceService::class)->checkIn(
+        $member,
+        $this->user,
+        Carbon::parse('2026-09-28 08:01:00'),
+    ))->toThrow(AttendanceAlreadyRecorded::class);
+
+    expect(Attendance::query()->whereBelongsTo($member)->sole()->checked_in_at->format('H:i'))->toBe('08:00');
+});
+
+it('notifies staff about an unexpected failure and allows the modal to be reopened', function (): void {
+    Exceptions::fake();
+    $failure = new RuntimeException('Unexpected storage failure');
+    $member = Member::factory()->create(['status' => Status::Active]);
+
+    $this->mock(AttendanceService::class, fn ($mock) => $mock->shouldReceive('checkIn')->once()->andThrow($failure));
+
+    Livewire::test(ListAttendances::class)
+        ->callAction('check_in', ['member_id' => $member->id, 'checked_in_at' => '2026-09-28 08:00:00'])
+        ->assertNotified('Could not record check-in')
+        ->assertActionNotMounted('check_in')
+        ->mountAction('check_in')
+        ->assertActionMounted('check_in');
+
+    Exceptions::assertReported(fn (RuntimeException $exception): bool => $exception === $failure);
+    expect(Attendance::query()->whereBelongsTo($member)->exists())->toBeFalse();
 });
 
 it('lists active members with expired memberships in the manual check-in selector', function (): void {

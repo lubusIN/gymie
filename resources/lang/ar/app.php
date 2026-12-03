@@ -576,6 +576,11 @@ return [
         'days' => 'ايام',
     ],
     'attendance' => [
+        'already_checked_in' => 'تم تسجيل الحضور بالفعل',
+        'already_checked_in_today' => 'سجّل :name حضوره اليوم بالفعل في :time.',
+        'already_checked_in_on_date' => 'سجّل :name حضوره في :date عند :time.',
+        'check_in_error' => 'تعذّر تسجيل الحضور',
+        'check_in_error_help' => 'حاول مرة أخرى. إذا استمرت المشكلة، فاتصل بالدعم.',
         'members' => 'الأعضاء',
         'staff' => 'الموظفون',
         'no_current_membership' => 'لا توجد عضوية حالية',

@@ -3,13 +3,13 @@
 namespace App\Models;
 
 use App\Support\AppConfig;
+use App\Support\AttendanceAlreadyRecorded;
 use Database\Factories\StaffAttendanceFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
-use Illuminate\Validation\ValidationException;
 
 /**
  * @property int $id
@@ -54,12 +54,10 @@ class StaffAttendance extends Model
                     $attendance->exists,
                     fn (Builder $query): Builder => $query->whereKeyNot($attendance->getKey()),
                 )
-                ->exists();
+                ->first();
 
-            if ($alreadyRecorded) {
-                throw ValidationException::withMessages([
-                    'checked_in_at' => __('app.validation.staff_attendance_already_recorded_today'),
-                ]);
+            if ($alreadyRecorded !== null) {
+                throw new AttendanceAlreadyRecorded($alreadyRecorded->checked_in_at, __('app.validation.staff_attendance_already_recorded_today'));
             }
         });
     }

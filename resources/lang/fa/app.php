@@ -576,6 +576,11 @@ return [
         'days' => 'روز',
     ],
     'attendance' => [
+        'already_checked_in' => 'ورود قبلاً ثبت شده است',
+        'already_checked_in_today' => 'ورود :name امروز در ساعت :time ثبت شده است.',
+        'already_checked_in_on_date' => 'ورود :name در تاریخ :date ساعت :time ثبت شده است.',
+        'check_in_error' => 'ثبت ورود ممکن نبود',
+        'check_in_error_help' => 'دوباره تلاش کنید. اگر مشکل ادامه داشت، با پشتیبانی تماس بگیرید.',
         'members' => 'اعضا',
         'staff' => 'کارکنان',
         'no_current_membership' => 'عضویت فعالی وجود ندارد',

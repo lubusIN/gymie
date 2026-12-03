@@ -4,7 +4,9 @@ use App\Enums\Status;
 use App\Models\Attendance;
 use App\Models\Member;
 use App\Models\Subscription;
+use App\Services\AttendanceService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\URL;
 
 uses(RefreshDatabase::class);
@@ -98,6 +100,21 @@ it('shows a useful message when attendance was already recorded today', function
         ]);
 
     expect(Attendance::query()->whereBelongsTo($member)->count())->toBe(1);
+});
+
+it('returns to the signed form with a safe message when public check-in fails unexpectedly', function (): void {
+    Exceptions::fake();
+    $failure = new RuntimeException('Unexpected storage failure');
+    $member = Member::factory()->create(['status' => Status::Active]);
+    $this->mock(AttendanceService::class, fn ($mock) => $mock->shouldReceive('checkIn')->once()->andThrow($failure));
+
+    $url = URL::signedRoute('attendance.check-in.create', absolute: false);
+    $this->post($url, ['member_code' => $member->code])
+        ->assertRedirect($url)
+        ->assertSessionHasErrors(['member_code' => __('app.attendance.public_check_in_failed')]);
+
+    Exceptions::assertReported(fn (RuntimeException $exception): bool => $exception === $failure);
+    expect(Attendance::query()->whereBelongsTo($member)->exists())->toBeFalse();
 });
 
 it('rate limits repeated public check-in attempts by IP address', function (): void {

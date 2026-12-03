@@ -13,6 +13,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Carbon;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Throwable;
 
 /**
  * Handle the public, signed attendance check-in form.
@@ -38,13 +39,13 @@ class AttendanceCheckInController extends Controller
         AttendanceService $attendanceService,
     ): RedirectResponse {
         $memberCode = $request->string('member_code')->trim()->toString();
-        $member = Member::query()->where('code', $memberCode)->first();
-
-        if ($member === null) {
-            return $this->failed($request);
-        }
-
         try {
+            $member = Member::query()->where('code', $memberCode)->first();
+
+            if ($member === null) {
+                return $this->failed($request);
+            }
+
             $attendanceService->checkIn(
                 $member,
                 null,
@@ -63,6 +64,10 @@ class AttendanceCheckInController extends Controller
                 ])
                 ->withInput();
         } catch (DomainException) {
+            return $this->failed($request);
+        } catch (Throwable $exception) {
+            report($exception);
+
             return $this->failed($request);
         }
 

@@ -7,6 +7,8 @@ use App\Models\Attendance;
 use App\Models\Member;
 use App\Models\StaffAttendance;
 use App\Models\User;
+use App\Support\AppConfig;
+use App\Support\AttendanceAlreadyRecorded;
 use DomainException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
@@ -25,6 +27,8 @@ class AttendanceService
         ?User $recordedBy,
         Carbon $checkedInAt,
     ): Attendance {
+        $checkedInAt = $checkedInAt->copy()->timezone(AppConfig::timezone());
+
         if ($member->status !== Status::Active) {
             throw new DomainException(__('app.validation.attendance_active_member'));
         }
@@ -42,10 +46,17 @@ class AttendanceService
                 'checked_in_by_id' => $recordedBy?->getKey(),
                 'checked_in_at' => $checkedInAt,
             ]);
-        } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages([
-                'checked_in_at' => __('app.validation.attendance_already_recorded_today'),
-            ]);
+        } catch (UniqueConstraintViolationException $exception) {
+            $existing = Attendance::onWriteConnection()
+                ->where('member_id', $member->getKey())
+                ->whereDate('visited_on', $checkedInAt->toDateString())
+                ->first();
+
+            if ($existing === null) {
+                throw $exception;
+            }
+
+            throw new AttendanceAlreadyRecorded($existing->checked_in_at, __('app.validation.attendance_already_recorded_today'));
         }
     }
 
@@ -60,6 +71,8 @@ class AttendanceService
         User $recordedBy,
         Carbon $checkedInAt,
     ): StaffAttendance {
+        $checkedInAt = $checkedInAt->copy()->timezone(AppConfig::timezone());
+
         if ($staff->status !== Status::Active) {
             throw new DomainException(__('app.validation.attendance_active_staff'));
         }
@@ -70,10 +83,17 @@ class AttendanceService
                 'checked_in_by_id' => $recordedBy->getKey(),
                 'checked_in_at' => $checkedInAt,
             ]);
-        } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages([
-                'checked_in_at' => __('app.validation.staff_attendance_already_recorded_today'),
-            ]);
+        } catch (UniqueConstraintViolationException $exception) {
+            $existing = StaffAttendance::onWriteConnection()
+                ->where('staff_id', $staff->getKey())
+                ->whereDate('visited_on', $checkedInAt->toDateString())
+                ->first();
+
+            if ($existing === null) {
+                throw $exception;
+            }
+
+            throw new AttendanceAlreadyRecorded($existing->checked_in_at, __('app.validation.staff_attendance_already_recorded_today'));
         }
     }
 }

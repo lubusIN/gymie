@@ -11,6 +11,8 @@ use App\Models\Subscription;
 use App\Models\User;
 use App\Services\AttendanceService;
 use App\Support\AppConfig;
+use App\Support\AttendanceAlreadyRecorded;
+use App\Support\Filament\AttendanceCheckInNotification;
 use App\Support\Filament\HasDateRangeFilters;
 use chillerlan\QRCode\QRCode;
 use DomainException;
@@ -29,6 +31,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\URL;
 use RuntimeException;
+use Throwable;
 
 /**
  * Attendance workspace for staff check-ins, history, and the shared QR code.
@@ -147,17 +150,26 @@ class ListAttendances extends ListRecordsWithTableTabs
                     assert($user instanceof User);
 
                     try {
+                        $member = Member::query()->findOrFail($data['member_id']);
                         $service->checkIn(
-                            Member::query()->findOrFail($data['member_id']),
+                            $member,
                             $user,
                             Carbon::parse($data['checked_in_at'], AppConfig::timezone()),
                         );
+                    } catch (AttendanceAlreadyRecorded $exception) {
+                        AttendanceCheckInNotification::duplicate((string) $member->name, $exception);
+
+                        return;
                     } catch (DomainException $exception) {
                         Notification::make()
                             ->title($exception->getMessage())
                             ->danger()
                             ->send();
                         $action->halt();
+
+                        return;
+                    } catch (Throwable $exception) {
+                        AttendanceCheckInNotification::failed($exception);
 
                         return;
                     }

@@ -32,6 +32,9 @@ use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Filament\Notifications\Livewire\Notifications;
+use Filament\Support\Enums\Alignment;
+use Filament\Support\Enums\VerticalAlignment;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -51,6 +54,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(Request $request): void
     {
         User::observe(UserObserver::class);
+        Notifications::alignment(Alignment::End);
+        Notifications::verticalAlignment(VerticalAlignment::End);
 
         if (str_starts_with(Data::string(config('app.url')), 'https://') || $request->isSecure()) {
             URL::forceScheme('https');
@@ -63,20 +68,22 @@ class AppServiceProvider extends ServiceProvider
     /** Register one safe audit observer for core business records. */
     private function configureStaffActivityLogging(): void
     {
-        foreach ([
-            Attendance::class,
-            Enquiry::class,
-            Expense::class,
-            Invoice::class,
-            InvoiceTransaction::class,
-            Member::class,
-            Plan::class,
-            Service::class,
-            StaffAttendance::class,
-            StaffLeave::class,
-            Subscription::class,
-            User::class,
-        ] as $model) {
+        foreach (
+            [
+                Attendance::class,
+                Enquiry::class,
+                Expense::class,
+                Invoice::class,
+                InvoiceTransaction::class,
+                Member::class,
+                Plan::class,
+                Service::class,
+                StaffAttendance::class,
+                StaffLeave::class,
+                Subscription::class,
+                User::class,
+            ] as $model
+        ) {
             $model::observe(StaffActivityObserver::class);
         }
     }

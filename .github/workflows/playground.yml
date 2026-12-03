@@ -2,12 +2,24 @@ name: Publish Playground workspace
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Application release tag (e.g. v3.0.0)'
+        required: true
+        type: string
 
 permissions: {}
 
 jobs:
-  prebuilt:
+  playground:
     permissions:
       contents: write
       actions: read
-    uses: lubusIN/laravel-playground/.github/workflows/playground-prebuilt.yml@f22afff5f9895a8911905cb6dd7ce00ff4fda006
+      id-token: write
+      attestations: write
+
+    uses: lubusIN/laravel-playground/.github/workflows/playground-prebuilt.yml@ce70d432769d60aa38f2b9df759d8edefe95ee8b
+
+    with:
+      release_tag: ${{ inputs.release_tag }}
+      publish_release: false

@@ -72,11 +72,11 @@ class AdminPanelProvider extends PanelProvider
             ->login()
             ->passwordReset()
             ->brandName('Gymie')
-            ->brandLogo(fn (): string | HtmlString => $this->isAuthenticationPage()
+            ->brandLogo(fn(): string | HtmlString => $this->isAuthenticationPage()
                 ? new HtmlString(view('filament.auth.logo')->render())
                 : '/images/logo.svg')
-            ->darkModeBrandLogo(fn (): ?string => $this->isAuthenticationPage() ? null : '/images/logo-dark-mode.svg')
-            ->brandLogoHeight(fn (): string => $this->isAuthenticationPage() ? '3rem' : '2.5rem')
+            ->darkModeBrandLogo(fn(): ?string => $this->isAuthenticationPage() ? null : '/images/logo-dark-mode.svg')
+            ->brandLogoHeight(fn(): string => $this->isAuthenticationPage() ? '3rem' : '2.5rem')
             ->favicon('/images/favicon.svg')
             ->unsavedChangesAlerts()
             ->colors($this->colors())
@@ -192,7 +192,7 @@ class AdminPanelProvider extends PanelProvider
                     NavigationItem::make(__('app.navigation.dashboard'))
                         ->icon('heroicon-o-chart-bar')
                         ->url(fn() => Dashboard::getUrl())
-                        ->activeWhent(fn() => request()->routeIs('filament.admin.pages.dashboard')),
+                        ->activeWhen(fn() => request()->routeIs('filament.admin.pages.dashboard')),
                     ...AttendanceResource::getNavigationItems(),
                 ]
             );

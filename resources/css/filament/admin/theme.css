@@ -5,6 +5,22 @@
 @source '../../../../app/Support/Filament/**/*';
 @source '../../../../resources/views/filament/**/*';
 
+.fi-topbar:has(> .fi-topbar-end > .fi-global-search-ctn) {
+    @apply relative;
+
+    & > .fi-topbar-end {
+        @apply min-w-0 flex-1 lg:flex-none;
+    }
+
+    & > .fi-topbar-end > .fi-global-search-ctn {
+        @apply me-auto min-w-0 max-w-md flex-1 lg:absolute lg:inset-x-0 lg:mx-auto lg:w-md;
+    }
+
+    & .fi-global-search-results-ctn {
+        @apply sm:inset-x-0 sm:w-full sm:max-w-none;
+    }
+}
+
 .fi-wi-stats-overview-stat .fi-wi-stats-overview-stat-label-ctn > .fi-icon {
     color: var(--gray-500);
 }

@@ -269,7 +269,7 @@ final class SettingsForm
     private static function chargesTab(): Tab
     {
         return Tab::make(__('app.settings.tabs.charges'))
-            ->icon('heroicon-o-currency-rupee')
+            ->icon('heroicon-o-receipt-percent')
             ->schema([
                 Grid::make(3)
                     ->schema([

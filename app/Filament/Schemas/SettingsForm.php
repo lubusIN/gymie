@@ -6,6 +6,7 @@ use App\Filament\Resources\CommunicationTemplates\CommunicationTemplateResource;
 use App\Helpers\Helpers;
 use App\Services\Communication\EmailDeliveryContext;
 use App\Support\AppConfig;
+use App\Support\Filament\LocationSection;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
@@ -156,7 +157,7 @@ final class SettingsForm
 
     public static function country(): Select
     {
-        return Select::make('general.country')->label(__('app.settings.fields.country'))->options(Helpers::getCountries());
+        return LocationSection::country('general.country')->label(__('app.settings.fields.country'));
     }
 
     public static function currency(): Select

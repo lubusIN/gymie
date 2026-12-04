@@ -49,6 +49,12 @@ it('builds the shared location fields', function (): void {
         ->and($field('pincode'))->toBeInstanceOf(TextInput::class)
         ->and($field('address')->isRequired())->toBeTrue()
         ->and($field('country')->isRequired())->toBeTrue();
+
+    $country = $field('country');
+
+    expect($country->isSearchable())->toBeTrue()
+        ->and($country->isNative())->toBeFalse()
+        ->and($country->getSearchPrompt())->toBe('Search countries…');
 });
 
 it('preserves resource-specific location settings', function (): void {
@@ -57,7 +63,6 @@ it('preserves resource-specific location settings', function (): void {
         sectionColumns: 2,
         fieldGroupColumns: 2,
         addressRows: 5,
-        countrySearchable: true,
         countryPreloaded: true,
         regionSearchable: true,
     ));

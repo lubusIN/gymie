@@ -141,7 +141,7 @@ return [
         'example_phone' => '۰۹۱۲۳۴۵۶۷۸۹',
         'address_example' => 'خیابان آزادی، کوچه مریم، پلاک ۱۰',
         'pincode' => 'کد پستی',
-        'select_country' => 'انتخاب کشور',
+        'search_countries' => 'جستجوی کشور…',
         'select_state' => 'انتخاب استان',
         'select_city' => 'انتخاب شهر',
         'select_service' => 'انتخاب سرویس',

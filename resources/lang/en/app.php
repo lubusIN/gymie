@@ -167,7 +167,7 @@ return [
         'example_phone' => '+1 555-123-4567',
         'address_example' => '100/B, Oak Ave Apt. 10, Rass Street',
         'pincode' => 'PIN Code',
-        'select_country' => 'Select a country',
+        'search_countries' => 'Search countries…',
         'select_state' => 'Select a state',
         'select_city' => 'Select a city',
         'select_service' => 'Select service',

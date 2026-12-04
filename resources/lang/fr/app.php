@@ -141,7 +141,7 @@ return [
         'example_phone' => '+33 6 12 34 56 78',
         'address_example' => '100/B, Oak Ave Apt. 10, Rass Street',
         'pincode' => 'Code postal',
-        'select_country' => 'Sélectionner un pays',
+        'search_countries' => 'Rechercher un pays…',
         'select_state' => 'Sélectionner un état',
         'select_city' => 'Sélectionner une ville',
         'select_service' => 'Sélectionner un service',

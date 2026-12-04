@@ -13,6 +13,19 @@ use Filament\Schemas\Components\Utilities\Set;
 
 final class LocationSection
 {
+    public static function country(string $name = 'country'): Select
+    {
+        $searchPrompt = __('app.placeholders.search_countries');
+
+        return Select::make($name)
+            ->label(__('app.fields.country'))
+            ->placeholder($searchPrompt)
+            ->searchable()
+            ->native(false)
+            ->searchPrompt($searchPrompt)
+            ->options(Helpers::getCountries());
+    }
+
     /**
      * Build the shared location fields while preserving resource-specific layout and validation.
      */
@@ -21,7 +34,6 @@ final class LocationSection
         int $sectionColumns = 1,
         int $fieldGroupColumns = 4,
         ?int $addressRows = null,
-        bool $countrySearchable = false,
         bool $countryPreloaded = false,
         bool $regionSearchable = false,
     ): Section {
@@ -36,11 +48,7 @@ final class LocationSection
                 Group::make()
                     ->columns($fieldGroupColumns)
                     ->schema([
-                        Select::make('country')
-                            ->label(__('app.fields.country'))
-                            ->placeholder(__('app.placeholders.select_country'))
-                            ->options(Helpers::getCountries())
-                            ->searchable($countrySearchable)
+                        self::country()
                             ->preload($countryPreloaded)
                             ->required()
                             ->live()
@@ -51,13 +59,13 @@ final class LocationSection
                         Select::make('state')
                             ->label(__('app.fields.state'))
                             ->placeholder(__('app.placeholders.select_state'))
-                            ->options(fn(Get $get): array => Helpers::getStates($get->string('country', isNullable: true)))
+                            ->options(fn (Get $get): array => Helpers::getStates($get->string('country', isNullable: true)))
                             ->searchable($regionSearchable)
                             ->live(),
                         Select::make('city')
                             ->label(__('app.fields.city'))
                             ->placeholder(__('app.placeholders.select_city'))
-                            ->options(fn(Get $get): array => Helpers::getCities($get->string('state', isNullable: true)))
+                            ->options(fn (Get $get): array => Helpers::getCities($get->string('state', isNullable: true)))
                             ->searchable($regionSearchable)
                             ->live(),
                         TextInput::make('pincode')

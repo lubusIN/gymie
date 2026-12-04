@@ -141,7 +141,7 @@ return [
         'example_phone' => '+1 555-123-4567',
         'address_example' => '100/B, Oak Ave Apt. 10, Rass Street',
         'pincode' => 'الرمز البريدي',
-        'select_country' => 'اختر الدولة',
+        'search_countries' => 'ابحث عن دولة…',
         'select_state' => 'اختر المنطقة',
         'select_city' => 'اختر المدينة',
         'select_service' => 'اختر خدمة',

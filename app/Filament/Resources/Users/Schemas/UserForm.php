@@ -114,7 +114,6 @@ class UserForm
                             ->columnSpan(3),
                     ]),
                 LocationSection::make(
-                    countrySearchable: true,
                     countryPreloaded: true,
                     regionSearchable: true,
                 ),

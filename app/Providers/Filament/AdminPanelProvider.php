@@ -20,6 +20,9 @@ use App\Filament\Resources\Users\UserResource;
 use App\Http\Middleware\SetAppLocale;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 use BezhanSalleh\FilamentShield\Resources\Roles\RoleResource;
+use Filament\Auth\Pages\Login;
+use Filament\Auth\Pages\PasswordReset\RequestPasswordReset;
+use Filament\Auth\Pages\PasswordReset\ResetPassword;
 use Filament\Enums\ThemeMode;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -40,6 +43,7 @@ use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\HtmlString;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
+use Livewire\Livewire;
 
 /**
  * Filament panel provider for the main admin panel.
@@ -52,7 +56,7 @@ class AdminPanelProvider extends PanelProvider
     public function panel(Panel $panel): Panel
     {
         return $this->basePanel($panel)
-            ->navigation(fn (NavigationBuilder $builder) => $this->buildNavigation($builder));
+            ->navigation(fn(NavigationBuilder $builder) => $this->buildNavigation($builder));
     }
 
     /**
@@ -68,9 +72,11 @@ class AdminPanelProvider extends PanelProvider
             ->login()
             ->passwordReset()
             ->brandName('Gymie')
-            ->brandLogo('/images/logo.svg')
-            ->darkModeBrandLogo('/images/logo-dark-mode.svg')
-            ->brandLogoHeight('2.5rem')
+            ->brandLogo(fn (): string | HtmlString => $this->isAuthenticationPage()
+                ? new HtmlString(view('filament.auth.logo')->render())
+                : '/images/logo.svg')
+            ->darkModeBrandLogo(fn (): ?string => $this->isAuthenticationPage() ? null : '/images/logo-dark-mode.svg')
+            ->brandLogoHeight(fn (): string => $this->isAuthenticationPage() ? '3rem' : '2.5rem')
             ->favicon('/images/favicon.svg')
             ->unsavedChangesAlerts()
             ->colors($this->colors())
@@ -85,8 +91,8 @@ class AdminPanelProvider extends PanelProvider
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\\Filament\\Widgets')
             ->widgets([])
             ->plugins([FilamentShieldPlugin::make()
-                ->navigationIcon(fn (): null => null)
-                ->activeNavigationIcon(fn (): null => null)])
+                ->navigationIcon(fn(): null => null)
+                ->activeNavigationIcon(fn(): null => null)])
             ->middleware([
                 SetAppLocale::class,
                 EncryptCookies::class,
@@ -106,10 +112,18 @@ class AdminPanelProvider extends PanelProvider
             ->globalSearchKeyBindings(['command+k', 'ctrl+k'])
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_AFTER,
-                fn (): HtmlString => new HtmlString(
+                fn(): HtmlString => new HtmlString(
                     Blade::render('@livewire(\\App\\Filament\\Livewire\\LocaleSwitcher::class, [], key(\'locale-switcher\'))')
                 ),
             );
+    }
+
+    private function isAuthenticationPage(): bool
+    {
+        // The active component also identifies the auth page during Livewire updates.
+        $page = Livewire::current();
+
+        return $page instanceof Login || $page instanceof RequestPasswordReset || $page instanceof ResetPassword;
     }
 
     /**
@@ -177,8 +191,8 @@ class AdminPanelProvider extends PanelProvider
                 [
                     NavigationItem::make(__('app.navigation.dashboard'))
                         ->icon('heroicon-o-chart-bar')
-                        ->url(fn () => Dashboard::getUrl())
-                        ->isActiveWhen(fn () => request()->routeIs('filament.admin.pages.dashboard')),
+                        ->url(fn() => Dashboard::getUrl())
+                        ->activeWhent(fn() => request()->routeIs('filament.admin.pages.dashboard')),
                     ...AttendanceResource::getNavigationItems(),
                 ]
             );

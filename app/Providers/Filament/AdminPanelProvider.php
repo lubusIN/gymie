@@ -17,6 +17,7 @@ use App\Filament\Resources\Services\ServiceResource;
 use App\Filament\Resources\StaffLeaves\StaffLeaveResource;
 use App\Filament\Resources\Subscriptions\SubscriptionResource;
 use App\Filament\Resources\Users\UserResource;
+use App\Http\Middleware\RedirectToWorkspaceSetup;
 use App\Http\Middleware\SetAppLocale;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 use BezhanSalleh\FilamentShield\Resources\Roles\RoleResource;
@@ -107,6 +108,7 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->authMiddleware([
                 Authenticate::class,
+                RedirectToWorkspaceSetup::class,
             ])
             ->databaseNotifications()
             ->globalSearchKeyBindings(['command+k', 'ctrl+k'])

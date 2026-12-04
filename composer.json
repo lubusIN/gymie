@@ -96,7 +96,9 @@
             "@php artisan migrate:fresh --ansi",
             "@php artisan db:seed --class=WorldSeeder --ansi",
             "@php artisan make:filament-user --ansi",
-            "@php artisan shield:generate --all --panel=admin --ansi"
+            "@php artisan shield:generate --all --panel=admin --ansi",
+            "@php artisan shield:super-admin --panel=admin --ansi",
+            "@php artisan gymie:prepare-workspace-setup --no-interaction --ansi"
         ],
         "test": "php artisan test --compact",
         "security-audit": "composer audit --locked --no-interaction"

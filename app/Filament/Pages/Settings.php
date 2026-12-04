@@ -153,7 +153,7 @@ class Settings extends Page implements HasForms
         $settings['general'] = $general;
 
         try {
-            $settingsRepository->put($settings);
+            $settingsRepository->put(array_replace($settingsRepository->get(), $settings));
             $this->form->fill($settings);
         } catch (Throwable $exception) {
             report($exception);

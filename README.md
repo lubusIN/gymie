@@ -160,6 +160,18 @@ php artisan schedule:work
 >
 > If those tasks dispatch queued jobs (like import/export or notifications), then the queue worker must also be running to process them.
 
+### Replay the first-time setup wizard
+
+To test onboarding in a local workspace (`APP_ENV=local`), run:
+
+```bash
+php artisan gymie:setup-reset
+```
+
+Confirm the reset, then reopen the dashboard as an administrator. The command clears only the onboarding draft and marks setup as pending. Saved business details, regional preferences, uploaded logos, and application database records are preserved. The wizard opens with your saved settings prefilled; clicking **Finish setup** saves any changes you make.
+
+You can run the command again to replay the wizard. Use it instead of rerunning `composer setup`, which rebuilds the database.
+
 ## API (JSON, v1)
 
 Gymie ships with a versioned JSON API under `routes/api.php` for integrations.

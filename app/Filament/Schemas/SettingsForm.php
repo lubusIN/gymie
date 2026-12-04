@@ -5,6 +5,7 @@ namespace App\Filament\Schemas;
 use App\Filament\Resources\CommunicationTemplates\CommunicationTemplateResource;
 use App\Helpers\Helpers;
 use App\Services\Communication\EmailDeliveryContext;
+use App\Support\AppConfig;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
@@ -53,26 +54,11 @@ final class SettingsForm
                     ->schema([
                         Grid::make(2)
                             ->schema([
-                                TextInput::make('general.gym_name')
-                                    ->label(__('app.settings.fields.gym_name')),
-                                Select::make('general.currency')
-                                    ->label(__('app.settings.fields.currency'))
-                                    ->options(Helpers::getCurrencies()),
-                                FileUpload::make('general.gym_logo')
-                                    ->label(__('app.settings.fields.gym_logo'))
-                                    ->disk('public')
-                                    ->directory('images')
-                                    ->imageEditor()
-                                    ->deletable()
-                                    ->visibility('public')
-                                    ->image()
-                                    ->acceptedFileTypes([
-                                        'image/jpeg',
-                                        'image/png',
-                                        'image/webp',
-                                    ])
-                                    ->maxSize(2048)
-                                    ->columnSpanFull(),
+                                self::businessName(),
+                                self::currency(),
+                                self::businessLogo(),
+                                self::timezone(),
+                                self::language(),
                                 DatePicker::make('general.financial_year_start')
                                     ->label(__('app.settings.fields.financial_year_start'))
                                     ->helperText('Rounded to the first day of that month.')
@@ -106,9 +92,7 @@ final class SettingsForm
                             ]),
                         Grid::make(4)
                             ->schema([
-                                Select::make('general.country')
-                                    ->label(__('app.settings.fields.country'))
-                                    ->options(Helpers::getCountries())
+                                self::country()
                                     ->live()
                                     ->afterStateUpdated(function (Set $set): void {
                                         $set('general.state', null);
@@ -132,9 +116,7 @@ final class SettingsForm
                     ->schema([
                         Grid::make(2)
                             ->schema([
-                                TextInput::make('general.gym_email')
-                                    ->label(__('app.settings.fields.email_address'))
-                                    ->email()
+                                self::businessEmail()
                                     ->helperText(__('app.settings.hints.gym_email_reply_to'))
                                     ->prefixIcon('heroicon-o-envelope'),
                                 TextInput::make('general.gym_contact')
@@ -145,6 +127,58 @@ final class SettingsForm
                     ])
                     ->columnSpan(3),
             ]);
+    }
+
+    public static function businessName(): TextInput
+    {
+        return TextInput::make('general.gym_name')->label(__('app.settings.fields.gym_name'));
+    }
+
+    public static function businessEmail(): TextInput
+    {
+        return TextInput::make('general.gym_email')->label(__('app.settings.fields.email_address'))->email();
+    }
+
+    public static function businessLogo(): FileUpload
+    {
+        return FileUpload::make('general.gym_logo')
+            ->label(__('app.settings.fields.gym_logo'))
+            ->disk('public')
+            ->directory('images')
+            ->imageEditor()
+            ->deletable()
+            ->visibility('public')
+            ->image()
+            ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
+            ->maxSize(2048)
+            ->columnSpanFull();
+    }
+
+    public static function country(): Select
+    {
+        return Select::make('general.country')->label(__('app.settings.fields.country'))->options(Helpers::getCountries());
+    }
+
+    public static function currency(): Select
+    {
+        return Select::make('general.currency')->label(__('app.settings.fields.currency'))->options(Helpers::getCurrencies());
+    }
+
+    public static function timezone(): Select
+    {
+        return Select::make('general.timezone')
+            ->label(__('app.setup.timezone'))
+            ->options(fn (): array => array_combine(timezone_identifiers_list(), timezone_identifiers_list()))
+            ->rule('timezone');
+    }
+
+    public static function language(): Select
+    {
+        return Select::make('general.locale')
+            ->label(__('app.setup.language'))
+            ->options(fn (): array => collect(AppConfig::supportedLocales())
+                ->mapWithKeys(fn (string $locale): array => [$locale => __("app.locales.{$locale}")])
+                ->all());
     }
 
     private static function invoiceTab(): Tab

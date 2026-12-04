@@ -5,6 +5,74 @@
 @source '../../../../app/Support/Filament/**/*';
 @source '../../../../resources/views/filament/**/*';
 
+.fi-simple-main.gymie-setup-width {
+    @apply my-0 max-w-[34rem] bg-transparent px-4 py-8 shadow-none ring-0 sm:px-4 sm:py-12 dark:bg-transparent;
+}
+
+.gymie-workspace-setup {
+    --setup-step-muted: var(--gray-200);
+    --setup-step-active: var(--primary-600);
+
+    & .gymie-setup-intro-preferences {
+        @apply hidden;
+    }
+
+    &:has(.gymie-setup-preferences.fi-active) {
+        & .gymie-setup-intro-business {
+            @apply hidden;
+        }
+
+        & .gymie-setup-intro-preferences {
+            @apply block;
+        }
+    }
+
+    & .fi-sc-wizard-header {
+        @apply grid-cols-2 gap-3 overflow-visible rounded-none bg-transparent shadow-none ring-0 dark:bg-transparent;
+    }
+
+    & .fi-sc-wizard-header .fi-sc-wizard-header-step {
+        @apply flex;
+
+        & .fi-sc-wizard-header-step-btn {
+            @apply w-full flex-col items-start gap-2 p-0;
+
+            &::before {
+                content: '';
+                @apply h-1 w-full rounded-full;
+                background-color: var(--setup-step-muted);
+            }
+        }
+
+        &.fi-active .fi-sc-wizard-header-step-btn::before,
+        &.fi-completed .fi-sc-wizard-header-step-btn::before {
+            background-color: var(--setup-step-active);
+        }
+
+        & .fi-sc-wizard-header-step-icon-ctn,
+        & .fi-sc-wizard-header-step-separator {
+            @apply hidden;
+        }
+    }
+
+    & .fi-section {
+        @apply shadow-none;
+    }
+
+    & .fi-sc-wizard-footer {
+        @apply relative justify-end;
+    }
+
+    & .gymie-setup-count {
+        @apply absolute start-0 top-1/2 -translate-y-1/2 text-sm text-gray-500 dark:text-gray-400;
+    }
+}
+
+.dark .gymie-workspace-setup {
+    --setup-step-muted: var(--gray-700);
+    --setup-step-active: var(--primary-400);
+}
+
 .fi-topbar:has(> .fi-topbar-end > .fi-global-search-ctn) {
     @apply relative;
 

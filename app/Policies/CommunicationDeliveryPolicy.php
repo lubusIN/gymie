@@ -1,65 +1,70 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Policies;
 
+use Illuminate\Foundation\Auth\User as AuthUser;
 use App\Models\CommunicationDelivery;
-use App\Models\User;
+use Illuminate\Auth\Access\HandlesAuthorization;
 
 class CommunicationDeliveryPolicy
 {
-    /**
-     * Determine whether the user can view any models.
-     */
-    public function viewAny(User $user): bool
+    use HandlesAuthorization;
+    
+    public function viewAny(AuthUser $authUser): bool
     {
-        return $user->can('ViewAny:CommunicationDelivery');
+        return $authUser->can('ViewAny:CommunicationDelivery');
     }
 
-    /**
-     * Determine whether the user can view the model.
-     */
-    public function view(User $user, CommunicationDelivery $communicationDelivery): bool
+    public function view(AuthUser $authUser, CommunicationDelivery $communicationDelivery): bool
     {
-        return $user->can('View:CommunicationDelivery');
+        return $authUser->can('View:CommunicationDelivery');
     }
 
-    /**
-     * Determine whether the user can create models.
-     */
-    public function create(User $user): bool
+    public function create(AuthUser $authUser): bool
     {
-        return false;
+        return $authUser->can('Create:CommunicationDelivery');
     }
 
-    /**
-     * Determine whether the user can update the model.
-     */
-    public function update(User $user, CommunicationDelivery $communicationDelivery): bool
+    public function update(AuthUser $authUser, CommunicationDelivery $communicationDelivery): bool
     {
-        return $user->can('Update:CommunicationDelivery');
+        return $authUser->can('Update:CommunicationDelivery');
     }
 
-    /**
-     * Determine whether the user can delete the model.
-     */
-    public function delete(User $user, CommunicationDelivery $communicationDelivery): bool
+    public function delete(AuthUser $authUser, CommunicationDelivery $communicationDelivery): bool
     {
-        return $user->can('Delete:CommunicationDelivery');
+        return $authUser->can('Delete:CommunicationDelivery');
     }
 
-    /**
-     * Determine whether the user can restore the model.
-     */
-    public function restore(User $user, CommunicationDelivery $communicationDelivery): bool
+    public function restore(AuthUser $authUser, CommunicationDelivery $communicationDelivery): bool
     {
-        return false;
+        return $authUser->can('Restore:CommunicationDelivery');
     }
 
-    /**
-     * Determine whether the user can permanently delete the model.
-     */
-    public function forceDelete(User $user, CommunicationDelivery $communicationDelivery): bool
+    public function forceDelete(AuthUser $authUser, CommunicationDelivery $communicationDelivery): bool
     {
-        return false;
+        return $authUser->can('ForceDelete:CommunicationDelivery');
     }
+
+    public function forceDeleteAny(AuthUser $authUser): bool
+    {
+        return $authUser->can('ForceDeleteAny:CommunicationDelivery');
+    }
+
+    public function restoreAny(AuthUser $authUser): bool
+    {
+        return $authUser->can('RestoreAny:CommunicationDelivery');
+    }
+
+    public function replicate(AuthUser $authUser, CommunicationDelivery $communicationDelivery): bool
+    {
+        return $authUser->can('Replicate:CommunicationDelivery');
+    }
+
+    public function reorder(AuthUser $authUser): bool
+    {
+        return $authUser->can('Reorder:CommunicationDelivery');
+    }
+
 }

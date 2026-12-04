@@ -1,66 +1,70 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Policies;
 
+use Illuminate\Foundation\Auth\User as AuthUser;
 use App\Models\CommunicationTemplate;
-use App\Models\User;
+use Illuminate\Auth\Access\HandlesAuthorization;
 
 class CommunicationTemplatePolicy
 {
-    /**
-     * Determine whether the user can view any models.
-     */
-    public function viewAny(User $user): bool
+    use HandlesAuthorization;
+    
+    public function viewAny(AuthUser $authUser): bool
     {
-        return $user->can('ViewAny:CommunicationTemplate');
+        return $authUser->can('ViewAny:CommunicationTemplate');
     }
 
-    /**
-     * Determine whether the user can view the model.
-     */
-    public function view(User $user, CommunicationTemplate $communicationTemplate): bool
+    public function view(AuthUser $authUser, CommunicationTemplate $communicationTemplate): bool
     {
-        return $user->can('View:CommunicationTemplate');
+        return $authUser->can('View:CommunicationTemplate');
     }
 
-    /**
-     * Determine whether the user can create models.
-     */
-    public function create(User $user): bool
+    public function create(AuthUser $authUser): bool
     {
-        return $user->can('Create:CommunicationTemplate');
+        return $authUser->can('Create:CommunicationTemplate');
     }
 
-    /**
-     * Determine whether the user can update the model.
-     */
-    public function update(User $user, CommunicationTemplate $communicationTemplate): bool
+    public function update(AuthUser $authUser, CommunicationTemplate $communicationTemplate): bool
     {
-        return $user->can('Update:CommunicationTemplate');
+        return $authUser->can('Update:CommunicationTemplate');
     }
 
-    /**
-     * Determine whether the user can delete the model.
-     */
-    public function delete(User $user, CommunicationTemplate $communicationTemplate): bool
+    public function delete(AuthUser $authUser, CommunicationTemplate $communicationTemplate): bool
     {
-        return $communicationTemplate->canBeDeleted()
-            && $user->can('Delete:CommunicationTemplate');
+        return $authUser->can('Delete:CommunicationTemplate');
     }
 
-    /**
-     * Determine whether the user can restore the model.
-     */
-    public function restore(User $user, CommunicationTemplate $communicationTemplate): bool
+    public function restore(AuthUser $authUser, CommunicationTemplate $communicationTemplate): bool
     {
-        return false;
+        return $authUser->can('Restore:CommunicationTemplate');
     }
 
-    /**
-     * Determine whether the user can permanently delete the model.
-     */
-    public function forceDelete(User $user, CommunicationTemplate $communicationTemplate): bool
+    public function forceDelete(AuthUser $authUser, CommunicationTemplate $communicationTemplate): bool
     {
-        return false;
+        return $authUser->can('ForceDelete:CommunicationTemplate');
     }
+
+    public function forceDeleteAny(AuthUser $authUser): bool
+    {
+        return $authUser->can('ForceDeleteAny:CommunicationTemplate');
+    }
+
+    public function restoreAny(AuthUser $authUser): bool
+    {
+        return $authUser->can('RestoreAny:CommunicationTemplate');
+    }
+
+    public function replicate(AuthUser $authUser, CommunicationTemplate $communicationTemplate): bool
+    {
+        return $authUser->can('Replicate:CommunicationTemplate');
+    }
+
+    public function reorder(AuthUser $authUser): bool
+    {
+        return $authUser->can('Reorder:CommunicationTemplate');
+    }
+
 }

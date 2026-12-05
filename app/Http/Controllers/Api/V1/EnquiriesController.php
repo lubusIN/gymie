@@ -93,7 +93,7 @@ class EnquiriesController extends ApiController
             $data['lost_reason'] = null;
         }
 
-        $enquiry->update($data);
+        $enquiry->applyPipelineChanges($data);
 
         return new EnquiryResource($enquiry->refresh()->load(['member', 'nextFollowUp']));
     }

@@ -1,15 +1,56 @@
 <?php
 
+use App\Filament\Widgets\Analytics\CashflowTrendChartWidget;
+use App\Filament\Widgets\Analytics\ExpenseCategoriesDoughnutChartWidget;
 use App\Filament\Widgets\Analytics\FinancialMetricsWidget;
+use App\Filament\Widgets\Analytics\RecentTransactionsTableWidget;
+use App\Filament\Widgets\Analytics\TopPlansByCollectedBarChartWidget;
+use App\Filament\Widgets\ExpenseOverviewWidget;
+use App\Filament\Widgets\InvoiceOverviewWidget;
 use App\Helpers\Helpers;
 use App\Models\Expense;
 use App\Models\Invoice;
 use App\Models\InvoiceTransaction;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 uses(RefreshDatabase::class);
+
+beforeEach(function (): void {
+    $owner = Role::findOrCreate('owner', 'web');
+    $owner->givePermissionTo(
+        Permission::findOrCreate('ViewAny:Invoice', 'web'),
+        Permission::findOrCreate('ViewAny:Expense', 'web'),
+    );
+    $this->actingAs(User::factory()->create()->assignRole($owner));
+});
+
+it('rejects direct financial widget requests when an underlying permission is missing', function (string $widget, string $allowedPermission): void {
+    $staff = User::factory()->create()->givePermissionTo($allowedPermission);
+    $this->actingAs($staff);
+
+    expect($widget::canView())->toBeFalse();
+    Livewire::withoutLazyLoading()->test($widget)->assertForbidden();
+})->with([
+    'financial overview' => [FinancialMetricsWidget::class, 'ViewAny:Invoice'],
+    'cashflow' => [CashflowTrendChartWidget::class, 'ViewAny:Expense'],
+    'expense categories' => [ExpenseCategoriesDoughnutChartWidget::class, 'ViewAny:Invoice'],
+    'recent transactions' => [RecentTransactionsTableWidget::class, 'ViewAny:Expense'],
+    'top plans' => [TopPlansByCollectedBarChartWidget::class, 'ViewAny:Expense'],
+    'invoice totals' => [InvoiceOverviewWidget::class, 'ViewAny:Expense'],
+    'expense totals' => [ExpenseOverviewWidget::class, 'ViewAny:Invoice'],
+]);
+
+it('rechecks access when an existing financial widget is hydrated', function (): void {
+    $widget = Livewire::withoutLazyLoading()->test(FinancialMetricsWidget::class);
+    $this->actingAs(User::factory()->create());
+
+    $widget->call('$refresh')->assertForbidden();
+});
 
 afterEach(function (): void {
     CarbonImmutable::setTestNow();

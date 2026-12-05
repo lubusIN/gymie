@@ -101,10 +101,10 @@ class ExpenseTable
                 TableUi::actionGroup(
                     primaryLabel: __('app.fields.status'),
                     primaryActions: [
-                        self::statusAction(Status::Paid, [Status::Pending, Status::Overdue]),
-                        self::statusAction(Status::Overdue, [Status::Pending]),
-                        self::statusAction(Status::Pending, [Status::Overdue]),
-                        self::statusAction(Status::Cancelled, [Status::Pending, Status::Overdue]),
+                        self::statusAction(Status::Paid),
+                        self::statusAction(Status::Overdue),
+                        self::statusAction(Status::Pending),
+                        self::statusAction(Status::Cancelled),
                     ],
                     recordActions: [
                         ViewAction::make()
@@ -118,7 +118,22 @@ class ExpenseTable
                         EditAction::make()
                             ->modalHeading(__('app.actions.edit', ['resource' => __('app.resources.expenses.singular')]))
                             ->modalWidth(Width::ScreenLarge)
-                            ->closeModalByClickingAway(false),
+                            ->closeModalByClickingAway(false)
+                            ->using(fn (Expense $record, array $data): Expense => $record->applyChanges($data)),
+                        Action::make('reverse_payment')
+                            ->label(__('app.actions.reverse_expense_payment'))
+                            ->icon('heroicon-o-arrow-uturn-left')
+                            ->color('danger')
+                            ->authorize('update')
+                            ->visible(fn (Expense $record): bool => $record->status === Status::Paid)
+                            ->modalDescription(__('app.help.reverse_expense_payment'))
+                            ->schema([
+                                TextInput::make('reason')->label(__('app.fields.reason'))->required()->maxLength(255),
+                            ])
+                            ->action(function (Expense $record, array $data): void {
+                                $record->reversePayment($data['reason']);
+                                Notification::make()->title(__('app.notifications.expense_payment_reversed'))->success()->send();
+                            }),
                         DeleteAction::make(),
                     ],
                     primaryVisible: fn (Expense $record): bool => in_array(
@@ -161,10 +176,7 @@ class ExpenseTable
             ]);
     }
 
-    /**
-     * @param  list<Status>  $fromStatuses
-     */
-    private static function statusAction(Status $targetStatus, array $fromStatuses): Action
+    private static function statusAction(Status $targetStatus): Action
     {
         return StatusAction::make('mark_as_'.$targetStatus->value, $targetStatus)
             ->label(__('app.actions.mark_as_status', ['status' => $targetStatus->getLabel()]))
@@ -175,7 +187,7 @@ class ExpenseTable
                     ->label(__('app.fields.paid_at'))
                     ->seconds(false)
                     ->timezone(AppConfig::timezone())
-                    ->default(fn (): string => now()->timezone(AppConfig::timezone())->format('Y-m-d H:i:s'))
+                    ->default(fn (): string => now()->utc()->toDateTimeString())
                     ->required(),
                 Select::make('payment_method')
                     ->label(__('app.fields.payment_method'))
@@ -188,18 +200,13 @@ class ExpenseTable
             ] : [])
             ->authorize(fn (Expense $record): bool => auth()->user()?->can('update', $record) ?? false)
             ->action(function (Expense $record, array $data) use ($targetStatus): void {
-                $record->update([
-                    'status' => $targetStatus,
-                    'paid_at' => $targetStatus === Status::Paid ? $data['paid_at'] : null,
-                    'payment_method' => $targetStatus === Status::Paid ? $data['payment_method'] : null,
-                    'payment_reference' => $targetStatus === Status::Paid ? ($data['payment_reference'] ?? null) : null,
-                ]);
+                $record->applyChanges([...$data, 'status' => $targetStatus]);
 
                 Notification::make()
                     ->title(__('app.notifications.expense_marked_as', ['status' => $targetStatus->getLabel()]))
                     ->success()
                     ->send();
             })
-            ->visible(fn (Expense $record): bool => in_array($record->status, $fromStatuses, true));
+            ->visible(fn (Expense $record): bool => $record->status !== $targetStatus && in_array($targetStatus, $record->allowedStatuses(), true));
     }
 }

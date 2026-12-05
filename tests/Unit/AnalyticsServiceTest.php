@@ -9,6 +9,7 @@ use App\Models\Plan;
 use App\Models\Subscription;
 use App\Services\Analytics\AnalyticsService;
 use App\Support\Analytics\AnalyticsDateRange;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\Sequence;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -222,7 +223,46 @@ it('attributes refunds to the period of their invoice for net revenue', function
     expect($financial)
         ->net_revenue->toBe(180.0)
         ->refunds->toBe(70.0)
-        ->collected->toBe(0.0);
+        ->collected->toBe(-70.0)
+        ->profit->toBe(-70.0);
+});
+
+it('excludes cancelled sales and reconciles cash movements across a business day boundary', function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-04-01 12:00:00 UTC'));
+    $range = AnalyticsDateRange::fromFilters([
+        'period' => 'custom',
+        'startDate' => '2026-03-07',
+        'endDate' => '2026-03-08',
+    ], 'America/New_York');
+    $invoice = Invoice::factory()->create([
+        'date' => '2026-03-08', 'subscription_fee' => 100, 'discount_amount' => 0, 'paid_amount' => 0,
+    ]);
+    Invoice::factory()->create([
+        'date' => '2026-03-07', 'status' => 'cancelled', 'subscription_fee' => 500, 'discount_amount' => 20, 'paid_amount' => 0,
+    ]);
+    $later = Invoice::factory()->create([
+        'date' => '2026-03-25', 'subscription_fee' => 200, 'discount_amount' => 0, 'paid_amount' => 0,
+    ]);
+    foreach ([
+        ['2026-03-07 04:59:59+00:00', 10],
+        ['2026-03-07 00:00:00-05:00', 20],
+        ['2026-03-08 23:59:59-04:00', 30],
+        ['2026-03-09 00:00:00-04:00', 15],
+    ] as [$time, $amount]) {
+        $invoice->transactions()->create(['type' => 'payment', 'occurred_at' => $time, 'amount' => $amount]);
+    }
+    Expense::factory()->create(['date' => '2026-03-06', 'paid_at' => '2026-03-08 23:59:59-04:00', 'amount' => 12.75, 'status' => 'paid']);
+
+    $analytics = app(AnalyticsService::class);
+    $financial = $analytics->financialMetrics($range);
+
+    expect($financial)->net_revenue->toBe(100.0)->discounts->toBe(0.0)->collected->toBe(50.0)
+        ->expenses->toBe(12.75)->profit->toBe(37.25)
+        ->outstanding->toBe((float) $later->due_amount + 25.0);
+    expect($analytics->collectedTrendByDate($range))->toBe(['2026-03-07' => 20.0, '2026-03-08' => 30.0]);
+    expect($analytics->collectedTrendByMonth($range))->toBe(['2026-03' => 50.0]);
+    expect($analytics->expenseTrendByDate($range))->toBe(['2026-03-08' => 12.75]);
+    expect($analytics->revenueTrendByDate($range))->toBe(['2026-03-08' => 100.0]);
 });
 
 it('includes every remaining expense category in the other chart segment', function (): void {

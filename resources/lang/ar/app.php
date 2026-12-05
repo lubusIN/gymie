@@ -673,7 +673,7 @@ return [
         'overdue_expenses' => 'المصروفات المتأخرة',
         'net_revenue' => 'صافي الايراد',
         'total_collected' => 'اجمالي المحصل',
-        'outstanding_payments' => 'مدفوعات مستحقة',
+        'outstanding_payments' => 'الرصيد المستحق حالياً',
         'profit' => 'صافي الربح / الخسارة',
         'cashflow' => 'التدفق النقدي',
         'total_expense' => 'اجمالي المصروفات',

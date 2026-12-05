@@ -109,6 +109,21 @@ Email: test@example.com
 Password: test
 ```
 
+## Financial dashboard figures
+
+- **Net revenue** is non-cancelled invoice totals (after discounts, including invoice tax) for the selected invoice dates, less refunds on those invoices recorded through the end of the period, with a minimum of zero. This is not cash received.
+- **Total collected** is recorded payments minus refunds by transaction time. It can be negative. Cashflow uses the same date range and payment/refund definition.
+- **Expenses** in cashflow and profit are paid expenses by payment time. The Expenses list instead groups records by expense date. **Net profit / loss** is net collections less those paid expenses.
+- **Outstanding now** is the current amount due on issued, partial and overdue invoices dated through today. It does not change with the dashboard date range and is not a historical balance. The Invoices list shows current balances for the invoices in its selected date range.
+
+Payment and expense timestamps are grouped by the workspace timezone. The existing Analytics API keeps the metric key `outstanding`, with the same current-balance meaning as the dashboard.
+
+New payment and expense timestamps are written in UTC. Use a UTC database session timezone for MySQL. Older records saved without an offset can’t be reliably distinguished from UTC records or assigned their original timezone. They are left unchanged and read as UTC, so some older entries near a day or month boundary may appear in a different reporting period. Check the database session timezone and verify questionable entries against original records before changing an existing installation’s timezone. Do not apply a blanket timezone correction.
+
+Reversing a mistakenly recorded expense payment corrects spend in the original payment period. It returns the expense to Pending and logs the previous payment details, reason and actor. It does not move money.
+
+When recording an offline invoice payment or refund through the API, send an `Idempotency-Key` header and reuse it only when retrying the same submission on the same invoice. A retry returns the original transaction; changing its details returns a validation error. Use a new key for a separate transaction, even if the amount is identical. Clients that omit the key are not deduplicated. Rolling back the submission-key migration removes replay protection for existing transactions, without removing the transactions themselves.
+
 ## Troubleshooting
 
 **Memory Errors**

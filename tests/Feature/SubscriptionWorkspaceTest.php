@@ -12,11 +12,14 @@ use App\Models\Plan;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Invoices\InvoiceTransactionService;
+use App\Services\Subscriptions\SubscriptionRenewalService;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Tables\Columns\TextColumn;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Role;
@@ -167,6 +170,40 @@ it('renews a subscription from the subscriptions table', function (): void {
         ->and($renewal->end_date?->toDateString())->toBe('2026-10-27')
         ->and($subscription->fresh()->status)->toBe(Status::Renewed)
         ->and((float) $invoice->subscription_fee)->toBe(200.0);
+});
+
+it('rejects a stale retry without creating a second renewal or invoice', function (): void {
+    $subscription = Subscription::factory()->create([
+        'start_date' => '2026-08-28',
+        'end_date' => '2026-09-27',
+        'status' => Status::Expired,
+    ]);
+    $service = app(SubscriptionRenewalService::class);
+    $input = ['plan_id' => $subscription->plan_id, 'start_date' => '2026-09-28'];
+
+    $service->renew($subscription, $input);
+
+    expect(fn () => $service->renew($subscription, $input))
+        ->toThrow(ValidationException::class, __('app.validation.renewal_already_exists'));
+    $this->assertDatabaseCount('subscriptions', 2);
+    $this->assertDatabaseCount('invoices', 1);
+});
+
+it('rolls back a renewal when its invoice cannot be created', function (): void {
+    $subscription = Subscription::factory()->create([
+        'start_date' => '2026-08-28', 'end_date' => '2026-09-27', 'status' => Status::Expired,
+    ]);
+    Invoice::factory()->for($subscription)->create(['number' => 'IN-EXISTING', 'paid_amount' => 0]);
+
+    expect(fn () => app(SubscriptionRenewalService::class)->renew($subscription, [
+        'plan_id' => $subscription->plan_id,
+        'start_date' => '2026-09-28',
+        'invoice' => ['number' => 'IN-EXISTING'],
+    ]))->toThrow(UniqueConstraintViolationException::class);
+
+    expect($subscription->refresh()->status)->toBe(Status::Expired)
+        ->and($subscription->renewals()->count())->toBe(0);
+    $this->assertDatabaseCount('invoices', 1);
 });
 
 it('records membership and billing events on the subscription timeline', function (): void {

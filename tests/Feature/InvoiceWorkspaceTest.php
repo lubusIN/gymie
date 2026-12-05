@@ -106,3 +106,30 @@ it('shows document actions before the menu for paid invoices', function (): void
         ->assertActionHidden('download_invoice_menu')
         ->assertActionHidden('email_invoice_menu');
 });
+
+it('records an offline payment when the invoice has a legacy payment method', function (): void {
+    $invoice = Invoice::factory()->create([
+        'status' => 'issued', 'payment_method' => 'stripe',
+        'subscription_fee' => 100, 'discount_amount' => 0, 'paid_amount' => 0,
+    ]);
+
+    $modal = Livewire::test(ViewInvoice::class, ['record' => $invoice->getRouteKey()])
+        ->mountAction('add_payment')
+        ->assertActionDataSet(['payment_method' => 'cash']);
+    $key = $modal->get('mountedActions.0.data.submission_key');
+
+    $modal
+        ->setActionData(['amount' => 12.50])
+        ->assertActionDataSet(['submission_key' => $key])
+        ->callMountedAction()
+        ->assertHasNoActionErrors()
+        ->assertNotified();
+
+    $payment = $invoice->transactions()->sole();
+    expect($payment->amount)->toBe('12.50')
+        ->and($payment->payment_method)->toBe('cash')
+        ->and($payment->submission_key)->toBe(hash('sha256', $key));
+
+    $modal->mountAction('add_payment');
+    expect($modal->get('mountedActions.0.data.submission_key'))->not->toBe($key);
+});

@@ -95,6 +95,7 @@ class ExpiringSoonSubscriptionsTableWidget extends TableWidget
             ->recordActions([
                 ActionGroup::make([
                     Action::make('renew')
+                        ->authorize(fn (Subscription $record): bool => auth()->user()?->can('update', $record) ?? false)
                         ->label(__('app.actions.renew'))
                         ->icon('heroicon-o-arrow-path')
                         ->color('success')

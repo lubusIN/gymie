@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\Status;
 use App\Http\Requests\Api\V1\ExpenseStoreRequest;
 use App\Http\Requests\Api\V1\ExpenseUpdateRequest;
 use App\Http\Resources\V1\ExpenseResource;
@@ -41,7 +42,10 @@ class ExpensesController extends ApiController
     {
         $this->requirePermission($request, 'Create:Expense');
 
-        $expense = Expense::create($request->validated());
+        $data = $request->validated();
+        $data['status'] ??= Status::Pending->value;
+
+        $expense = Expense::create($data);
 
         return new ExpenseResource($expense->refresh());
     }
@@ -63,7 +67,7 @@ class ExpensesController extends ApiController
     {
         $this->requirePermission($request, 'Update:Expense');
 
-        $expense->update($request->validated());
+        $expense->applyChanges($request->validated());
 
         return new ExpenseResource($expense->refresh());
     }

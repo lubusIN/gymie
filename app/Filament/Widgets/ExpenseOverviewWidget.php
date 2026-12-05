@@ -2,8 +2,10 @@
 
 namespace App\Filament\Widgets;
 
+use App\Models\Expense;
 use App\Services\Analytics\AnalyticsService;
 use App\Support\Analytics\AnalyticsDateRange;
+use App\Support\Filament\AuthorizesFinancialWidget;
 use App\Support\Filament\MetricTrend;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget;
@@ -14,7 +16,13 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
  */
 class ExpenseOverviewWidget extends StatsOverviewWidget
 {
+    use AuthorizesFinancialWidget;
     use InteractsWithPageFilters;
+
+    protected static function financialModels(): array
+    {
+        return [Expense::class];
+    }
 
     /**
      * @var int | string | array<string, int | null>

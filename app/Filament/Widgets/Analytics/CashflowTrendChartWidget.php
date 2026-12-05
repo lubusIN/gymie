@@ -3,9 +3,11 @@
 namespace App\Filament\Widgets\Analytics;
 
 use App\Helpers\Helpers;
+use App\Models\Expense;
+use App\Models\Invoice;
 use App\Services\Analytics\AnalyticsService;
 use App\Support\Analytics\AnalyticsDateRange;
-use App\Support\AppConfig;
+use App\Support\Filament\AuthorizesFinancialWidget;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Carbon\CarbonPeriod;
@@ -22,13 +24,17 @@ use Illuminate\Contracts\Support\Htmlable;
  */
 class CashflowTrendChartWidget extends ChartWidget
 {
+    use AuthorizesFinancialWidget;
     use InteractsWithPageFilters;
+
+    protected static function financialModels(): array
+    {
+        return [Expense::class, Invoice::class];
+    }
 
     protected static ?int $sort = -38;
 
     protected ?string $maxHeight = '400px';
-
-    public ?string $filter = '7days';
 
     /**
      * @var int | string | array<string, int | null>
@@ -46,47 +52,6 @@ class CashflowTrendChartWidget extends ChartWidget
     public function getHeading(): string|Htmlable|null
     {
         return __('app.widgets.cashflow');
-    }
-
-    /**
-     * Quick range filters for this chart.
-     *
-     * This is intentionally separate from the dashboard header range selector
-     * so you can keep KPIs on a short window (like last 7 days) while looking
-     * at cashflow on a longer window (like last 6 months).
-     */
-    protected function getFilters(): ?array
-    {
-        return [
-            '7days' => __('app.analytics.ranges.7days'),
-            '30days' => __('app.analytics.ranges.30days'),
-            'quarter' => __('app.analytics.ranges.quarter'),
-            '6months' => __('app.analytics.ranges.6months'),
-            'ytd' => __('app.analytics.ranges.ytd'),
-        ];
-    }
-
-    /**
-     * Resolve the date range used for this chart.
-     */
-    private function resolveRange(): AnalyticsDateRange
-    {
-        $rangeKey = $this->filter ?? '7days';
-
-        $today = CarbonImmutable::today(AppConfig::timezone());
-
-        [$start, $end] = match ($rangeKey) {
-            '30days' => [$today->subDays(29), $today],
-            'quarter' => [$today->startOfQuarter(), $today],
-            '6months' => [$today->startOfMonth()->subMonthsNoOverflow(5), $today],
-            'ytd' => [$today->startOfYear(), $today],
-            default => [$today->subDays(6), $today],
-        };
-
-        return new AnalyticsDateRange(
-            $start->startOfDay(),
-            $end->endOfDay(),
-        );
     }
 
     /**
@@ -177,9 +142,8 @@ JS);
      */
     protected function getData(): array
     {
-        $range = $this->resolveRange();
-        $rangeKey = $this->filter ?? '7days';
-        $useDaily = in_array($rangeKey, ['7days', '30days'], true);
+        $range = AnalyticsDateRange::fromFilters($this->pageFilters);
+        $useDaily = $range->start->startOfDay()->diffInDays($range->end->startOfDay()) < 31;
 
         $service = app(AnalyticsService::class);
 

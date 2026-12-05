@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Expenses\Schemas;
 use App\Enums\ExpensePaymentMethod;
 use App\Enums\Status;
 use App\Helpers\Helpers;
+use App\Models\Expense;
 use App\Support\AppConfig;
 use App\Support\Filament\ExpenseCategorySelect;
 use Filament\Forms\Components\DatePicker;
@@ -25,14 +26,14 @@ class ExpenseForm
     /**
      * @return array<string, string>
      */
-    public static function getStatusOptions(): array
+    public static function getStatusOptions(?Expense $expense = null): array
     {
-        return [
-            Status::Pending->value => Status::Pending->getLabel(),
-            Status::Paid->value => Status::Paid->getLabel(),
-            Status::Overdue->value => Status::Overdue->getLabel(),
-            Status::Cancelled->value => Status::Cancelled->getLabel(),
-        ];
+        $options = [];
+        foreach (($expense ?? new Expense)->allowedStatuses() as $status) {
+            $options[$status->value] = $status->getLabel();
+        }
+
+        return $options;
     }
 
     /**
@@ -61,6 +62,7 @@ class ExpenseForm
                                     ->columnSpan(3),
                                 TextInput::make('amount')
                                     ->label(__('app.fields.amount'))
+                                    ->disabled(fn (?Expense $record): bool => $record?->status === Status::Paid)
                                     ->prefix(Helpers::getCurrencySymbol())
                                     ->mask(RawJs::make('$money($input)'))
                                     ->stripCharacters([','])
@@ -100,13 +102,14 @@ class ExpenseForm
                                     ->columnSpanFull(),
                                 Select::make('status')
                                     ->label(__('app.fields.status'))
-                                    ->options(static::getStatusOptions())
+                                    ->options(fn (?Expense $record): array => static::getStatusOptions($record))
+                                    ->disabled(fn (?Expense $record): bool => in_array($record?->status, [Status::Paid, Status::Cancelled], true))
                                     ->default(Status::Pending->value)
                                     ->live()
                                     ->afterStateUpdated(function (Get $get, Set $set, ?string $state): void {
                                         if ($state === Status::Paid->value) {
                                             if (blank($get('paid_at'))) {
-                                                $set('paid_at', now()->timezone(AppConfig::timezone())->format('Y-m-d H:i:s'));
+                                                $set('paid_at', now()->utc()->toDateTimeString());
                                             }
 
                                             return;
@@ -120,6 +123,7 @@ class ExpenseForm
                                     ->columnSpan(2),
                                 DateTimePicker::make('paid_at')
                                     ->label(__('app.fields.paid_at'))
+                                    ->disabled(fn (?Expense $record): bool => $record?->status === Status::Paid)
                                     ->seconds(false)
                                     ->timezone(AppConfig::timezone())
                                     ->visible(fn (Get $get): bool => $get('status') === Status::Paid->value)
@@ -127,12 +131,14 @@ class ExpenseForm
                                     ->columnSpan(2),
                                 Select::make('payment_method')
                                     ->label(__('app.fields.payment_method'))
+                                    ->disabled(fn (?Expense $record): bool => $record?->status === Status::Paid)
                                     ->options(ExpensePaymentMethod::class)
                                     ->visible(fn (Get $get): bool => $get('status') === Status::Paid->value)
                                     ->required(fn (Get $get): bool => $get('status') === Status::Paid->value)
                                     ->columnSpan(2),
                                 TextInput::make('payment_reference')
                                     ->label(__('app.fields.payment_reference'))
+                                    ->disabled(fn (?Expense $record): bool => $record?->status === Status::Paid)
                                     ->placeholder(__('app.placeholders.payment_reference'))
                                     ->visible(fn (Get $get): bool => $get('status') === Status::Paid->value)
                                     ->maxLength(255)

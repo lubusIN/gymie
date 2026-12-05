@@ -8,6 +8,7 @@ use App\Http\Resources\V1\InvoiceResource;
 use App\Models\Invoice;
 use App\Models\Subscription;
 use App\Services\Api\QueryFilters;
+use App\Services\Invoices\InvoiceTransactionService;
 use App\Support\Data;
 use App\Support\Invoices\InvoiceDocument;
 use App\Support\Invoices\InvoiceDocumentNotRenderable;
@@ -17,6 +18,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Invoices CRUD endpoints.
@@ -86,11 +88,20 @@ class InvoicesController extends ApiController
     /**
      * Update an invoice.
      */
-    public function update(InvoiceUpdateRequest $request, Invoice $invoice): InvoiceResource
+    public function update(InvoiceUpdateRequest $request, Invoice $invoice, InvoiceTransactionService $transactions): InvoiceResource
     {
         $this->requirePermission($request, 'Update:Invoice');
 
-        $invoice->update($request->validated());
+        $data = $request->validated();
+        if (($data['status'] ?? null) === 'cancelled') {
+            if (! $transactions->cancelUnpaid($invoice, $data)) {
+                throw ValidationException::withMessages([
+                    'status' => __('app.notifications.cannot_cancel_body', ['number' => $invoice->number]),
+                ]);
+            }
+        } else {
+            $invoice->update($data);
+        }
         $invoice->load(['subscription.member', 'subscription.plan']);
 
         return new InvoiceResource($invoice);

@@ -7,9 +7,11 @@ use App\Models\InvoiceTransaction;
 use App\Models\Member;
 use App\Models\Plan;
 use App\Models\Subscription;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
 
 uses(RefreshDatabase::class);
 
@@ -18,6 +20,7 @@ afterEach(function (): void {
 });
 
 it('shows only the top 5 recent transactions on the dashboard widget', function (): void {
+    $this->actingAs(User::factory()->create()->givePermissionTo(Permission::findOrCreate('ViewAny:Invoice', 'web')));
     config()->set('app.timezone', 'UTC');
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-02-23', 'UTC'));
 

@@ -74,7 +74,9 @@ trait HasDateRangeFilters
 
         $range = AnalyticsDateRange::fromFilters($this->filters);
 
-        return $query->whereBetween($column, [$range->start, $range->end]);
+        [$start, $end] = $range->dateBounds();
+
+        return $query->where($column, '>=', $start)->where($column, '<', $end);
     }
 
     /** Initialize a valid range without replacing a persisted selection. */

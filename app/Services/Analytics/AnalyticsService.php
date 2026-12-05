@@ -20,8 +20,7 @@ use Illuminate\Support\Collection;
 /**
  * Analytics query service for dashboards and reports.
  *
- * Metrics are "collected-first": revenue is derived from the payment ledger
- * (`invoice_transactions`) rather than invoice statuses.
+ * Invoiced sales and cash movement are separate reporting measures.
  */
 class AnalyticsService
 {
@@ -32,9 +31,25 @@ class AnalyticsService
      */
     private function paidExpensesWithin(AnalyticsDateRange $range): Builder
     {
+        [$start, $end] = $range->utcBounds();
+
         return Expense::query()
             ->where('status', Status::Paid->value)
-            ->whereBetween('paid_at', [$range->start, $range->end]);
+            ->where('paid_at', '>=', $start)
+            ->where('paid_at', '<', $end);
+    }
+
+    public function paidExpensesTotal(AnalyticsDateRange $range): float
+    {
+        return (float) $this->paidExpensesWithin($range)->sum('amount');
+    }
+
+    /** @return Builder<InvoiceTransaction> */
+    private function transactionsWithin(AnalyticsDateRange $range): Builder
+    {
+        [$start, $end] = $range->utcBounds();
+
+        return InvoiceTransaction::query()->where('occurred_at', '>=', $start)->where('occurred_at', '<', $end);
     }
 
     /**
@@ -50,7 +65,7 @@ class AnalyticsService
             ->when(
                 $range,
                 fn (Builder $query, AnalyticsDateRange $range): Builder => $query
-                    ->whereBetween('date', [$range->start, $range->end]),
+                    ->where('date', '>=', $range->dateBounds()[0])->where('date', '<', $range->dateBounds()[1]),
             )
             ->whereIn('status', [Status::Paid->value, Status::Pending->value, Status::Overdue->value])
             ->selectRaw('COALESCE(SUM(amount), 0) as total')
@@ -80,7 +95,7 @@ class AnalyticsService
             ->when(
                 $range,
                 fn (Builder $query, AnalyticsDateRange $range): Builder => $query
-                    ->whereBetween('date', [$range->start, $range->end]),
+                    ->where('date', '>=', $range->dateBounds()[0])->where('date', '<', $range->dateBounds()[1]),
             )
             ->where('status', '!=', Status::Cancelled->value)
             ->selectRaw('COALESCE(SUM(total_amount), 0) as total')
@@ -109,6 +124,32 @@ class AnalyticsService
         };
     }
 
+    /** Translate UTC ledger timestamps to business time before grouping, including DST changes. */
+    private function businessTimeExpression(string $column, string $driver, AnalyticsDateRange $range): string
+    {
+        $transitions = $range->start->getTimezone()->getTransitions($range->start->timestamp, $range->end->timestamp);
+        $offset = (string) $range->start->offset;
+
+        if (is_array($transitions) && count($transitions) > 1) {
+            $cases = [];
+            foreach (array_reverse(array_slice($transitions, 1)) as $transition) {
+                // Both the UTC timestamp and offset come from PHP's timezone database.
+                $at = CarbonImmutable::createFromTimestampUTC($transition['ts'])->toDateTimeString();
+                $cases[] = "WHEN {$column} >= '{$at}' THEN {$transition['offset']}";
+            }
+
+            $offset = 'CASE '.implode(' ', $cases)." ELSE {$offset} END";
+        } elseif ($offset === '0') {
+            return $column;
+        }
+
+        return match ($driver) {
+            'sqlite' => "datetime({$column}, ({$offset}) || ' seconds')",
+            'pgsql' => "({$column} + ({$offset}) * INTERVAL '1 second')",
+            default => "TIMESTAMPADD(SECOND, {$offset}, {$column})",
+        };
+    }
+
     /**
      * Financial metrics for the given date range.
      *
@@ -117,7 +158,7 @@ class AnalyticsService
      * - `collected`: payments - refunds (from transactions in range)
      * - `refunds`: refund transactions total (in range)
      * - `discounts`: invoice discount_amount total (invoice date in range)
-     * - `outstanding`: sum of invoice due_amount as-of the range end date
+     * - `outstanding`: current unpaid balance on issued invoices through today, independent of the selected range
      * - `expenses`: paid expenses (payment time in range)
      * - `profit`: collected - expenses (negative values represent a loss)
      *
@@ -125,8 +166,11 @@ class AnalyticsService
      */
     public function financialMetrics(AnalyticsDateRange $range): array
     {
+        [$startDate, $endDate] = $range->dateBounds();
+
         $invoiceTotals = Invoice::query()
-            ->whereBetween('date', [$range->start->toDateString(), $range->end->toDateString()])
+            ->where('date', '>=', $startDate)->where('date', '<', $endDate)
+            ->where('status', '!=', Status::Cancelled->value)
             ->selectRaw('COALESCE(SUM(total_amount), 0) as sales_total')
             ->selectRaw('COALESCE(SUM(discount_amount), 0) as discounts_total')
             ->first();
@@ -134,8 +178,7 @@ class AnalyticsService
         $salesTotal = (float) ($invoiceTotals?->sales_total ?? 0);
         $discounts = (float) ($invoiceTotals?->discounts_total ?? 0);
 
-        $transactions = InvoiceTransaction::query()
-            ->whereBetween('occurred_at', [$range->start, $range->end])
+        $transactions = $this->transactionsWithin($range)
             ->selectRaw("SUM(CASE WHEN type = 'payment' THEN amount ELSE 0 END) as payments_total")
             ->selectRaw("SUM(CASE WHEN type = 'refund' THEN amount ELSE 0 END) as refunds_total")
             ->first();
@@ -144,26 +187,25 @@ class AnalyticsService
         $refundsTotal = (float) ($transactions->refunds_total ?? 0);
         $revenueRefundsTotal = (float) InvoiceTransaction::query()
             ->where('type', 'refund')
-            ->where('occurred_at', '<=', $range->end)
+            ->where('occurred_at', '<', $range->utcBounds()[1])
             ->whereHas(
                 'invoice',
-                fn (Builder $query): Builder => $query->whereBetween(
-                    'date',
-                    [$range->start->toDateString(), $range->end->toDateString()],
-                ),
+                fn (Builder $query): Builder => $query
+                    ->where('status', '!=', Status::Cancelled->value)
+                    ->where('date', '>=', $startDate)->where('date', '<', $endDate),
             )
             ->sum('amount');
 
-        $collected = max($paymentsTotal - $refundsTotal, 0.0);
-        $netRevenue = max($salesTotal - $revenueRefundsTotal, 0.0);
+        $collected = round($paymentsTotal - $refundsTotal, 2);
+        $netRevenue = round(max($salesTotal - $revenueRefundsTotal, 0.0), 2);
 
         $outstanding = (float) Invoice::query()
-            ->where('date', '<=', $range->referenceDateString())
+            ->where('date', '<', CarbonImmutable::tomorrow(AppConfig::timezone())->toDateString())
             ->where('due_amount', '>', 0)
             ->whereIn('status', ['issued', 'partial', 'overdue'])
             ->sum('due_amount');
 
-        $expenses = (float) $this->paidExpensesWithin($range)->sum('amount');
+        $expenses = $this->paidExpensesTotal($range);
 
         return [
             'net_revenue' => $netRevenue,
@@ -172,7 +214,7 @@ class AnalyticsService
             'discounts' => $discounts,
             'outstanding' => $outstanding,
             'expenses' => $expenses,
-            'profit' => $collected - $expenses,
+            'profit' => round($collected - $expenses, 2),
         ];
     }
 
@@ -183,9 +225,12 @@ class AnalyticsService
      */
     public function revenueTrendByDate(AnalyticsDateRange $range): array
     {
+        [$startDate, $endDate] = $range->dateBounds();
+
         return $this->floatMap(
             Invoice::query()
-                ->whereBetween('date', [$range->start->toDateString(), $range->end->toDateString()])
+                ->where('date', '>=', $startDate)->where('date', '<', $endDate)
+                ->where('status', '!=', Status::Cancelled->value)
                 ->selectRaw('DATE(date) as day')
                 ->selectRaw('SUM(total_amount) as total')
                 ->groupBy('day')
@@ -269,10 +314,12 @@ class AnalyticsService
      */
     public function collectedTrendByDate(AnalyticsDateRange $range): array
     {
+        $driver = (new InvoiceTransaction)->getConnection()->getDriverName();
+        $localTime = $this->businessTimeExpression('occurred_at', $driver, $range);
+
         return $this->floatMap(
-            InvoiceTransaction::query()
-                ->whereBetween('occurred_at', [$range->start, $range->end])
-                ->selectRaw('DATE(occurred_at) as day')
+            $this->transactionsWithin($range)
+                ->selectRaw("DATE({$localTime}) as day")
                 ->selectRaw("SUM(CASE WHEN type = 'payment' THEN amount WHEN type = 'refund' THEN -amount ELSE 0 END) as net")
                 ->groupBy('day')
                 ->orderBy('day')
@@ -288,11 +335,11 @@ class AnalyticsService
     public function collectedTrendByMonth(AnalyticsDateRange $range): array
     {
         $driver = InvoiceTransaction::query()->getModel()->getConnection()->getDriverName();
-        $monthExpression = $this->monthGroupExpression('occurred_at', $driver);
+        $localTime = $this->businessTimeExpression('occurred_at', $driver, $range);
+        $monthExpression = $this->monthGroupExpression($localTime, $driver);
 
         return $this->floatMap(
-            InvoiceTransaction::query()
-                ->whereBetween('occurred_at', [$range->start, $range->end])
+            $this->transactionsWithin($range)
                 ->selectRaw("{$monthExpression} as month")
                 ->selectRaw("SUM(CASE WHEN type = 'payment' THEN amount WHEN type = 'refund' THEN -amount ELSE 0 END) as net")
                 ->groupBy('month')
@@ -308,9 +355,12 @@ class AnalyticsService
      */
     public function expenseTrendByDate(AnalyticsDateRange $range): array
     {
+        $driver = (new Expense)->getConnection()->getDriverName();
+        $localTime = $this->businessTimeExpression('paid_at', $driver, $range);
+
         return $this->floatMap(
             $this->paidExpensesWithin($range)
-                ->selectRaw('DATE(paid_at) as day')
+                ->selectRaw("DATE({$localTime}) as day")
                 ->selectRaw('SUM(amount) as total')
                 ->groupBy('day')
                 ->orderBy('day')
@@ -326,7 +376,8 @@ class AnalyticsService
     public function expenseTrendByMonth(AnalyticsDateRange $range): array
     {
         $driver = Expense::query()->getModel()->getConnection()->getDriverName();
-        $monthExpression = $this->monthGroupExpression('paid_at', $driver);
+        $localTime = $this->businessTimeExpression('paid_at', $driver, $range);
+        $monthExpression = $this->monthGroupExpression($localTime, $driver);
 
         return $this->floatMap(
             $this->paidExpensesWithin($range)
@@ -347,15 +398,18 @@ class AnalyticsService
      */
     public function topPlansByCollected(AnalyticsDateRange $range, int $limit = 5): Collection
     {
+        [$start, $end] = $range->utcBounds();
+
         /** @var Collection<int, object{plan_id:int, plan_name:string, collected: float, subscriptions:int}> $rows */
         $rows = Plan::query()
             ->select('plans.id as plan_id', 'plans.name as plan_name')
             ->leftJoin('subscriptions', 'subscriptions.plan_id', '=', 'plans.id')
             ->leftJoin('invoices', 'invoices.subscription_id', '=', 'subscriptions.id')
-            ->leftJoin('invoice_transactions', function ($join) use ($range): void {
+            ->leftJoin('invoice_transactions', function ($join) use ($start, $end): void {
                 $join
                     ->on('invoice_transactions.invoice_id', '=', 'invoices.id')
-                    ->whereBetween('invoice_transactions.occurred_at', [$range->start, $range->end]);
+                    ->where('invoice_transactions.occurred_at', '>=', $start)
+                    ->where('invoice_transactions.occurred_at', '<', $end);
             })
             ->selectRaw("COALESCE(SUM(CASE WHEN invoice_transactions.type = 'payment' THEN invoice_transactions.amount WHEN invoice_transactions.type = 'refund' THEN -invoice_transactions.amount ELSE 0 END), 0) as collected")
             ->selectRaw('COUNT(DISTINCT subscriptions.id) as subscriptions')

@@ -3,8 +3,10 @@
 namespace App\Filament\Widgets\Analytics;
 
 use App\Helpers\Helpers;
+use App\Models\Expense;
 use App\Services\Analytics\AnalyticsService;
 use App\Support\Analytics\AnalyticsDateRange;
+use App\Support\Filament\AuthorizesFinancialWidget;
 use Filament\Support\Facades\FilamentColor;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\Widget;
@@ -18,7 +20,13 @@ use Illuminate\Support\Collection;
  */
 class ExpenseCategoriesDoughnutChartWidget extends Widget
 {
+    use AuthorizesFinancialWidget;
     use InteractsWithPageFilters;
+
+    protected static function financialModels(): array
+    {
+        return [Expense::class];
+    }
 
     protected static ?int $sort = -39;
 
@@ -117,7 +125,7 @@ class ExpenseCategoriesDoughnutChartWidget extends Widget
         $range = AnalyticsDateRange::fromFilters($this->pageFilters);
 
         $service = app(AnalyticsService::class);
-        $expenses = (float) $service->financialMetrics($range)['expenses'];
+        $expenses = $service->paidExpensesTotal($range);
 
         $segments = $this->buildSegments($range);
 

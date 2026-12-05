@@ -21,6 +21,7 @@ use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -28,6 +29,8 @@ use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Grid;
 use Filament\Support\Enums\Width;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 final class InvoiceTableActions
 {
@@ -122,6 +125,10 @@ final class InvoiceTableActions
             ->authorize(fn (Invoice $record): bool => auth()->user()?->can('update', $record) ?? false)
             ->modalWidth(Width::Medium)
             ->schema([
+                Hidden::make('submission_key')
+                    ->default(fn (): string => (string) Str::uuid())
+                    ->required()
+                    ->uuid(),
                 TextInput::make('amount')
                     ->label(__('app.fields.amount_with_currency', ['currency' => Helpers::getCurrencyCode()]))
                     ->required()
@@ -131,7 +138,6 @@ final class InvoiceTableActions
                     ->placeholder(__('app.placeholders.enter_amount'))
                     ->validationAttribute('amount')
                     ->helperText(fn (Invoice $record): string => __('app.help.due_amount', ['amount' => Helpers::formatCurrency($record->due_amount)]))
-                    ->maxValue(fn (Invoice $record): float => max((float) $record->due_amount, 0))
                     ->minValue(0.01)
                     ->afterStateUpdated(function ($livewire, TextInput $component): void {
                         $livewire->validateOnly($component->getStatePath());
@@ -140,41 +146,39 @@ final class InvoiceTableActions
                     ->label(__('app.fields.paid_at'))
                     ->seconds(false)
                     ->timezone(AppConfig::timezone())
-                    ->default(fn (): string => now()->timezone(AppConfig::timezone())->format('Y-m-d H:i:s'))
+                    ->default(fn (): string => now()->utc()->toDateTimeString())
                     ->required(),
                 Select::make('payment_method')
                     ->label(__('app.fields.payment_method'))
                     ->options(PaymentMethod::options())
-                    ->default(fn (Invoice $record): string => $record->payment_method ?: 'cash')
+                    ->default(fn (Invoice $record): string => array_key_exists((string) $record->payment_method, PaymentMethod::options())
+                        ? (string) $record->payment_method
+                        : 'cash')
                     ->nullable(),
                 Textarea::make('note')
                     ->label(__('app.fields.note'))
                     ->rows(2)
                     ->placeholder(__('app.placeholders.optional_note')),
             ])
-            ->action(function (Invoice $record, array $data, InvoiceTransactionService $transactionService): void {
-                $amount = min(
-                    max((float) ($data['amount'] ?? 0), 0),
-                    (float) ($record->due_amount ?? 0),
-                );
-
-                if ($amount <= 0) {
+            ->action(function (Action $action, Invoice $record, array $data, InvoiceTransactionService $transactionService): void {
+                try {
+                    $transactionService->record($record, [
+                        'type' => 'payment',
+                        'amount' => $data['amount'],
+                        'occurred_at' => $data['occurred_at'],
+                        'payment_method' => $data['payment_method'] ?? null,
+                        'note' => $data['note'] ?? null,
+                        'created_by' => auth()->id(),
+                    ], hash('sha256', $data['submission_key']));
+                } catch (ValidationException $exception) {
                     Notification::make()
-                        ->title(__('app.notifications.invalid_payment_amount'))
-                        ->danger()
+                        ->title($exception->getMessage())
+                        ->body(__('app.help.due_amount', ['amount' => Helpers::formatCurrency($record->refresh()->due_amount)]))
+                        ->warning()
                         ->send();
 
-                    return;
+                    $action->halt();
                 }
-
-                $transactionService->record($record, [
-                    'type' => 'payment',
-                    'amount' => $amount,
-                    'occurred_at' => $data['occurred_at'] ?? now()->timezone(AppConfig::timezone()),
-                    'payment_method' => $data['payment_method'] ?? null,
-                    'note' => $data['note'] ?? null,
-                    'created_by' => auth()->id(),
-                ]);
 
                 $record->refresh();
 
@@ -207,7 +211,7 @@ final class InvoiceTableActions
                     ->label(__('app.fields.refunded_at'))
                     ->seconds(false)
                     ->timezone(AppConfig::timezone())
-                    ->default(fn (): string => now()->timezone(AppConfig::timezone())->format('Y-m-d H:i:s'))
+                    ->default(fn (): string => now()->utc()->toDateTimeString())
                     ->required(),
                 Textarea::make('note')
                     ->label(__('app.fields.note'))
@@ -248,8 +252,8 @@ final class InvoiceTableActions
             ->label(__('app.actions.cancel'))
             ->color('danger')
             ->authorize(fn (Invoice $record): bool => auth()->user()?->can('update', $record) ?? false)
-            ->action(function (Invoice $record): void {
-                if ($record->transactions()->where('type', 'payment')->exists()) {
+            ->action(function (Invoice $record, InvoiceTransactionService $transactionService): void {
+                if (! $transactionService->cancelUnpaid($record)) {
                     Notification::make()
                         ->title(__('app.notifications.cannot_cancel'))
                         ->danger()
@@ -258,8 +262,6 @@ final class InvoiceTableActions
 
                     return;
                 }
-
-                $record->update(['status' => 'cancelled']);
 
                 Notification::make()
                     ->title(__('app.notifications.invoice_cancelled'))

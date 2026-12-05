@@ -3,10 +3,13 @@
 use App\Helpers\Helpers;
 use App\Models\Invoice;
 use App\Models\Member;
+use App\Models\User;
 use App\Services\Invoices\InvoiceTransactionService;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\Sanctum;
+use Spatie\Permission\Models\Permission;
 
 uses(RefreshDatabase::class);
 
@@ -69,4 +72,53 @@ it('enforces unique member codes at the database boundary', function (): void {
 
     expect(fn () => Member::factory()->create(['code' => 'GY-100']))
         ->toThrow(QueryException::class);
+});
+
+it('replays a partial payment once and accepts an intentional second payment for the same amount', function (): void {
+    $invoice = Invoice::factory()->create(['subscription_fee' => 100, 'discount_amount' => 0, 'paid_amount' => 0]);
+    $service = app(InvoiceTransactionService::class);
+    $payment = ['type' => 'payment', 'amount' => 40.25, 'payment_method' => 'cash'];
+
+    $first = $service->record($invoice, $payment, 'first-submit');
+    $retry = $service->record($invoice, $payment, 'first-submit');
+    $second = $service->record($invoice, $payment, 'second-submit');
+
+    expect($retry->is($first))->toBeTrue()
+        ->and($second->is($first))->toBeFalse()
+        ->and($invoice->refresh()->paid_amount)->toBe('80.50');
+    expect(fn () => $service->record($invoice, [...$payment, 'amount' => 45], 'first-submit'))
+        ->toThrow(ValidationException::class, __('app.validation.payment_submission_conflict'));
+    $this->assertDatabaseCount('invoice_transactions', 2);
+});
+
+it('returns the original API payment when given the same idempotency key', function (): void {
+    $invoice = Invoice::factory()->create(['subscription_fee' => 100, 'discount_amount' => 0, 'paid_amount' => 0]);
+    Sanctum::actingAs(User::factory()->create()->givePermissionTo(Permission::findOrCreate('Update:Invoice', 'web')));
+    $url = "/api/v1/invoices/{$invoice->id}/transactions";
+    $input = [
+        'type' => 'payment', 'amount' => 12.50, 'payment_method' => 'cash',
+        'reference_id' => '001', 'occurred_at' => '2026-09-20T15:30:00+05:30',
+    ];
+    $headers = ['Idempotency-Key' => 'offline-payment-request-1'];
+
+    $first = $this->postJson($url, $input, $headers)->assertCreated()->json('data.id');
+    $this->postJson($url, [...$input, 'occurred_at' => '2026-09-20T10:00:00Z'], $headers)
+        ->assertOk()->assertJsonPath('data.id', $first);
+
+    foreach ([
+        ['reference_id' => '1'],
+        ['type' => 'refund'],
+        ['occurred_at' => '2026-09-20T10:00:01Z'],
+    ] as $changed) {
+        $this->postJson($url, [...$input, ...$changed], $headers)
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.amount.0', __('app.validation.payment_submission_conflict'));
+    }
+
+    $this->postJson($url, [...$input, 'amount' => 12.501], $headers)
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.amount.0', __('app.validation.payment_amount_precision'));
+
+    $this->assertDatabaseCount('invoice_transactions', 1);
+    expect($invoice->refresh()->paid_amount)->toBe('12.50');
 });

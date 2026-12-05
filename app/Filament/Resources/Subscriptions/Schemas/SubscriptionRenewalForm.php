@@ -25,6 +25,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 final class SubscriptionRenewalForm
 {
@@ -220,21 +221,27 @@ final class SubscriptionRenewalForm
         Subscription $record,
         array $data,
     ): void {
-        $result = $subscriptionRenewalService->renew($record, [
-            'plan_id' => Data::int($data['plan_id'] ?? null),
-            'start_date' => Data::string($data['start_date'] ?? null),
-            'end_date' => Data::nullableString($data['end_date'] ?? null),
-            'invoice' => [
-                'number' => Data::nullableString($data['invoice_number'] ?? null),
-                'date' => Data::nullableString($data['invoice_date'] ?? null),
-                'due_date' => Data::nullableString($data['invoice_due_date'] ?? null),
-                'payment_method' => Data::nullableString($data['payment_method'] ?? null),
-                'discount' => Data::int($data['discount'] ?? 0),
-                'discount_amount' => Data::float($data['discount_amount'] ?? 0),
-                'discount_note' => Data::nullableString($data['discount_note'] ?? null),
-                'paid_amount' => Data::float($data['paid_amount'] ?? 0),
-            ],
-        ]);
+        try {
+            $result = $subscriptionRenewalService->renew($record, [
+                'plan_id' => Data::int($data['plan_id'] ?? null),
+                'start_date' => Data::string($data['start_date'] ?? null),
+                'end_date' => Data::nullableString($data['end_date'] ?? null),
+                'invoice' => [
+                    'number' => Data::nullableString($data['invoice_number'] ?? null),
+                    'date' => Data::nullableString($data['invoice_date'] ?? null),
+                    'due_date' => Data::nullableString($data['invoice_due_date'] ?? null),
+                    'payment_method' => Data::nullableString($data['payment_method'] ?? null),
+                    'discount' => Data::int($data['discount'] ?? 0),
+                    'discount_amount' => Data::float($data['discount_amount'] ?? 0),
+                    'discount_note' => Data::nullableString($data['discount_note'] ?? null),
+                    'paid_amount' => Data::float($data['paid_amount'] ?? 0),
+                ],
+            ]);
+        } catch (ValidationException $exception) {
+            Notification::make()->title($exception->getMessage())->warning()->send();
+
+            return;
+        }
 
         Notification::make()
             ->title(__('app.notifications.subscription_renewed_title'))

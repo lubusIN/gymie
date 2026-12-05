@@ -3,10 +3,12 @@
 namespace App\Filament\Widgets\Analytics;
 
 use App\Helpers\Helpers;
+use App\Models\Invoice;
 use App\Models\InvoiceTransaction;
 use App\Support\Analytics\AnalyticsDateRange;
 use App\Support\AppConfig;
 use App\Support\Billing\PaymentMethod;
+use App\Support\Filament\AuthorizesFinancialWidget;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
@@ -20,7 +22,13 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class RecentTransactionsTableWidget extends TableWidget
 {
+    use AuthorizesFinancialWidget;
     use InteractsWithPageFilters;
+
+    protected static function financialModels(): array
+    {
+        return [Invoice::class];
+    }
 
     protected static ?int $sort = -35;
 
@@ -42,10 +50,12 @@ class RecentTransactionsTableWidget extends TableWidget
             ->heading(__('app.widgets.recent_transactions'))
             ->query(function (): Builder {
                 $range = AnalyticsDateRange::fromFilters($this->pageFilters);
+                [$start, $end] = $range->utcBounds();
 
                 return InvoiceTransaction::query()
                     ->with(['invoice'])
-                    ->whereBetween('occurred_at', [$range->start, $range->end])
+                    ->where('occurred_at', '>=', $start)
+                    ->where('occurred_at', '<', $end)
                     ->latest('occurred_at')
                     ->limit(5);
             })

@@ -2,8 +2,10 @@
 
 namespace App\Filament\Widgets\Analytics;
 
+use App\Models\Invoice;
 use App\Services\Analytics\AnalyticsService;
 use App\Support\Analytics\AnalyticsDateRange;
+use App\Support\Filament\AuthorizesFinancialWidget;
 use Filament\Widgets\ChartWidget;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Illuminate\Contracts\Support\Htmlable;
@@ -13,7 +15,13 @@ use Illuminate\Contracts\Support\Htmlable;
  */
 class TopPlansByCollectedBarChartWidget extends ChartWidget
 {
+    use AuthorizesFinancialWidget;
     use InteractsWithPageFilters;
+
+    protected static function financialModels(): array
+    {
+        return [Invoice::class];
+    }
 
     protected static ?int $sort = -37;
 

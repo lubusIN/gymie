@@ -13,6 +13,9 @@ use App\Models\Plan;
 use App\Models\User;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Permission;
@@ -283,6 +286,8 @@ it('converts an enquiry through the member creation flow', function (): void {
 
     $component = Livewire::withQueryParams(['enquiry_id' => $enquiry->id])
         ->test(CreateMember::class);
+    $staleTab = Livewire::withQueryParams(['enquiry_id' => $enquiry->id])
+        ->test(CreateMember::class);
     $subscriptionKey = array_key_first($component->get('data.subscriptions'));
     $invoiceKey = array_key_first($component->get("data.subscriptions.{$subscriptionKey}.invoices"));
 
@@ -301,6 +306,40 @@ it('converts an enquiry through the member creation flow', function (): void {
     expect($member->name)->toBe($enquiry->name)
         ->and($enquiry->refresh()->status)->toBe(Status::Member)
         ->and($enquiry->member?->is($member))->toBeTrue();
+
+    $staleTab->call('create')->assertNotified(__('app.notifications.enquiry_already_converted'));
+    Sanctum::actingAs(auth()->user());
+    $this->patchJson("/api/v1/enquiries/{$enquiry->id}", ['status' => 'lost', 'lost_reason' => 'Stale update'])
+        ->assertUnprocessable()->assertJsonValidationErrors('status');
+    $this->assertDatabaseCount('members', 1);
+    $this->assertDatabaseCount('subscriptions', 1);
+    $this->assertDatabaseCount('invoices', 1);
+});
+
+it('rolls back the member, subscription, and invoice when conversion cannot finish', function (): void {
+    $enquiry = Enquiry::factory()->create(['status' => Status::Lead]);
+    $plan = Plan::factory()->create(['status' => Status::Active]);
+    Event::listen('eloquent.updating: '.Enquiry::class, function (Enquiry $enquiry): void {
+        if ($enquiry->status === Status::Member) {
+            throw ValidationException::withMessages(['conversion' => 'Unable to save conversion.']);
+        }
+    });
+    $component = Livewire::withQueryParams(['enquiry_id' => $enquiry->id])->test(CreateMember::class);
+    $subscriptionKey = array_key_first($component->get('data.subscriptions'));
+    $invoiceKey = array_key_first($component->get("data.subscriptions.{$subscriptionKey}.invoices"));
+
+    $component
+        ->set('data.state', null)
+        ->set('data.city', null)
+        ->set("data.subscriptions.{$subscriptionKey}.plan_id", $plan->id)
+        ->set("data.subscriptions.{$subscriptionKey}.invoices.{$invoiceKey}.due_date", today()->toDateString())
+        ->call('create')
+        ->assertHasErrors('conversion');
+
+    expect($enquiry->refresh()->status)->toBe(Status::Lead);
+    $this->assertDatabaseCount('members', 0);
+    $this->assertDatabaseCount('subscriptions', 0);
+    $this->assertDatabaseCount('invoices', 0);
 });
 
 it('does not reopen a terminal enquiry when follow-ups change', function (Status $status): void {

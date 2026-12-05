@@ -679,7 +679,7 @@ return [
         'overdue_expenses' => 'Dépenses en retard',
         'net_revenue' => 'Revenu net',
         'total_collected' => 'Total encaissé',
-        'outstanding_payments' => 'Paiements en attente',
+        'outstanding_payments' => 'Solde actuellement dû',
         'profit' => 'Bénéfice net / Perte',
         'cashflow' => 'Flux de trésorerie',
         'total_expense' => 'Dépenses totales',

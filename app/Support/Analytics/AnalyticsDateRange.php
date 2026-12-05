@@ -73,6 +73,21 @@ final readonly class AnalyticsDateRange
         return $this->end->toDateString();
     }
 
+    /** @return array{string, string} Inclusive UTC start and exclusive UTC end. */
+    public function utcBounds(): array
+    {
+        return [
+            $this->start->utc()->toDateTimeString(),
+            $this->end->startOfDay()->addDay()->utc()->toDateTimeString(),
+        ];
+    }
+
+    /** @return array{string, string} Inclusive business date and exclusive next date. */
+    public function dateBounds(): array
+    {
+        return [$this->start->toDateString(), $this->end->addDay()->toDateString()];
+    }
+
     /**
      * Return the immediately preceding range with the same inclusive day count.
      */

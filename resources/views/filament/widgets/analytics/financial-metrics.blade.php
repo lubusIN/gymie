@@ -1,6 +1,6 @@
 @php
 /** @var string $heading */
-/** @var array<int, array{label: string, value: string, icon: string, trend: array{label: string, icon: string, color: 'gray' |'success'|'danger'}, trendTitle: string}> $metrics */
+/** @var array<int, array{label: string, value: string, icon: string, trend: array{label: string, icon: string, color: 'gray' |'success'|'danger'}|null, trendTitle: string}> $metrics */
     @endphp
 
     <x-filament-widgets::widget>
@@ -26,6 +26,7 @@
                             {{ $metric['value'] }}
                         </span>
 
+                        @if ($metric['trend'] !== null)
                         <span
                             @class([ 'inline-flex items-center gap-1 text-xs font-semibold' , 'text-gray-500 dark:text-gray-400'=> $metric['trend']['color'] === 'gray',
                             'text-success-600 dark:text-success-400' => $metric['trend']['color'] === 'success',
@@ -37,6 +38,7 @@
                             {{ $metric['trend']['label'] }}
                             <x-filament::icon :icon="$metric['trend']['icon']" class="size-3.5" />
                         </span>
+                        @endif
                     </div>
                 </div>
                 @endforeach

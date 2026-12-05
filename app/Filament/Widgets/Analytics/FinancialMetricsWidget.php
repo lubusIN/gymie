@@ -3,8 +3,11 @@
 namespace App\Filament\Widgets\Analytics;
 
 use App\Helpers\Helpers;
+use App\Models\Expense;
+use App\Models\Invoice;
 use App\Services\Analytics\AnalyticsService;
 use App\Support\Analytics\AnalyticsDateRange;
+use App\Support\Filament\AuthorizesFinancialWidget;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\Widget;
 
@@ -13,7 +16,13 @@ use Filament\Widgets\Widget;
  */
 class FinancialMetricsWidget extends Widget
 {
+    use AuthorizesFinancialWidget;
     use InteractsWithPageFilters;
+
+    protected static function financialModels(): array
+    {
+        return [Expense::class, Invoice::class];
+    }
 
     protected static ?int $sort = -40;
 
@@ -81,7 +90,7 @@ class FinancialMetricsWidget extends Widget
      *         label: string,
      *         value: string,
      *         icon: string,
-     *         trend: array{label: string, icon: string, color: 'gray'|'success'|'danger'},
+     *         trend: array{label: string, icon: string, color: 'gray'|'success'|'danger'}|null,
      *         trendTitle: string
      *     }>
      * }
@@ -107,7 +116,7 @@ class FinancialMetricsWidget extends Widget
                 'label' => $definition['label'],
                 'value' => Helpers::formatCurrency($metrics[$definition['key']]),
                 'icon' => $definition['icon'],
-                'trend' => $this->trend(
+                'trend' => $definition['key'] === 'outstanding' ? null : $this->trend(
                     $metrics[$definition['key']],
                     $previous[$definition['key']],
                 ),

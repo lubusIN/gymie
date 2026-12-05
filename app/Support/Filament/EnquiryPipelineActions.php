@@ -12,6 +12,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Support\Enums\Width;
+use Illuminate\Validation\ValidationException;
 
 final class EnquiryPipelineActions
 {
@@ -83,11 +84,17 @@ final class EnquiryPipelineActions
                     ->maxLength(1000),
             ])
             ->action(function (array $data, Enquiry $record): void {
-                $record->update([
-                    'status' => Status::Lost,
-                    'lost_reason' => $data['lost_reason'],
-                    'converted_at' => null,
-                ]);
+                try {
+                    $record->applyPipelineChanges([
+                        'status' => Status::Lost,
+                        'lost_reason' => $data['lost_reason'],
+                        'converted_at' => null,
+                    ]);
+                } catch (ValidationException $exception) {
+                    Notification::make()->title($exception->getMessage())->warning()->send();
+
+                    return;
+                }
 
                 Notification::make()
                     ->title(__('app.notifications.enquiry_marked_as_lost'))

@@ -3,12 +3,15 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Resources\V1\InvoiceTransactionResource;
+use App\Models\Expense;
+use App\Models\Invoice;
 use App\Models\InvoiceTransaction;
 use App\Services\Analytics\AnalyticsService;
 use App\Support\Analytics\AnalyticsDateRange;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Read-only analytics endpoints for dashboards / reports.
@@ -23,6 +26,8 @@ class AnalyticsController extends ApiController
     public function financial(Request $request): JsonResponse
     {
         $this->requirePermission($request, 'ViewAny:Analytics');
+        Gate::authorize('viewAny', Invoice::class);
+        Gate::authorize('viewAny', Expense::class);
 
         $range = $this->dateRange($request);
         $metrics = $this->analyticsService->financialMetrics($range);
@@ -65,10 +70,12 @@ class AnalyticsController extends ApiController
     public function cashflowTrend(Request $request): JsonResponse
     {
         $this->requirePermission($request, 'ViewAny:Analytics');
+        Gate::authorize('viewAny', Invoice::class);
+        Gate::authorize('viewAny', Expense::class);
 
         $range = $this->dateRange($request);
 
-        $days = $range->end->diffInDays($range->start) + 1;
+        $days = $range->start->startOfDay()->diffInDays($range->end->startOfDay()) + 1;
         $grouping = $days <= 31 ? 'day' : 'month';
 
         $collected = $grouping === 'day'
@@ -112,6 +119,7 @@ class AnalyticsController extends ApiController
     public function expenseCategories(Request $request): JsonResponse
     {
         $this->requirePermission($request, 'ViewAny:Analytics');
+        Gate::authorize('viewAny', Expense::class);
 
         $range = $this->dateRange($request);
         $rows = $this->analyticsService->expenseBreakdownByCategory($range, 10);
@@ -127,6 +135,7 @@ class AnalyticsController extends ApiController
     public function topPlans(Request $request): JsonResponse
     {
         $this->requirePermission($request, 'ViewAny:Analytics');
+        Gate::authorize('viewAny', Invoice::class);
 
         $range = $this->dateRange($request);
         $rows = $this->analyticsService->topPlansByCollected($range, 5);
@@ -142,15 +151,23 @@ class AnalyticsController extends ApiController
     public function recentTransactions(Request $request): AnonymousResourceCollection
     {
         $this->requirePermission($request, 'ViewAny:Analytics');
+        Gate::authorize('viewAny', Invoice::class);
 
         $limit = $request->integer('limit', 5);
         $limit = $limit > 0 ? min($limit, 50) : 5;
 
-        $rows = InvoiceTransaction::query()
+        $query = InvoiceTransaction::query()
             ->with([
                 'invoice.subscription.member',
                 'invoice.subscription.plan',
-            ])
+            ]);
+
+        if ($request->hasAny(['period', 'startDate', 'endDate'])) {
+            [$start, $end] = $this->dateRange($request)->utcBounds();
+            $query->where('occurred_at', '>=', $start)->where('occurred_at', '<', $end);
+        }
+
+        $rows = $query
             ->orderByDesc('occurred_at')
             ->limit($limit)
             ->get();

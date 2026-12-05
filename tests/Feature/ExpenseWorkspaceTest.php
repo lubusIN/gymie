@@ -6,16 +6,65 @@ use App\Filament\Widgets\ExpenseOverviewWidget;
 use App\Helpers\Helpers;
 use App\Models\Expense;
 use App\Models\User;
+use App\Services\Analytics\AnalyticsService;
+use App\Support\Analytics\AnalyticsDateRange;
 use Carbon\Carbon;
 use Filament\Facades\Filament;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
+use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
 uses(RefreshDatabase::class);
+
+it('preserves a recorded payment during ordinary API edits and audits an explicit reversal', function (): void {
+    $expense = Expense::factory()->create([
+        'amount' => 100,
+        'status' => Status::Paid,
+        'paid_at' => '2026-09-20 15:30:00',
+        'payment_method' => 'cash',
+        'payment_reference' => 'manual-reference',
+    ]);
+    Sanctum::actingAs(auth()->user());
+
+    $this->putJson("/api/v1/expenses/{$expense->id}", ['status' => 'pending'])
+        ->assertUnprocessable()->assertJsonValidationErrors('status');
+    $this->putJson("/api/v1/expenses/{$expense->id}", ['status' => 'paid', 'notes' => 'Added documentation'])
+        ->assertSuccessful()->assertJsonPath('data.payment_reference', 'manual-reference');
+
+    $range = AnalyticsDateRange::fromFilters(['period' => 'month'], 'UTC');
+    $analytics = app(AnalyticsService::class);
+    expect($analytics->paidExpensesTotal($range))->toBe(100.0);
+
+    Livewire::test(ListExpenses::class)
+        ->call('setPeriod', 'all')
+        ->callTableAction('reverse_payment', $expense, ['reason' => 'Duplicate data entry'])
+        ->assertHasNoTableActionErrors()
+        ->assertNotified();
+
+    $this->assertDatabaseHas('expenses', ['id' => $expense->id, 'status' => 'pending', 'paid_at' => null]);
+    $entry = Activity::query()->forSubject($expense)->forEvent('payment_reversed')->sole();
+    expect($entry->properties->get('reason'))->toBe('Duplicate data entry')
+        ->and($entry->properties->get('previous')['payment_reference'])->toBe('manual-reference')
+        ->and($entry->causer_id)->toBe(auth()->id())
+        ->and($analytics->paidExpensesTotal($range))->toBe(0.0);
+});
+
+it('does not let staff with read-only expense access reverse a payment', function (): void {
+    $expense = Expense::factory()->create(['status' => Status::Paid]);
+    $permission = Permission::findOrCreate('ViewAny:Expense', 'web');
+    $this->actingAs(User::factory()->create()->givePermissionTo($permission));
+
+    Livewire::test(ListExpenses::class)
+        ->call('setPeriod', 'all')
+        ->assertTableActionHidden('reverse_payment', $expense);
+    expect(fn () => $expense->reversePayment('Not authorised'))->toThrow(AuthorizationException::class);
+    expect($expense->refresh()->status)->toBe(Status::Paid);
+});
 
 beforeEach(function (): void {
     Carbon::setTestNow('2026-09-28 10:00:00');

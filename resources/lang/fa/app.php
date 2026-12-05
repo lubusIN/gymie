@@ -673,7 +673,7 @@ return [
         'overdue_expenses' => 'هزینه‌های سررسید گذشته',
         'net_revenue' => 'درآمد خالص',
         'total_collected' => 'کل دریافتی‌ها',
-        'outstanding_payments' => 'پرداخت‌های معوقه (در انتظار پرداخت)',
+        'outstanding_payments' => 'ماندهٔ فعلی پرداخت‌ها',
         'profit' => 'سود / زیان خالص',
         'cashflow' => 'جریان وجوه نقد (گردش مالی)',
         'total_expense' => 'مجموع هزینه‌ها',

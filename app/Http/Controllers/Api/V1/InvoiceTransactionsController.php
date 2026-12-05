@@ -8,7 +8,6 @@ use App\Models\Invoice;
 use App\Models\InvoiceTransaction;
 use App\Services\Api\QueryFilters;
 use App\Services\Invoices\InvoiceTransactionService;
-use App\Support\AppConfig;
 use App\Support\Data;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -46,16 +45,19 @@ class InvoiceTransactionsController extends ApiController
         $this->requirePermission($request, 'Update:Invoice');
 
         $data = $request->validated();
+        $key = validator(['idempotency_key' => $request->header('Idempotency-Key')], [
+            'idempotency_key' => ['nullable', 'string', 'max:128'],
+        ])->validate()['idempotency_key'];
 
         $transaction = $transactionService->record($invoice, [
             'type' => $data['type'],
             'amount' => $data['amount'],
-            'occurred_at' => $data['occurred_at'] ?? now()->timezone(AppConfig::timezone()),
+            'occurred_at' => $data['occurred_at'] ?? null,
             'payment_method' => $data['payment_method'] ?? $invoice->payment_method,
             'note' => $data['note'] ?? null,
             'reference_id' => $data['reference_id'] ?? null,
             'created_by' => Data::int($this->currentUser($request)->getAuthIdentifier(), 0),
-        ]);
+        ], $key === null ? null : hash('sha256', $key));
 
         return new InvoiceTransactionResource($transaction);
     }

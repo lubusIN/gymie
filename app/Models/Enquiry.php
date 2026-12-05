@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use LogicException;
 use Spatie\Activitylog\Models\Activity;
 
@@ -217,15 +217,31 @@ class Enquiry extends Model
             ->where('status', Status::Pending->value)
             ->exists();
 
-        if ($hasPendingFollowUp) {
-            $this->updateQuietly(['status' => Status::FollowUpScheduled]);
+        static::query()->whereKey($this->getKey())
+            ->whereIn('status', [Status::Lead->value, Status::FollowUpScheduled->value])
+            ->update(['status' => $hasPendingFollowUp ? Status::FollowUpScheduled->value : Status::Lead->value]);
+        $this->refresh();
+    }
 
-            return;
-        }
+    /** Recheck explicit pipeline updates under the same lock used for conversion. */
+    public function applyPipelineChanges(array $attributes): void
+    {
+        $this->getConnection()->transaction(function () use ($attributes): void {
+            $enquiry = static::query()->lockForUpdate()->findOrFail($this->getKey());
 
-        if ($this->status !== Status::Lead) {
-            $this->updateQuietly(['status' => Status::Lead]);
-        }
+            if (($enquiry->status === Status::Member || $enquiry->member()->withTrashed()->exists()) && isset($attributes['status'])) {
+                throw ValidationException::withMessages(['status' => __('app.notifications.enquiry_already_converted')]);
+            }
+
+            $enquiry->update($attributes);
+            $this->refresh();
+        }, 3);
+    }
+
+    public function canConvertToMember(): bool
+    {
+        return in_array($this->status, [Status::Lead, Status::FollowUpScheduled], true)
+            && ! $this->member()->withTrashed()->exists();
     }
 
     /**
@@ -233,21 +249,23 @@ class Enquiry extends Model
      */
     public function convertTo(Member $member): void
     {
-        DB::transaction(function () use ($member): void {
-            $this->refresh();
+        $this->getConnection()->transaction(function () use ($member): void {
+            $enquiry = static::query()->lockForUpdate()->findOrFail($this->getKey());
 
-            if (in_array($this->status, [Status::Member, Status::Lost], true)) {
+            if (! $enquiry->canConvertToMember()) {
                 throw new LogicException('Only open enquiries can be converted.');
             }
 
-            $member->enquiry()->associate($this);
+            $member->enquiry()->associate($enquiry);
             $member->save();
 
-            $this->update([
+            $enquiry->update([
                 'status' => Status::Member,
                 'lost_reason' => null,
                 'converted_at' => now(),
             ]);
+
+            $this->refresh();
         });
     }
 

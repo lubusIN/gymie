@@ -2,13 +2,17 @@
 
 namespace App\Services\Subscriptions;
 
+use App\Enums\Status;
 use App\Helpers\Helpers;
 use App\Models\Invoice;
+use App\Models\Member;
 use App\Models\Plan;
 use App\Models\Subscription;
+use App\Support\AppConfig;
 use App\Support\Billing\PaymentMethod;
 use App\Support\Data;
 use Carbon\Carbon;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Subscription renewal domain service.
@@ -46,8 +50,27 @@ class SubscriptionRenewalService
     {
         /** @var array{subscription: Subscription, invoice: Invoice} $result */
         $result = Subscription::query()->getConnection()->transaction(function () use ($record, $data): array {
-            $timezone = \App\Support\AppConfig::timezone();
+            $record = Subscription::query()->lockForUpdate()->findOrFail($record->getKey());
+            $timezone = AppConfig::timezone();
             $today = Carbon::today($timezone);
+
+            // Serialize renewal checks across different source subscriptions for this member.
+            Member::query()->lockForUpdate()->findOrFail($record->member_id);
+
+            if ($record->renewals()->exists()) {
+                throw ValidationException::withMessages(['renewal' => __('app.validation.renewal_already_exists')]);
+            }
+
+            if (
+                ! in_array($record->status, [Status::Ongoing, Status::Expiring, Status::Expired], true)
+                || $record->start_date?->toDateString() > $today->toDateString()
+                || $record->end_date === null
+                || $record->end_date->toDateString() > $today->copy()->addDays(Helpers::getSubscriptionExpiringDays())->toDateString()
+                || Subscription::query()->where('member_id', $record->member_id)
+                    ->where('start_date', '>=', $today->copy()->addDay()->toDateString())->exists()
+            ) {
+                throw ValidationException::withMessages(['renewal' => __('app.validation.renewal_not_eligible')]);
+            }
 
             $plan = Plan::findOrFail(Data::int($data['plan_id']));
 
@@ -55,7 +78,11 @@ class SubscriptionRenewalService
             $endDate = Data::string($data['end_date'] ?? null) ?: Helpers::calculateSubscriptionEndDate($startDate, Data::int($plan->id));
             $endDate = Carbon::parse($endDate)->toDateString();
 
-            $status = Carbon::parse($startDate)->gt($today)
+            if ($startDate <= $record->end_date->toDateString() || $endDate < $startDate) {
+                throw ValidationException::withMessages(['renewal' => __('app.validation.renewal_invalid_dates')]);
+            }
+
+            $status = $startDate > $today->toDateString()
                 ? 'upcoming'
                 : 'ongoing';
 
@@ -113,7 +140,7 @@ class SubscriptionRenewalService
                 'subscription' => $newSubscription->refresh(),
                 'invoice' => $invoice->refresh(),
             ];
-        });
+        }, 3);
 
         return $result;
     }

@@ -65,7 +65,7 @@
         "deploy": [
             "@php artisan storage:link",
             "@php artisan migrate --force --ansi",
-            "@php artisan shield:generate --all --panel=admin --ansi",
+            "@php artisan shield:generate --all --panel=admin --ignore-existing-policies --ansi",
             "@php artisan filament:upgrade",
             "@php artisan livewire:publish --assets --ansi",
             "@php artisan optimize:clear --ansi",
@@ -74,7 +74,7 @@
         "deploy-demo": [
             "@php artisan storage:link",
             "@php artisan migrate:fresh --seed --force --ansi",
-            "@php artisan shield:generate --all --panel=admin --ansi",
+            "@php artisan shield:generate --all --panel=admin --ignore-existing-policies --ansi",
             "@php artisan filament:upgrade",
             "@php artisan livewire:publish --assets --ansi",
             "@php artisan optimize:clear --ansi",
@@ -89,14 +89,14 @@
         "setup-demo": [
             "@prepare-env",
             "@php artisan migrate:fresh --seed --ansi",
-            "@php artisan shield:generate --all --panel=admin --ansi"
+            "@php artisan shield:generate --all --panel=admin --ignore-existing-policies --ansi"
         ],
         "setup": [
             "@prepare-env",
             "@php artisan migrate:fresh --ansi",
             "@php artisan db:seed --class=WorldSeeder --ansi",
             "@php artisan make:filament-user --ansi",
-            "@php artisan shield:generate --all --panel=admin --ansi",
+            "@php artisan shield:generate --all --panel=admin --ignore-existing-policies --ansi",
             "@php artisan shield:super-admin --panel=admin --ansi",
             "@php artisan gymie:prepare-workspace-setup --no-interaction --ansi"
         ],

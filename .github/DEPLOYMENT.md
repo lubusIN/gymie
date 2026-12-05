@@ -103,7 +103,7 @@ Designed specifically for **demo environments** where every deploy resets the da
 "deploy-demo": [
     "@php artisan storage:link",
     "@php artisan migrate:fresh --seed --force --ansi",
-    "@php artisan shield:generate --all --panel=admin --ansi",
+    "@php artisan shield:generate --all --panel=admin --ignore-existing-policies --ansi",
     "@php artisan filament:upgrade",
     "@php artisan livewire:publish --assets --ansi",
     "@php artisan optimize:clear --ansi",
@@ -122,7 +122,7 @@ Designed for **live / persistent environments** where data must be kept:
 "deploy": [
     "@php artisan storage:link",
     "@php artisan migrate --force --ansi",
-    "@php artisan shield:generate --all --panel=admin --ansi",
+    "@php artisan shield:generate --all --panel=admin --ignore-existing-policies --ansi",
     "@php artisan filament:upgrade",
     "@php artisan livewire:publish --assets --ansi",
     "@php artisan optimize:clear --ansi",

@@ -4,67 +4,60 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
-use Illuminate\Foundation\Auth\User as AuthUser;
+use App\Enums\Status;
 use App\Models\StaffLeave;
+use App\Models\User;
 use Illuminate\Auth\Access\HandlesAuthorization;
 
 class StaffLeavePolicy
 {
     use HandlesAuthorization;
-    
-    public function viewAny(AuthUser $authUser): bool
+
+    public function viewAny(User $user): bool
     {
-        return $authUser->can('ViewAny:StaffLeave');
+        return $user->status === Status::Active;
     }
 
-    public function view(AuthUser $authUser, StaffLeave $staffLeave): bool
+    public function view(User $user, StaffLeave $staffLeave): bool
     {
-        return $authUser->can('View:StaffLeave');
+        return $staffLeave->staff_id === $user->getKey() || $user->can('View:StaffLeave');
     }
 
-    public function create(AuthUser $authUser): bool
+    public function create(User $user): bool
     {
-        return $authUser->can('Create:StaffLeave');
+        return $user->status === Status::Active;
     }
 
-    public function update(AuthUser $authUser, StaffLeave $staffLeave): bool
+    public function update(User $user, StaffLeave $staffLeave): bool
     {
-        return $authUser->can('Update:StaffLeave');
+        return $staffLeave->isPending()
+            && ($staffLeave->staff_id === $user->getKey() || $user->can('Update:StaffLeave'));
     }
 
-    public function delete(AuthUser $authUser, StaffLeave $staffLeave): bool
+    public function delete(User $user, StaffLeave $staffLeave): bool
     {
-        return $authUser->can('Delete:StaffLeave');
+        return $staffLeave->isPending()
+            && ($staffLeave->staff_id === $user->getKey() || $user->can('Delete:StaffLeave'));
     }
 
-    public function restore(AuthUser $authUser, StaffLeave $staffLeave): bool
+    public function restore(User $user, StaffLeave $staffLeave): bool
     {
-        return $authUser->can('Restore:StaffLeave');
+        return false;
     }
 
-    public function forceDelete(AuthUser $authUser, StaffLeave $staffLeave): bool
+    public function forceDelete(User $user, StaffLeave $staffLeave): bool
     {
-        return $authUser->can('ForceDelete:StaffLeave');
+        return false;
     }
 
-    public function forceDeleteAny(AuthUser $authUser): bool
+    public function review(User $user, StaffLeave $staffLeave): bool
     {
-        return $authUser->can('ForceDeleteAny:StaffLeave');
+        return $staffLeave->canBeReviewedBy($user) && $user->can('Update:StaffLeave');
     }
 
-    public function restoreAny(AuthUser $authUser): bool
+    public function cancel(User $user, StaffLeave $staffLeave): bool
     {
-        return $authUser->can('RestoreAny:StaffLeave');
+        return $staffLeave->canBeCancelledBy($user)
+            && ($staffLeave->isPending() || $user->can('Update:StaffLeave'));
     }
-
-    public function replicate(AuthUser $authUser, StaffLeave $staffLeave): bool
-    {
-        return $authUser->can('Replicate:StaffLeave');
-    }
-
-    public function reorder(AuthUser $authUser): bool
-    {
-        return $authUser->can('Reorder:StaffLeave');
-    }
-
 }

@@ -227,13 +227,19 @@ it('attributes refunds to the period of their invoice for net revenue', function
         ->profit->toBe(-70.0);
 });
 
-it('excludes cancelled sales and reconciles cash movements across a business day boundary', function (): void {
+it('excludes cancelled sales and reconciles cash movements across a business day boundary', function (
+    string $timezone,
+    float $collected,
+    float $expenses,
+    array $dailyCollections,
+    array $dailyExpenses,
+): void {
     $this->travelTo(CarbonImmutable::parse('2026-04-01 12:00:00 UTC'));
     $range = AnalyticsDateRange::fromFilters([
         'period' => 'custom',
         'startDate' => '2026-03-07',
         'endDate' => '2026-03-08',
-    ], 'America/New_York');
+    ], $timezone);
     $invoice = Invoice::factory()->create([
         'date' => '2026-03-08', 'subscription_fee' => 100, 'discount_amount' => 0, 'paid_amount' => 0,
     ]);
@@ -256,14 +262,17 @@ it('excludes cancelled sales and reconciles cash movements across a business day
     $analytics = app(AnalyticsService::class);
     $financial = $analytics->financialMetrics($range);
 
-    expect($financial)->net_revenue->toBe(100.0)->discounts->toBe(0.0)->collected->toBe(50.0)
-        ->expenses->toBe(12.75)->profit->toBe(37.25)
+    expect($financial)->net_revenue->toBe(100.0)->discounts->toBe(0.0)->collected->toBe($collected)
+        ->expenses->toBe($expenses)->profit->toBe($collected - $expenses)
         ->outstanding->toBe((float) $later->due_amount + 25.0);
-    expect($analytics->collectedTrendByDate($range))->toBe(['2026-03-07' => 20.0, '2026-03-08' => 30.0]);
-    expect($analytics->collectedTrendByMonth($range))->toBe(['2026-03' => 50.0]);
-    expect($analytics->expenseTrendByDate($range))->toBe(['2026-03-08' => 12.75]);
+    expect($analytics->collectedTrendByDate($range))->toBe($dailyCollections);
+    expect($analytics->collectedTrendByMonth($range))->toBe(['2026-03' => $collected]);
+    expect($analytics->expenseTrendByDate($range))->toBe($dailyExpenses);
     expect($analytics->revenueTrendByDate($range))->toBe(['2026-03-08' => 100.0]);
-});
+})->with([
+    'New York across daylight saving time' => ['America/New_York', 50.0, 12.75, ['2026-03-07' => 20.0, '2026-03-08' => 30.0], ['2026-03-08' => 12.75]],
+    'Kolkata with a half-hour offset' => ['Asia/Kolkata', 30.0, 0.0, ['2026-03-07' => 30.0], []],
+]);
 
 it('includes every remaining expense category in the other chart segment', function (): void {
     $range = AnalyticsDateRange::fromFilters([

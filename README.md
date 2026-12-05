@@ -118,7 +118,7 @@ Password: test
 
 Payment and expense timestamps are grouped by the workspace timezone. The existing Analytics API keeps the metric key `outstanding`, with the same current-balance meaning as the dashboard.
 
-New payment and expense timestamps are written in UTC. Use a UTC database session timezone for MySQL. Older records saved without an offset can’t be reliably distinguished from UTC records or assigned their original timezone. They are left unchanged and read as UTC, so some older entries near a day or month boundary may appear in a different reporting period. Check the database session timezone and verify questionable entries against original records before changing an existing installation’s timezone. Do not apply a blanket timezone correction.
+New payment and expense timestamps are written in UTC. Gymie configures its MySQL and MariaDB sessions to use `+00:00` without changing the server timezone or the workspace’s reporting timezone. Custom database connections should preserve this setting. Older records saved without an offset can’t be reliably distinguished from UTC records or assigned their original timezone. They are left unchanged and read as UTC, so some older entries near a day or month boundary may appear in a different reporting period. Verify questionable entries against original records; do not apply a blanket timezone correction.
 
 Reversing a mistakenly recorded expense payment corrects spend in the original payment period. It returns the expense to Pending and logs the previous payment details, reason and actor. It does not move money.
 

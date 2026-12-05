@@ -90,7 +90,24 @@ jobs:
             npm ci || npm install
             npm run build
 
-            # 6. Run post-deploy tasks in EasyEngine container session
+            # 6. Fail closed before deploy-demo can reset the database. Check the writer Laravel will migrate.
+            UTC_CHECK=$(cat <<'COMMAND'
+            php artisan tinker --no-interaction --no-ansi --execute='$session = \Illuminate\Support\Facades\DB::selectOne("SELECT @@session.time_zone AS session_timezone, TIMEDIFF(NOW(), UTC_TIMESTAMP()) AS utc_offset", [], false); if ($session->session_timezone !== "+00:00" || $session->utc_offset !== "00:00:00") { throw new \RuntimeException("Expected a UTC database session."); } echo "GYMIE_DB_SESSION_UTC".PHP_EOL;'
+            COMMAND
+            )
+            verify_utc_database_session() {
+              if ! check_output=$(ee shell "${SITE_NAME}" --command="$1${UTC_CHECK}" 2>&1) ||
+                 ! printf '%s\n' "$check_output" | tr -d '\r' | grep -qx 'GYMIE_DB_SESSION_UTC'; then
+                echo '❌ Laravel database session verification failed (expected +00:00).'
+                return 1
+              fi
+
+              echo '✅ Laravel database session verified: +00:00.'
+            }
+
+            echo 'Checking the database session before migrations and seeding...'
+            verify_utc_database_session 'php artisan config:clear --no-interaction && '
+
             echo "🚀 Running post-deploy tasks via EasyEngine shell..."
             ee shell "${SITE_NAME}" --command="composer deploy-demo"
 
@@ -101,6 +118,9 @@ jobs:
 
             # 8. Reload PHP-FPM in EasyEngine to refresh OPcache
             echo "🔄 Reloading application container (PHP-FPM / OPcache)..."
-            ee site reload "${SITE_NAME}" --php 2>/dev/null || ee site reload "${SITE_NAME}" 2>/dev/null || true
+            ee site reload "${SITE_NAME}" --php 2>/dev/null || ee site reload "${SITE_NAME}"
+
+            echo 'Checking the database session after deployment...'
+            verify_utc_database_session ''
 
             echo "✨ Deployment of branch '${TARGET_BRANCH}' completed successfully!"

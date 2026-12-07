@@ -91,13 +91,11 @@ jobs:
             npm run build
 
             # 6. Fail closed before deploy-demo can reset the database. Check the writer Laravel will migrate.
-            UTC_CHECK=$(cat <<'COMMAND'
-            php artisan tinker --no-interaction --no-ansi --execute='$session = \Illuminate\Support\Facades\DB::selectOne("SELECT @@session.time_zone AS session_timezone, TIMEDIFF(NOW(), UTC_TIMESTAMP()) AS utc_offset", [], false); if ($session->session_timezone !== "+00:00" || $session->utc_offset !== "00:00:00") { throw new \RuntimeException("Expected a UTC database session."); } echo "GYMIE_DB_SESSION_UTC".PHP_EOL;'
-            COMMAND
-            )
             verify_utc_database_session() {
-              if ! check_output=$(ee shell "${SITE_NAME}" --command="$1${UTC_CHECK}" 2>&1) ||
+              # Pass a file path so EasyEngine's nested shell does not re-parse inline PHP.
+              if ! check_output=$(ee shell "${SITE_NAME}" --command="${1}php .github/verify-database-utc.php" 2>&1) ||
                  ! printf '%s\n' "$check_output" | tr -d '\r' | grep -qx 'GYMIE_DB_SESSION_UTC'; then
+                printf '%s\n' "$check_output" | tr -d '\r' | grep -Ex 'GYMIE_DB_SESSION_(QUERY_FAILED|NOT_UTC)' || true
                 echo '❌ Laravel database session verification failed (expected +00:00).'
                 return 1
               fi

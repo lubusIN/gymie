@@ -90,24 +90,9 @@ jobs:
             npm ci || npm install
             npm run build
 
-            # 6. Fail closed before deploy-demo can reset the database. Check the writer Laravel will migrate.
-            verify_utc_database_session() {
-              # Pass a file path so EasyEngine's nested shell does not re-parse inline PHP.
-              if ! check_output=$(ee shell "${SITE_NAME}" --command="${1}php .github/verify-database-utc.php" 2>&1) ||
-                 ! printf '%s\n' "$check_output" | tr -d '\r' | grep -qx 'GYMIE_DB_SESSION_UTC'; then
-                printf '%s\n' "$check_output" | tr -d '\r' | grep -Ex 'GYMIE_DB_SESSION_(QUERY_FAILED|NOT_UTC)' || true
-                echo '❌ Laravel database session verification failed (expected +00:00).'
-                return 1
-              fi
-
-              echo '✅ Laravel database session verified: +00:00.'
-            }
-
+            # 6. Check the Laravel writer in the same shell before allowing the demo database reset.
             echo 'Checking the database session before migrations and seeding...'
-            verify_utc_database_session 'php artisan config:clear --no-interaction && '
-
-            echo "🚀 Running post-deploy tasks via EasyEngine shell..."
-            ee shell "${SITE_NAME}" --command="composer deploy-demo"
+            ee shell "${SITE_NAME}" --skip-tty --command='php artisan config:clear --no-interaction && php .github/verify-database-utc.php && composer deploy-demo'
 
             # 7. Repair and enforce permissions (ensures no permission issues post-deployment)
             echo "🔒 Enforcing permissions for www-data..."
@@ -119,6 +104,6 @@ jobs:
             ee site reload "${SITE_NAME}" --php 2>/dev/null || ee site reload "${SITE_NAME}"
 
             echo 'Checking the database session after deployment...'
-            verify_utc_database_session ''
+            ee shell "${SITE_NAME}" --skip-tty --command='php .github/verify-database-utc.php'
 
             echo "✨ Deployment of branch '${TARGET_BRANCH}' completed successfully!"

@@ -27,7 +27,7 @@ class InvoiceTransactionService
     public function record(Invoice $invoice, array $attributes, ?string $submissionKey = null): InvoiceTransaction
     {
         $amount = (float) $attributes['amount'];
-        if (! is_finite($amount) || round($amount, 2) !== $amount) {
+        if (! is_finite($amount) || round($amount, $invoice->moneyPrecision()) !== $amount) {
             throw ValidationException::withMessages(['amount' => __('app.validation.payment_amount_precision')]);
         }
 
@@ -156,7 +156,7 @@ class InvoiceTransactionService
             throw ValidationException::withMessages([
                 'amount' => __('validation.between.numeric', [
                     'attribute' => 'amount',
-                    'min' => 0.01,
+                    'min' => 10 ** -$invoice->moneyPrecision(),
                     'max' => max($available, 0),
                 ]),
             ]);

@@ -6,7 +6,6 @@ use App\Filament\Resources\Invoices\Pages\ViewInvoice;
 use App\Filament\Resources\Invoices\RelationManagers\InvoiceTransactionsRelationManager;
 use App\Filament\Resources\Members\MemberResource;
 use App\Filament\Resources\Subscriptions\SubscriptionResource;
-use App\Helpers\Helpers;
 use App\Models\Invoice;
 use App\Support\Billing\InvoiceDisplay;
 use App\Support\Billing\PaymentMethod;
@@ -145,35 +144,35 @@ class InvoiceInfolist
             ->schema([
                 TextEntry::make('subscription_fee')
                     ->label(__('app.fields.fee'))
-                    ->formatStateUsing(fn ($state): string => Helpers::formatCurrency($state))
+                    ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
                     ->alignEnd()
                     ->weight(FontWeight::Bold)
                     ->size(TextSize::Large),
                 TextEntry::make('tax')
-                    ->label(fn (): string => __('app.fields.tax_with_rate', ['rate' => Helpers::getTaxRate()]))
-                    ->formatStateUsing(fn ($state): string => Helpers::formatCurrency($state))
+                    ->label(fn (Invoice $record): string => $record->taxLabel())
+                    ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
                     ->alignEnd()
                     ->weight(FontWeight::Bold)
                     ->size(TextSize::Large)
-                    ->visible(fn (Invoice $record): bool => (float) $record->tax > 0),
+                    ->visible(fn (Invoice $record): bool => $record->tax_rate !== null || (float) $record->tax > 0),
                 TextEntry::make('discount_amount')
                     ->label(fn (Invoice $record): string => $record->discount
                         ? __('app.fields.discount_with_rate', ['rate' => $record->discount])
                         : __('app.fields.discount'))
-                    ->formatStateUsing(fn ($state): string => Helpers::formatCurrency($state))
+                    ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
                     ->alignEnd()
                     ->weight(FontWeight::Bold)
                     ->size(TextSize::Large)
                     ->visible(fn (Invoice $record): bool => (float) $record->discount_amount > 0),
                 TextEntry::make('total_amount')
                     ->label(__('app.fields.total'))
-                    ->formatStateUsing(fn ($state): string => Helpers::formatCurrency($state))
+                    ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
                     ->alignEnd()
                     ->weight(FontWeight::Bold)
                     ->size(TextSize::Large),
                 TextEntry::make('paid_amount')
                     ->label(__('app.fields.paid'))
-                    ->formatStateUsing(fn ($state): string => Helpers::formatCurrency($state))
+                    ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
                     ->alignEnd()
                     ->weight(FontWeight::Bold)
                     ->size(TextSize::Large)
@@ -181,7 +180,7 @@ class InvoiceInfolist
                     ->extraEntryWrapperAttributes(['class' => 'gymie-payment-summary-settlement']),
                 TextEntry::make('due_amount')
                     ->label(__('app.fields.due'))
-                    ->formatStateUsing(fn ($state): string => Helpers::formatCurrency($state))
+                    ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
                     ->alignEnd()
                     ->weight(FontWeight::Bold)
                     ->size(TextSize::Large)

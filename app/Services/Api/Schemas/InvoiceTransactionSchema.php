@@ -3,6 +3,7 @@
 namespace App\Services\Api\Schemas;
 
 use App\Models\InvoiceTransaction;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Validation\Rule;
 
 /**
@@ -13,13 +14,13 @@ final class InvoiceTransactionSchema
     private function __construct() {}
 
     /**
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
+     * @return array<string, ValidationRule|array<mixed>|string>
      */
     public static function storeRules(): array
     {
         return [
             'type' => ['required', 'string', Rule::in(['payment', 'refund'])],
-            'amount' => ['required', 'numeric', 'min:0.01'],
+            'amount' => ['required', 'numeric', 'min:0.0001'],
             'occurred_at' => ['nullable', 'date'],
             'payment_method' => ['nullable', 'string', 'max:50'],
             'note' => ['nullable', 'string'],

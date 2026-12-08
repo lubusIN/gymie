@@ -309,9 +309,6 @@
     $gross = max((float) ($invoice->subscription_fee ?? 0), 0);
     $paidAmount = (float) ($invoice->paid_amount ?? 0);
     $dueAmount = (float) ($invoice->due_amount ?? 0);
-    $taxRatePercent = $gross > 0 ? (((float) ($invoice->tax ?? 0)) / $gross) * 100 : 0;
-    $taxRatePercent = $taxRatePercent > 0 ? round($taxRatePercent, 2) : 0;
-    $taxRatePercentLabel = rtrim(rtrim(number_format($taxRatePercent, 2, '.', ''), '0'), '.');
 
     $gymDomain = preg_replace('/\\s+/', '', strtolower($gymName));
     $gymDomain = preg_replace('/[^a-z0-9]+/', '', (string) $gymDomain);
@@ -407,7 +404,7 @@
                             <div class="desc-sub">{{ __('app.invoices.pdf.membership_description') }}</div>
                             @endif
                         </td>
-                        <td class="right" style="font-size: 16px; font-weight: 800; text-align: right;"><span class="money">{{ \App\Helpers\Helpers::formatCurrency($gross) }}</span></td>
+                        <td class="right" style="font-size: 16px; font-weight: 800; text-align: right;"><span class="money">{{ $invoice->formatAmount($gross) }}</span></td>
                     </tr>
                 </tbody>
             </table>
@@ -427,26 +424,28 @@
                 <tbody>
                     <tr>
                         <td>{{ __('app.invoices.pdf.subtotal') }}</td>
-                        <td class="right strong"><span class="money">{{ \App\Helpers\Helpers::formatCurrency($gross) }}</span></td>
+                        <td class="right strong"><span class="money">{{ $invoice->formatAmount($gross) }}</span></td>
                     </tr>
                     @if ((float) ($invoice->discount_amount ?? 0) > 0)
                     <tr>
                         <td>{{ __('app.fields.discount') }}</td>
-                        <td class="right strong">-<span class="money">{{ \App\Helpers\Helpers::formatCurrency($invoice->discount_amount) }}</span></td>
+                        <td class="right strong">-<span class="money">{{ $invoice->formatAmount($invoice->discount_amount) }}</span></td>
                     </tr>
                     @endif
-                    @if ((float) ($invoice->tax ?? 0) > 0)
+                    @if ($invoice->tax_rate !== null || (float) $invoice->tax > 0)
                     <tr>
-                        <td>
-                            {{ __('app.fields.tax') }} @if ($taxRatePercentLabel !== '0') ({{ $taxRatePercentLabel }}%) @endif
-                        </td>
-                        <td class="right strong"><span class="money">{{ \App\Helpers\Helpers::formatCurrency($invoice->tax) }}</span></td>
+                        <td>{{ $invoice->taxLabel() }}</td>
+                        <td class="right strong"><span class="money">{{ $invoice->formatAmount($invoice->tax) }}</span></td>
                     </tr>
                     @endif
+                    <tr>
+                        <td>{{ __('app.fields.total') }}</td>
+                        <td class="right strong"><span class="money">{{ $invoice->formatAmount($invoice->total_amount) }}</span></td>
+                    </tr>
                     @if ($paidAmount > 0 && $dueAmount > 0)
                     <tr>
                         <td>{{ __('app.fields.paid') }}</td>
-                        <td class="right strong"><span class="money">{{ \App\Helpers\Helpers::formatCurrency($paidAmount) }}</span></td>
+                        <td class="right strong"><span class="money">{{ $invoice->formatAmount($paidAmount) }}</span></td>
                     </tr>
                     @endif
                     <tr>
@@ -459,7 +458,7 @@
                             {{ $dueAmount <= 0 ? __('app.invoices.pdf.total_paid') : __('app.invoices.pdf.total_due') }}
                         </td>
                         <td class="right amount">
-                            <span class="money">{{ \App\Helpers\Helpers::formatCurrency($dueAmount <= 0 ? $paidAmount : $dueAmount) }}</span>
+                            <span class="money">{{ $invoice->formatAmount($dueAmount <= 0 ? $paidAmount : $dueAmount) }}</span>
                         </td>
                     </tr>
                 </tbody>

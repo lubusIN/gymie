@@ -126,7 +126,7 @@ it('records an offline payment when the invoice has a legacy payment method', fu
         ->assertNotified();
 
     $payment = $invoice->transactions()->sole();
-    expect($payment->amount)->toBe('12.50')
+    expect($payment->amount)->toBe('12.5000')
         ->and($payment->payment_method)->toBe('cash')
         ->and($payment->submission_key)->toBe(hash('sha256', $key));
 

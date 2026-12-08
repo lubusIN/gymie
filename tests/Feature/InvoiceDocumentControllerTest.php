@@ -1,12 +1,15 @@
 <?php
 
 use App\Helpers\Helpers;
+use App\Mail\InvoiceIssuedMail;
 use App\Models\Invoice;
 use App\Models\Member;
 use App\Models\Plan;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Support\Invoices\InvoiceDocument;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -19,7 +22,7 @@ afterEach(function (): void {
 /**
  * @return array{user: User, invoice: Invoice}
  */
-function makeInvoiceWithViewer(): array
+function makeInvoiceWithViewer(float $taxRate = 0, float $fee = 1000): array
 {
     Helpers::setTestSettingsOverride([
         'general' => [
@@ -27,7 +30,7 @@ function makeInvoiceWithViewer(): array
             'currency' => 'INR',
         ],
         'charges' => [
-            'taxes' => 0,
+            'taxes' => $taxRate,
             'discounts' => [],
         ],
         'subscriptions' => [
@@ -58,7 +61,7 @@ function makeInvoiceWithViewer(): array
         'subscription_id' => $subscription->id,
         'date' => '2026-02-20',
         'due_date' => '2026-02-27',
-        'subscription_fee' => 1000,
+        'subscription_fee' => $fee,
         'discount_amount' => 0,
         'paid_amount' => 0,
     ]);
@@ -68,6 +71,26 @@ function makeInvoiceWithViewer(): array
         'invoice' => $invoice,
     ];
 }
+
+it('uses the recorded tax and total in the PDF, invoice email and API', function (): void {
+    ['user' => $user, 'invoice' => $invoice] = makeInvoiceWithViewer(20, 502.03);
+    Helpers::setTestSettingsOverride(['general' => ['currency' => 'USD'], 'charges' => ['taxes' => 5]]);
+    $document = view('invoices.document', InvoiceDocument::viewData($invoice))->render();
+    $mail = new InvoiceIssuedMail($invoice, 'Invoice issued', 'Your invoice is ready.', 'billing@example.com', 'Demo Gym', '', '', 'Member', null, '');
+
+    expect($document)->toContain('Tax (20%)', '100.41', '602.44')->not->toContain('19.92%', 'Tax (5%)');
+    expect($mail->render())->toContain('Tax (20%)', '100.41', '602.44');
+
+    $pdf = $this->actingAs($user)->get(route('invoices.preview', $invoice))->assertOk();
+    expect($pdf->getContent())->toStartWith('%PDF');
+
+    Sanctum::actingAs($user);
+    $this->getJson("/api/v1/invoices/{$invoice->id}")->assertOk()
+        ->assertJsonPath('data.currency', 'INR')
+        ->assertJsonPath('data.tax_rate', 20)
+        ->assertJsonPath('data.tax', 100.41)
+        ->assertJsonPath('data.total_amount', 602.44);
+});
 
 it('forbids invoice preview when the user lacks permission', function (): void {
     Helpers::setTestSettingsOverride([

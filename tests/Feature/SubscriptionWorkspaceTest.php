@@ -133,6 +133,7 @@ it('does not count the waiting period before an upcoming subscription starts', f
 });
 
 it('renews a subscription from the subscriptions table', function (): void {
+    Helpers::setTestSettingsOverride(['general' => ['currency' => 'INR'], 'charges' => ['taxes' => 12.5]]);
     $member = Member::factory()->create();
     $plan = Plan::factory()->create([
         'amount' => 199.99,
@@ -145,7 +146,9 @@ it('renews a subscription from the subscriptions table', function (): void {
     ]);
 
     Livewire::test(ListSubscriptions::class)
-        ->callTableAction('renew', $subscription, [
+        ->mountTableAction('renew', $subscription)
+        ->assertTableActionDataSet(['tax' => 25.0, 'total_amount' => 224.99])
+        ->setTableActionData([
             'plan_id' => $plan->getKey(),
             'start_date' => '2026-09-28',
             'end_date' => '2026-10-27',
@@ -155,7 +158,7 @@ it('renews a subscription from the subscriptions table', function (): void {
             'payment_method' => 'cash',
             'discount_amount' => 0,
             'paid_amount' => 0,
-        ])
+        ])->callMountedTableAction()
         ->assertHasNoTableActionErrors()
         ->assertNotified();
 
@@ -169,7 +172,9 @@ it('renews a subscription from the subscriptions table', function (): void {
     expect($renewal->start_date?->toDateString())->toBe('2026-09-28')
         ->and($renewal->end_date?->toDateString())->toBe('2026-10-27')
         ->and($subscription->fresh()->status)->toBe(Status::Renewed)
-        ->and((float) $invoice->subscription_fee)->toBe(200.0);
+        ->and((float) $invoice->subscription_fee)->toBe(199.99)
+        ->and((float) $invoice->tax_rate)->toBe(12.5)
+        ->and((float) $invoice->total_amount)->toBe(224.99);
 });
 
 it('rejects a stale retry without creating a second renewal or invoice', function (): void {

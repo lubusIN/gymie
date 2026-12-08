@@ -5,7 +5,6 @@ namespace App\Filament\Resources\Invoices\Tables;
 use App\Enums\Status;
 use App\Enums\SubscriptionActivityType;
 use App\Filament\Resources\Invoices\InvoiceResource;
-use App\Helpers\Helpers;
 use App\Models\Invoice;
 use App\Models\InvoiceTransaction;
 use App\Services\Communication\CommunicationPreferenceService;
@@ -130,15 +129,15 @@ final class InvoiceTableActions
                     ->required()
                     ->uuid(),
                 TextInput::make('amount')
-                    ->label(__('app.fields.amount_with_currency', ['currency' => Helpers::getCurrencyCode()]))
+                    ->label(fn (Invoice $record): string => __('app.fields.amount_with_currency', ['currency' => $record->currencyCode()]))
                     ->required()
                     ->numeric()
                     ->reactive()
                     ->default(fn (Invoice $record): float => (float) ($record->due_amount ?? 0))
                     ->placeholder(__('app.placeholders.enter_amount'))
                     ->validationAttribute('amount')
-                    ->helperText(fn (Invoice $record): string => __('app.help.due_amount', ['amount' => Helpers::formatCurrency($record->due_amount)]))
-                    ->minValue(0.01)
+                    ->helperText(fn (Invoice $record): string => __('app.help.due_amount', ['amount' => $record->formatAmount($record->due_amount)]))
+                    ->minValue(fn (Invoice $record): float => 10 ** -$record->moneyPrecision())
                     ->afterStateUpdated(function ($livewire, TextInput $component): void {
                         $livewire->validateOnly($component->getStatePath());
                     }),
@@ -173,7 +172,7 @@ final class InvoiceTableActions
                 } catch (ValidationException $exception) {
                     Notification::make()
                         ->title($exception->getMessage())
-                        ->body(__('app.help.due_amount', ['amount' => Helpers::formatCurrency($record->refresh()->due_amount)]))
+                        ->body(__('app.help.due_amount', ['amount' => $record->formatAmount($record->refresh()->due_amount)]))
                         ->warning()
                         ->send();
 
@@ -187,7 +186,7 @@ final class InvoiceTableActions
                     ->success()
                     ->body(__('app.notifications.invoice_paid_total', [
                         'number' => $record->number,
-                        'amount' => Helpers::formatCurrency($record->paid_amount),
+                        'amount' => $record->formatAmount($record->paid_amount),
                     ]))
                     ->send();
             })
@@ -205,8 +204,8 @@ final class InvoiceTableActions
             ->modalWidth(Width::Medium)
             ->schema([
                 TextEntry::make('refund_amount')
-                    ->label(__('app.fields.refund_amount_with_currency', ['currency' => Helpers::getCurrencyCode()]))
-                    ->state(fn (Invoice $record): string => Helpers::formatCurrency((float) $record->paid_amount)),
+                    ->label(fn (Invoice $record): string => __('app.fields.refund_amount_with_currency', ['currency' => $record->currencyCode()]))
+                    ->state(fn (Invoice $record): string => $record->formatAmount($record->paid_amount)),
                 DateTimePicker::make('occurred_at')
                     ->label(__('app.fields.refunded_at'))
                     ->seconds(false)
@@ -296,7 +295,7 @@ final class InvoiceTableActions
                             ->state(fn (Invoice $record): string => (string) ($record->number ?? __('app.placeholders.na'))),
                         TextEntry::make('payment_reminder_due')
                             ->label(__('app.fields.due_amount'))
-                            ->state(fn (Invoice $record): string => Helpers::formatCurrency((float) ($record->due_amount ?? 0))),
+                            ->state(fn (Invoice $record): string => $record->formatAmount($record->due_amount)),
                         TextEntry::make('payment_reminder_due_date')
                             ->label(__('app.fields.due_date'))
                             ->state(fn (Invoice $record): string => $record->due_date?->translatedFormat('d M Y') ?? __('app.placeholders.na')),
@@ -428,7 +427,7 @@ final class InvoiceTableActions
                                 $occurredAt = $transaction->occurred_at?->timezone(AppConfig::timezone())->format('d/m/Y H:i') ?? '—';
 
                                 return [
-                                    Data::int($transaction->getKey()) => "{$occurredAt} - ".Helpers::formatCurrency((float) ($transaction->amount ?? 0)),
+                                    Data::int($transaction->getKey()) => "{$occurredAt} - ".$record->formatAmount($transaction->amount),
                                 ];
                             })
                             ->toArray();

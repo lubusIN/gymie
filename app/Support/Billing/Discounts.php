@@ -30,7 +30,7 @@ final class Discounts
         $options = [];
         foreach ($discounts as $value) {
             $value = Data::float($value);
-            $options[(string) $value] = (string) Number::percentage($value);
+            $options[(string) $value] = (string) Number::percentage($value, maxPrecision: 2);
         }
 
         return $options;

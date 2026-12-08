@@ -39,8 +39,8 @@ it('keeps one invoice item when the selected plan changes repeatedly', function 
     $this->actingAs(User::factory()->create()->assignRole('super_admin'));
     Filament::setCurrentPanel('admin');
 
-    $firstPlan = Plan::factory()->create(['amount' => 100]);
-    $secondPlan = Plan::factory()->create(['amount' => 250]);
+    $firstPlan = Plan::factory()->create(['amount' => 100.29]);
+    $secondPlan = Plan::factory()->create(['amount' => 250.41]);
 
     $subscriptionKey = (string) Str::uuid();
     $invoiceKey = (string) Str::uuid();
@@ -67,9 +67,9 @@ it('keeps one invoice item when the selected plan changes repeatedly', function 
     expect($invoiceItems)->toHaveCount(1);
 
     foreach ([
-        [$firstPlan, 100.0],
-        [$secondPlan, 250.0],
-        [$firstPlan, 100.0],
+        [$firstPlan, 100.29],
+        [$secondPlan, 250.41],
+        [$firstPlan, 100.29],
     ] as [$plan, $expectedFee]) {
         $component->set("data.subscriptions.{$subscriptionKey}.plan_id", $plan->getKey());
 
@@ -82,7 +82,7 @@ it('keeps one invoice item when the selected plan changes repeatedly', function 
     }
 });
 
-it('shows plan duration in the member plan selector', function (): void {
+it('shows the precise plan price and duration in the member plan selector', function (): void {
     Role::findOrCreate('super_admin', 'web');
     $this->actingAs(User::factory()->create()->assignRole('super_admin'));
     Filament::setCurrentPanel('admin');
@@ -91,7 +91,7 @@ it('shows plan duration in the member plan selector', function (): void {
     $plan = Plan::factory()->create([
         'code' => 'MONTHLY',
         'name' => 'Monthly',
-        'amount' => 100,
+        'amount' => 100.25,
         'days' => 30,
     ]);
 
@@ -104,7 +104,7 @@ it('shows plan duration in the member plan selector', function (): void {
     expect($planSelect)
         ->toBeInstanceOf(Select::class)
         ->and($planSelect->getOptionLabelFromRecord($plan))
-        ->toBe(sprintf('MONTHLY – Monthly (%s100 | 30 days)', Helpers::getCurrencySymbol()));
+        ->toBe(sprintf('MONTHLY – Monthly (%s100.25 | 30 days)', Helpers::getCurrencySymbol()));
 });
 
 it('creates and selects a discount without leaving the member form', function (): void {

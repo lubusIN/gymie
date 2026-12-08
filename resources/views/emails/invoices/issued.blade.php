@@ -15,17 +15,23 @@
     @endif
 
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top: 18px; border-top: 1px solid #e5e7eb;">
+        @if ($invoice->tax_rate !== null || (float) $invoice->tax > 0)
+            <tr>
+                <td style="padding: 14px 0 0; font-size: 13px; color: #6b7280;">{{ $invoice->taxLabel() }}</td>
+                <td style="padding: 14px 0 0; font-size: 13px; color: #111827; font-weight: 700;" align="right">{{ $invoice->formatAmount($invoice->tax) }}</td>
+            </tr>
+        @endif
         <tr>
             <td style="padding: 14px 0 0; font-size: 13px; color: #6b7280;">{{ __('app.fields.total') }}</td>
-            <td style="padding: 14px 0 0; font-size: 13px; color: #111827; font-weight: 700;" align="right">{{ \App\Helpers\Helpers::formatCurrency((float) ($invoice->total_amount ?? 0)) }}</td>
+            <td style="padding: 14px 0 0; font-size: 13px; color: #111827; font-weight: 700;" align="right">{{ $invoice->formatAmount($invoice->total_amount) }}</td>
         </tr>
         <tr>
             <td style="padding: 10px 0 0; font-size: 13px; color: #6b7280;">{{ __('app.fields.paid') }}</td>
-            <td style="padding: 10px 0 0; font-size: 13px; color: #111827; font-weight: 700;" align="right">{{ \App\Helpers\Helpers::formatCurrency((float) ($invoice->paid_amount ?? 0)) }}</td>
+            <td style="padding: 10px 0 0; font-size: 13px; color: #111827; font-weight: 700;" align="right">{{ $invoice->formatAmount($invoice->paid_amount) }}</td>
         </tr>
         <tr>
             <td style="padding: 10px 0 0; font-size: 13px; color: #6b7280;">{{ __('app.fields.due') }}</td>
-            <td style="padding: 10px 0 0; font-size: 13px; color: #111827; font-weight: 800;" align="right">{{ \App\Helpers\Helpers::formatCurrency((float) ($invoice->due_amount ?? 0)) }}</td>
+            <td style="padding: 10px 0 0; font-size: 13px; color: #111827; font-weight: 800;" align="right">{{ $invoice->formatAmount($invoice->due_amount) }}</td>
         </tr>
         @if (filled($invoice->due_date))
             <tr>

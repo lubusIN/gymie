@@ -8,8 +8,8 @@ use App\Helpers\Helpers;
 use App\Models\Invoice;
 use App\Models\Member;
 use App\Models\Plan;
-use App\Support\Billing\InvoiceCalculator;
 use App\Support\Billing\PaymentMethod;
+use App\Support\Billing\TaxRate;
 use App\Support\Data;
 use App\Support\Filament\DiscountSelect;
 use Filament\Forms\Components\DatePicker;
@@ -56,19 +56,21 @@ final class SubscriptionForm
                             ->getOptionLabelFromRecordUsing(fn (Plan $record): string => SubscriptionFormSupport::planOptionLabel($record))
                             ->afterStateUpdated(function (Get $get, Set $set): void {
                                 $fee = SubscriptionFormSupport::planFee($get);
-                                $taxRate = Helpers::getTaxRate() ?: 0;
-
                                 foreach (self::invoiceItems($get) as $invoiceKey => $invoice) {
-                                    $summary = InvoiceCalculator::summary(
+                                    $discountRate = Data::float($invoice['discount'] ?? null);
+                                    $discount = $discountRate > 0
+                                        ? SubscriptionFormSupport::percentageDiscount($fee, $discountRate)
+                                        : Data::float($invoice['discount_amount'] ?? null);
+                                    $summary = (new Invoice)->priceSummary(
                                         $fee,
-                                        $taxRate,
-                                        Data::float($invoice['discount_amount'] ?? 0),
+                                        $discount,
                                         Data::float($invoice['paid_amount'] ?? 0),
                                     );
                                     $invoiceKey = (string) $invoiceKey;
 
                                     $set("invoices.{$invoiceKey}.subscription_fee", $summary['fee']);
                                     $set("invoices.{$invoiceKey}.tax", $summary['tax']);
+                                    $set("invoices.{$invoiceKey}.discount_amount", $summary['discount_amount']);
                                     $set("invoices.{$invoiceKey}.total_amount", $summary['total']);
                                     $set("invoices.{$invoiceKey}.paid_amount", $summary['paid']);
                                     $set("invoices.{$invoiceKey}.due_amount", $summary['due']);
@@ -136,10 +138,10 @@ final class SubscriptionForm
                                         DiscountSelect::make('discount')
                                             ->afterStateUpdated(function (Get $get, Set $set): void {
                                                 $fee = SubscriptionFormSupport::floatState($get, 'subscription_fee');
-                                                $discountPct = SubscriptionFormSupport::intState($get, 'discount') ?? 0;
-                                                $discountAmount = Helpers::getDiscountAmount($discountPct, $fee);
+                                                $discountPct = SubscriptionFormSupport::floatState($get, 'discount');
+                                                $discountAmount = SubscriptionFormSupport::percentageDiscount($fee, $discountPct);
 
-                                                $set('discount_amount', round($discountAmount));
+                                                $set('discount_amount', $discountAmount);
                                                 SubscriptionFormSupport::recalculateInvoiceSummary($get, $set);
                                             }),
                                         TextInput::make('discount_amount')
@@ -154,6 +156,7 @@ final class SubscriptionForm
 
                                                 $fee = SubscriptionFormSupport::floatState($get, 'subscription_fee');
                                                 $entered = SubscriptionFormSupport::floatState($get, 'discount_amount');
+                                                $set('discount', null);
                                                 $set('discount_amount', min(max($entered, 0), $fee));
 
                                                 SubscriptionFormSupport::recalculateInvoiceSummary($get, $set);
@@ -203,7 +206,7 @@ final class SubscriptionForm
                                             ->prefix(Helpers::getCurrencySymbol())
                                             ->required(),
                                         TextInput::make('tax')
-                                            ->label(fn (): string => __('app.fields.tax_with_rate', ['rate' => Helpers::getTaxRate()]))
+                                            ->label(fn (): string => TaxRate::label(Helpers::getTaxRate()))
                                             ->numeric()
                                             ->disabled()
                                             ->dehydrated()

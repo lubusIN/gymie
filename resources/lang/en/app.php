@@ -40,7 +40,7 @@ return [
         'renewal_not_eligible' => 'This subscription is not eligible for renewal or the member already has an upcoming subscription.',
         'renewal_invalid_dates' => 'Start the renewal after the current subscription ends, and enter a valid end date.',
         'payment_submission_conflict' => 'This payment submission was already used with different details. Reopen the payment form to record a new payment.',
-        'payment_amount_precision' => 'Use no more than two decimal places for the amount.',
+        'payment_amount_precision' => 'Use the decimal precision allowed for this invoice’s currency.',
         'payment_invoice_closed' => 'This invoice no longer accepts payments.',
         'attendance_active_member' => 'Only active members can check in.',
         'attendance_already_recorded_today' => 'Attendance has already been recorded for this member today.',

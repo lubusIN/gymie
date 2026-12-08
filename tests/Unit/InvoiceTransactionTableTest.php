@@ -1,6 +1,7 @@
 <?php
 
 use App\Filament\Resources\Invoices\RelationManagers\InvoiceTransactionsRelationManager;
+use App\Models\Invoice;
 use App\Models\InvoiceTransaction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -20,6 +21,7 @@ it('formats payment history dates with a readable twelve-hour time', function ()
 
 it('uses signed colored amounts instead of a separate transaction type column', function (): void {
     $manager = new InvoiceTransactionsRelationManager;
+    $manager->ownerRecord = new Invoice;
     $table = $manager->table(Table::make($manager));
     $amountColumn = $table->getColumn('amount');
     $payment = new InvoiceTransaction(['type' => 'payment', 'amount' => 500]);

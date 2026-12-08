@@ -79,14 +79,8 @@ class SubscriptionsController extends ApiController
         ]);
 
         if (is_array($invoiceData)) {
-            $fee = round((float) $plan->amount, 2);
-
-            $discountPct = max(Data::int($invoiceData['discount'] ?? 0), 0);
+            $discountPct = max(Data::float($invoiceData['discount'] ?? 0), 0);
             $discountAmount = Data::float($invoiceData['discount_amount'] ?? 0);
-            $discountAmount = min(max($discountAmount, 0), $fee);
-            if ($discountPct > 0 && $discountAmount <= 0) {
-                $discountAmount = (float) Helpers::getDiscountAmount($discountPct, $fee);
-            }
 
             $paymentMethod = Data::nullableString($invoiceData['payment_method'] ?? null);
             $paidAmount = max(Data::float($invoiceData['paid_amount'] ?? 0), 0);
@@ -106,7 +100,7 @@ class SubscriptionsController extends ApiController
                 'discount_amount' => $discountAmount ?: null,
                 'discount_note' => $invoiceData['discount_note'] ?? null,
                 'paid_amount' => $paidAmount,
-                'subscription_fee' => $fee,
+                'subscription_fee' => $plan->amount,
                 'status' => 'issued',
             ]);
         }

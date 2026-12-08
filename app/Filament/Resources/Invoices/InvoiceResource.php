@@ -8,7 +8,6 @@ use App\Filament\Resources\Invoices\Pages\ViewInvoice;
 use App\Filament\Resources\Invoices\Schemas\InvoiceForm;
 use App\Filament\Resources\Invoices\Schemas\InvoiceInfolist;
 use App\Filament\Resources\Invoices\Tables\InvoiceTable;
-use App\Helpers\Helpers;
 use App\Models\Invoice;
 use App\Support\Filament\StatusBadge;
 use Filament\Resources\Resource;
@@ -78,7 +77,7 @@ class InvoiceResource extends Resource
         }
 
         if (! is_null($record->total_amount)) {
-            $details[__('app.fields.total_amount')] = Helpers::formatCurrency((float) $record->total_amount);
+            $details[__('app.fields.total_amount')] = $record->formatAmount($record->total_amount);
         }
 
         return $details;

@@ -12,6 +12,7 @@ use App\Models\Plan;
 use App\Models\Subscription;
 use App\Support\Analytics\AnalyticsDateRange;
 use App\Support\AppConfig;
+use App\Support\Billing\Currency;
 use App\Support\Data;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -196,8 +197,8 @@ class AnalyticsService
             )
             ->sum('amount');
 
-        $collected = round($paymentsTotal - $refundsTotal, 2);
-        $netRevenue = round(max($salesTotal - $revenueRefundsTotal, 0.0), 2);
+        $collected = round($paymentsTotal - $refundsTotal, Currency::STORAGE_PRECISION);
+        $netRevenue = round(max($salesTotal - $revenueRefundsTotal, 0.0), Currency::STORAGE_PRECISION);
 
         $outstanding = (float) Invoice::query()
             ->where('date', '<', CarbonImmutable::tomorrow(AppConfig::timezone())->toDateString())
@@ -210,11 +211,11 @@ class AnalyticsService
         return [
             'net_revenue' => $netRevenue,
             'collected' => $collected,
-            'refunds' => $refundsTotal,
-            'discounts' => $discounts,
-            'outstanding' => $outstanding,
+            'refunds' => round($refundsTotal, Currency::STORAGE_PRECISION),
+            'discounts' => round($discounts, Currency::STORAGE_PRECISION),
+            'outstanding' => round($outstanding, Currency::STORAGE_PRECISION),
             'expenses' => $expenses,
-            'profit' => round($collected - $expenses, 2),
+            'profit' => round($collected - $expenses, Currency::STORAGE_PRECISION),
         ];
     }
 
@@ -493,7 +494,7 @@ class AnalyticsService
     private function floatMap(Collection $values): array
     {
         return $values
-            ->map(fn (mixed $value): float => Data::float($value))
+            ->map(fn (mixed $value): float => round(Data::float($value), Currency::STORAGE_PRECISION))
             ->all();
     }
 }

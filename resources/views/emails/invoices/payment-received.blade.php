@@ -13,7 +13,7 @@
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top: 18px; border-top: 1px solid #e5e7eb;">
         <tr>
             <td style="padding: 14px 0 0; font-size: 13px; color: #6b7280;">{{ __('app.fields.payment') }}</td>
-            <td style="padding: 14px 0 0; font-size: 13px; color: #111827; font-weight: 800;" align="right">{{ \App\Helpers\Helpers::formatCurrency((float) ($transaction->amount ?? 0)) }}</td>
+            <td style="padding: 14px 0 0; font-size: 13px; color: #111827; font-weight: 800;" align="right">{{ $invoice->formatAmount($transaction->amount) }}</td>
         </tr>
         <tr>
             <td style="padding: 10px 0 0; font-size: 13px; color: #6b7280;">{{ __('app.fields.paid_at') }}</td>
@@ -21,7 +21,7 @@
         </tr>
         <tr>
             <td style="padding: 10px 0 0; font-size: 13px; color: #6b7280;">{{ __('app.emails.remaining_due') }}</td>
-            <td style="padding: 10px 0 0; font-size: 13px; color: #111827; font-weight: 800;" align="right">{{ \App\Helpers\Helpers::formatCurrency((float) ($invoice->due_amount ?? 0)) }}</td>
+            <td style="padding: 10px 0 0; font-size: 13px; color: #111827; font-weight: 800;" align="right">{{ $invoice->formatAmount($invoice->due_amount) }}</td>
         </tr>
     </table>
 

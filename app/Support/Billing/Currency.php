@@ -11,6 +11,22 @@ use NumberFormatter;
  */
 final class Currency
 {
+    public const STORAGE_PRECISION = 4;
+
+    /** Resolve the currency's minor units without rounding legacy records on read. */
+    public static function precision(string $currencyCode): int
+    {
+        static $precisions = [];
+
+        if (isset($precisions[$currencyCode])) {
+            return $precisions[$currencyCode];
+        }
+
+        $formatter = new NumberFormatter('en'."@currency={$currencyCode}", NumberFormatter::CURRENCY);
+
+        return $precisions[$currencyCode] = min((int) $formatter->getAttribute(NumberFormatter::FRACTION_DIGITS), self::STORAGE_PRECISION);
+    }
+
     /**
      * Resolve a currency code from settings.
      *
@@ -29,7 +45,14 @@ final class Currency
      */
     public static function format(?float $value, string $currencyCode): string
     {
-        return (string) Number::currency($value ?? 0, $currencyCode, null, 0);
+        $value = round($value ?? 0, self::STORAGE_PRECISION);
+        $precision = self::precision($currencyCode);
+
+        while ($precision < self::STORAGE_PRECISION && round($value, $precision) !== $value) {
+            $precision++;
+        }
+
+        return (string) Number::currency($value, $currencyCode, null, $precision);
     }
 
     /**

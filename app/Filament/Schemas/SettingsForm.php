@@ -278,6 +278,8 @@ final class SettingsForm
                             ->label(__('app.settings.fields.admission_fee')),
                         TextInput::make('charges.taxes')
                             ->numeric()
+                            ->minValue(0)
+                            ->rule('decimal:0,6')
                             ->label(__('app.settings.fields.taxes'))
                             ->suffix('%'),
                         TagsInput::make('charges.discounts')

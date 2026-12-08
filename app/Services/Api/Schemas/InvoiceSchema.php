@@ -104,6 +104,8 @@ final class InvoiceSchema
             'payment_method' => $invoice->payment_method ? (string) $invoice->payment_method : null,
             'status' => Status::valueOf($invoice->status),
             'tax' => (float) ($invoice->tax ?? 0),
+            'tax_rate' => $invoice->tax_rate === null ? null : (float) $invoice->tax_rate,
+            'currency' => $invoice->currency,
             'discount' => $invoice->discount !== null ? (float) $invoice->discount : null,
             'discount_amount' => (float) ($invoice->discount_amount ?? 0),
             'discount_note' => $invoice->discount_note ? (string) $invoice->discount_note : null,

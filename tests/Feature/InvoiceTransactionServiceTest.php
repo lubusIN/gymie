@@ -41,14 +41,14 @@ it('records and removes transactions while keeping invoice totals synchronized',
         'occurred_at' => now(),
     ]);
 
-    expect($transaction->amount)->toBe('40.25')
-        ->and($invoice->fresh()->paid_amount)->toBe('40.25')
-        ->and($invoice->fresh()->due_amount)->toBe('59.75');
+    expect($transaction->amount)->toBe('40.2500')
+        ->and($invoice->fresh()->paid_amount)->toBe('40.2500')
+        ->and($invoice->fresh()->due_amount)->toBe('59.7500');
 
     $service->delete($invoice, $transaction);
 
-    expect($invoice->fresh()->paid_amount)->toBe('0.00')
-        ->and($invoice->fresh()->due_amount)->toBe('100.00');
+    expect($invoice->fresh()->paid_amount)->toBe('0.0000')
+        ->and($invoice->fresh()->due_amount)->toBe('100.0000');
 });
 
 it('rejects a transaction that exceeds the available invoice balance', function (): void {
@@ -85,7 +85,7 @@ it('replays a partial payment once and accepts an intentional second payment for
 
     expect($retry->is($first))->toBeTrue()
         ->and($second->is($first))->toBeFalse()
-        ->and($invoice->refresh()->paid_amount)->toBe('80.50');
+        ->and($invoice->refresh()->paid_amount)->toBe('80.5000');
     expect(fn () => $service->record($invoice, [...$payment, 'amount' => 45], 'first-submit'))
         ->toThrow(ValidationException::class, __('app.validation.payment_submission_conflict'));
     $this->assertDatabaseCount('invoice_transactions', 2);
@@ -120,5 +120,17 @@ it('returns the original API payment when given the same idempotency key', funct
         ->assertJsonPath('errors.amount.0', __('app.validation.payment_amount_precision'));
 
     $this->assertDatabaseCount('invoice_transactions', 1);
-    expect($invoice->refresh()->paid_amount)->toBe('12.50');
+    expect($invoice->refresh()->paid_amount)->toBe('12.5000');
+});
+
+it('accepts a four-decimal payment through the API for the recorded invoice currency', function (): void {
+    Helpers::setTestSettingsOverride(['general' => ['currency' => 'CLF'], 'charges' => ['taxes' => 0]]);
+    $invoice = Invoice::factory()->create(['subscription_fee' => 2.0001, 'discount_amount' => 0, 'paid_amount' => 0]);
+    Sanctum::actingAs(User::factory()->create()->givePermissionTo(Permission::findOrCreate('Update:Invoice', 'web')));
+
+    $this->postJson("/api/v1/invoices/{$invoice->id}/transactions", ['type' => 'payment', 'amount' => 0.0001])
+        ->assertCreated()->assertJsonPath('data.amount', 0.0001);
+
+    expect((float) $invoice->refresh()->paid_amount)->toBe(0.0001)
+        ->and((float) $invoice->due_amount)->toBe(2.0);
 });

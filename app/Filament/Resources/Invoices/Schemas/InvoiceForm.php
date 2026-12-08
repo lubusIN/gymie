@@ -6,8 +6,10 @@ use App\Filament\Resources\Subscriptions\RelationManagers\InvoicesRelationManage
 use App\Helpers\Helpers;
 use App\Models\Invoice;
 use App\Models\Subscription;
+use App\Support\Billing\Currency;
 use App\Support\Billing\InvoiceCalculator;
 use App\Support\Billing\PaymentMethod;
+use App\Support\Billing\TaxRate;
 use App\Support\Data;
 use App\Support\Filament\DiscountSelect;
 use Filament\Forms\Components\DatePicker;
@@ -64,7 +66,7 @@ class InvoiceForm
                                     )
                                     ->hiddenOn(InvoicesRelationManager::class)
                                     ->getOptionLabelFromRecordUsing(fn (Subscription $record): string => self::formatSubscriptionOptionLabel($record))
-                                    ->afterStateUpdated(function (Get $get, Set $set): void {
+                                    ->afterStateUpdated(function (Get $get, Set $set, ?Invoice $record): void {
                                         $subscription = self::subscriptionFromState($get);
 
                                         if (! $subscription) {
@@ -73,10 +75,16 @@ class InvoiceForm
                                             return;
                                         }
 
+                                        $fee = (float) ($subscription->plan->amount ?? 0);
+                                        if (self::floatState($get, 'discount') > 0) {
+                                            $set('discount_amount', InvoiceCalculator::percentageDiscount($fee, self::floatState($get, 'discount'), ($record ?? new Invoice)->moneyPrecision()));
+                                        }
+
                                         self::recalculateInvoiceSummary(
                                             $get,
                                             $set,
-                                            (float) ($subscription->plan->amount ?? 0),
+                                            $record,
+                                            $fee,
                                         );
                                     })
                                     ->required(),
@@ -91,23 +99,24 @@ class InvoiceForm
                                     ->reactive(),
                                 DiscountSelect::make('discount')
                                     ->reactive()
-                                    ->afterStateUpdated(function (Get $get, Set $set): void {
-                                        $discountAmount = Helpers::getDiscountAmount(
-                                            self::intState($get, 'discount'),
+                                    ->afterStateUpdated(function (Get $get, Set $set, ?Invoice $record): void {
+                                        $discountAmount = InvoiceCalculator::percentageDiscount(
                                             self::floatState($get, 'subscription_fee'),
+                                            self::floatState($get, 'discount'),
+                                            ($record ?? new Invoice)->moneyPrecision(),
                                         );
 
                                         $set('discount_amount', $discountAmount);
-                                        self::recalculateInvoiceSummary($get, $set);
+                                        self::recalculateInvoiceSummary($get, $set, $record);
                                     }),
                                 TextInput::make('discount_amount')
                                     ->label(__('app.fields.discount_amount'))
                                     ->numeric()
                                     ->debounce(300)
                                     ->default(0)
-                                    ->prefix(Helpers::getCurrencySymbol())
+                                    ->prefix(fn (?Invoice $record): string => Currency::symbol(($record ?? new Invoice)->currencyCode()))
                                     ->maxValue(fn (Get $get): float => self::floatState($get, 'subscription_fee'))
-                                    ->afterStateUpdated(function (Get $get, Set $set, $livewire, TextInput $component): void {
+                                    ->afterStateUpdated(function (Get $get, Set $set, $livewire, TextInput $component, ?Invoice $record): void {
                                         $livewire->validateOnly($component->getStatePath());
 
                                         $fee = self::floatState($get, 'subscription_fee');
@@ -116,8 +125,9 @@ class InvoiceForm
                                             $fee,
                                         );
 
+                                        $set('discount', null);
                                         $set('discount_amount', $discountAmount);
-                                        self::recalculateInvoiceSummary($get, $set);
+                                        self::recalculateInvoiceSummary($get, $set, $record);
                                     }),
                                 Textarea::make('discount_note')
                                     ->label(__('app.fields.discount_note'))
@@ -141,15 +151,15 @@ class InvoiceForm
                                     ->disabled()
                                     ->dehydrated()
                                     ->default(0)
-                                    ->prefix(Helpers::getCurrencySymbol())
+                                    ->prefix(fn (?Invoice $record): string => Currency::symbol(($record ?? new Invoice)->currencyCode()))
                                     ->required(),
                                 TextInput::make('tax')
-                                    ->label(fn (): string => __('app.fields.tax_with_rate', ['rate' => Helpers::getTaxRate()]))
+                                    ->label(fn (?Invoice $record): string => $record?->taxLabel() ?? TaxRate::label(Helpers::getTaxRate()))
                                     ->numeric()
                                     ->disabled()
                                     ->dehydrated()
                                     ->default(0)
-                                    ->prefix(Helpers::getCurrencySymbol())
+                                    ->prefix(fn (?Invoice $record): string => Currency::symbol(($record ?? new Invoice)->currencyCode()))
                                     ->readOnly(),
                                 TextInput::make('total_amount')
                                     ->label(__('app.fields.total_amount'))
@@ -158,7 +168,7 @@ class InvoiceForm
                                     ->disabled()
                                     ->dehydrated()
                                     ->default(0)
-                                    ->prefix(Helpers::getCurrencySymbol())
+                                    ->prefix(fn (?Invoice $record): string => Currency::symbol(($record ?? new Invoice)->currencyCode()))
                                     ->required(),
                             ]),
                     ]),
@@ -187,11 +197,10 @@ class InvoiceForm
     /**
      * Recalculate all derived invoice amount fields.
      */
-    private static function recalculateInvoiceSummary(Get $get, Set $set, ?float $fee = null): void
+    private static function recalculateInvoiceSummary(Get $get, Set $set, ?Invoice $record, ?float $fee = null): void
     {
-        $summary = InvoiceCalculator::summary(
+        $summary = ($record ?? new Invoice)->priceSummary(
             $fee ?? self::floatState($get, 'subscription_fee'),
-            (float) (Helpers::getTaxRate() ?: 0),
             self::floatState($get, 'discount_amount'),
             self::floatState($get, 'paid_amount'),
         );

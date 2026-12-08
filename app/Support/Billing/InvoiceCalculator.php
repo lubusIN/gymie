@@ -7,10 +7,7 @@ use App\Enums\Status;
 /**
  * Keep persisted and displayed invoice calculations consistent.
  *
- * This calculator intentionally matches the current UI behavior:
- * - Values are rounded to whole currency units for on-screen summaries.
- * - Discount amount is clamped to the fee (cannot exceed it).
- * - Paid amount is clamped to the computed total.
+ * Tax applies to the full fee before the discount is deducted.
  */
 final class InvoiceCalculator
 {
@@ -31,21 +28,16 @@ final class InvoiceCalculator
         float $taxRatePercent,
         float $discountAmount,
         float $paidAmount,
+        int $precision = 2,
+        ?float $historicalTax = null,
     ): array {
-        $fee = max(round($fee), 0.0);
+        $fee = max(round($fee, $precision), 0.0);
         $taxRatePercent = max($taxRatePercent, 0.0);
-
-        $tax = round(($fee * $taxRatePercent) / 100);
-
-        $discountAmount = min(max($discountAmount, 0.0), $fee);
-        $discountAmount = round($discountAmount);
-
-        $total = round(max($fee + $tax - $discountAmount, 0.0));
-
-        $paidAmount = min(max($paidAmount, 0.0), $total);
-        $paidAmount = round($paidAmount);
-
-        $due = round(max($total - $paidAmount, 0.0));
+        $tax = $historicalTax ?? round(($fee * $taxRatePercent) / 100, $precision);
+        $discountAmount = min(max(round($discountAmount, $precision), 0.0), $fee);
+        $total = round(max($fee + $tax - $discountAmount, 0.0), $precision);
+        $paidAmount = min(max(round($paidAmount, $precision), 0.0), $total);
+        $due = round(max($total - $paidAmount, 0.0), $precision);
 
         return [
             'fee' => (float) $fee,
@@ -55,6 +47,12 @@ final class InvoiceCalculator
             'paid' => (float) $paidAmount,
             'due' => (float) $due,
         ];
+    }
+
+    /** Calculate a percentage discount on the same rounded fee used for tax. */
+    public static function percentageDiscount(float $fee, float $percentage, int $precision): float
+    {
+        return round(round($fee, $precision) * round($percentage, 2) / 100, $precision);
     }
 
     /**
@@ -72,8 +70,8 @@ final class InvoiceCalculator
         $totalAmount = max($totalAmount, 0.0);
         $paymentsTotal = max($paymentsTotal, 0.0);
         $refundsTotal = min(max($refundsTotal, 0.0), $paymentsTotal);
-        $paidAmount = min(max($paymentsTotal - $refundsTotal, 0.0), $totalAmount);
-        $dueAmount = max($totalAmount - $paidAmount, 0.0);
+        $paidAmount = round(min(max($paymentsTotal - $refundsTotal, 0.0), $totalAmount), Currency::STORAGE_PRECISION);
+        $dueAmount = round(max($totalAmount - $paidAmount, 0.0), Currency::STORAGE_PRECISION);
         $status = $currentStatus ?? Status::Issued->value;
 
         if ($status === Status::Cancelled->value) {

@@ -9,6 +9,7 @@ use App\Models\Subscription;
 use App\Services\Subscriptions\SubscriptionRenewalService;
 use App\Support\AppConfig;
 use App\Support\Billing\PaymentMethod;
+use App\Support\Billing\TaxRate;
 use App\Support\Data;
 use App\Support\Filament\DiscountSelect;
 use Carbon\Carbon;
@@ -59,9 +60,10 @@ final class SubscriptionRenewalForm
                             SubscriptionFormSupport::updateEndDate($get, $set);
 
                             $fee = SubscriptionFormSupport::planFee($get);
-                            $discountPct = SubscriptionFormSupport::intState($get, 'discount') ?? 0;
-                            $discountAmount = round(Helpers::getDiscountAmount($discountPct, $fee));
-                            $set('discount_amount', $discountAmount);
+                            $discountPct = SubscriptionFormSupport::floatState($get, 'discount');
+                            if ($discountPct > 0) {
+                                $set('discount_amount', SubscriptionFormSupport::percentageDiscount($fee, $discountPct));
+                            }
 
                             self::recalculateInvoiceSummary($get, $set);
                         })
@@ -125,8 +127,8 @@ final class SubscriptionRenewalForm
                             DiscountSelect::make('discount')
                                 ->afterStateUpdated(function (Get $get, Set $set): void {
                                     $fee = SubscriptionFormSupport::planFee($get);
-                                    $discountPct = SubscriptionFormSupport::intState($get, 'discount') ?? 0;
-                                    $discountAmount = round(Helpers::getDiscountAmount($discountPct, $fee));
+                                    $discountPct = SubscriptionFormSupport::floatState($get, 'discount');
+                                    $discountAmount = SubscriptionFormSupport::percentageDiscount($fee, $discountPct);
                                     $set('discount_amount', $discountAmount);
 
                                     self::recalculateInvoiceSummary($get, $set);
@@ -140,6 +142,7 @@ final class SubscriptionRenewalForm
                                 ->default(0)
                                 ->prefix(Helpers::getCurrencySymbol())
                                 ->afterStateUpdated(function (Get $get, Set $set): void {
+                                    $set('discount', null);
                                     self::recalculateInvoiceSummary($get, $set);
                                 }),
                             Textarea::make('discount_note')
@@ -185,7 +188,7 @@ final class SubscriptionRenewalForm
                                 ->default(fn (Get $get): float => SubscriptionFormSupport::planFee($get))
                                 ->prefix(Helpers::getCurrencySymbol()),
                             TextInput::make('tax')
-                                ->label(fn (): string => __('app.fields.tax_with_rate', ['rate' => Helpers::getTaxRate()]))
+                                ->label(fn (): string => TaxRate::label(Helpers::getTaxRate()))
                                 ->numeric()
                                 ->readOnly()
                                 ->disabled()
@@ -207,6 +210,7 @@ final class SubscriptionRenewalForm
                                 ->disabled()
                                 ->dehydrated()
                                 ->default(0)
+                                ->afterStateHydrated(fn (Get $get, Set $set) => self::recalculateInvoiceSummary($get, $set))
                                 ->prefix(Helpers::getCurrencySymbol()),
                         ]),
                 ]),
@@ -231,7 +235,7 @@ final class SubscriptionRenewalForm
                     'date' => Data::nullableString($data['invoice_date'] ?? null),
                     'due_date' => Data::nullableString($data['invoice_due_date'] ?? null),
                     'payment_method' => Data::nullableString($data['payment_method'] ?? null),
-                    'discount' => Data::int($data['discount'] ?? 0),
+                    'discount' => Data::float($data['discount'] ?? 0),
                     'discount_amount' => Data::float($data['discount_amount'] ?? 0),
                     'discount_note' => Data::nullableString($data['discount_note'] ?? null),
                     'paid_amount' => Data::float($data['paid_amount'] ?? 0),
@@ -258,7 +262,6 @@ final class SubscriptionRenewalForm
             $get,
             $set,
             SubscriptionFormSupport::planFee($get),
-            (float) (Helpers::getTaxRate() ?: 0),
         );
     }
 }

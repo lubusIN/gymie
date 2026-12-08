@@ -54,7 +54,7 @@ class InvoiceTransaction extends Model
     protected function casts(): array
     {
         return [
-            'amount' => 'decimal:2',
+            'amount' => 'decimal:4',
             'occurred_at' => 'datetime',
             'created_by' => 'integer',
         ];

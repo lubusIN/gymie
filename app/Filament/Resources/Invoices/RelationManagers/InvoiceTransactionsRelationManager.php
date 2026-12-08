@@ -2,7 +2,7 @@
 
 namespace App\Filament\Resources\Invoices\RelationManagers;
 
-use App\Helpers\Helpers;
+use App\Models\Invoice;
 use App\Models\InvoiceTransaction;
 use App\Support\AppConfig;
 use App\Support\Billing\PaymentMethod;
@@ -40,7 +40,7 @@ class InvoiceTransactionsRelationManager extends RelationManager
                     ->formatStateUsing(fn (?string $state): string => $state ? PaymentMethod::channelLabel($state) : __('app.placeholders.dash')),
                 TextColumn::make('amount')
                     ->label(__('app.fields.amount'))
-                    ->formatStateUsing(fn ($state, InvoiceTransaction $record): string => ($record->type === 'refund' ? '−' : '+').Helpers::formatCurrency($state))
+                    ->formatStateUsing(fn ($state, InvoiceTransaction $record): string => ($record->type === 'refund' ? '−' : '+').$this->invoice()->formatAmount($state))
                     ->color(fn (InvoiceTransaction $record): string => $record->type === 'refund' ? 'danger' : 'success')
                     ->weight(FontWeight::SemiBold),
                 TextColumn::make('note')
@@ -57,5 +57,13 @@ class InvoiceTransactionsRelationManager extends RelationManager
             ->recordActions([])
             ->columnManager(false)
             ->toolbarActions([]);
+    }
+
+    private function invoice(): Invoice
+    {
+        /** @var Invoice $invoice */
+        $invoice = $this->getOwnerRecord();
+
+        return $invoice;
     }
 }

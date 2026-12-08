@@ -3,7 +3,9 @@
 namespace App\Filament\Resources\Subscriptions\Schemas;
 
 use App\Helpers\Helpers;
+use App\Models\Invoice;
 use App\Models\Plan;
+use App\Support\Billing\Currency;
 use App\Support\Billing\InvoiceCalculator;
 use App\Support\Billing\PaymentMethod;
 use App\Support\Data;
@@ -19,11 +21,10 @@ final class SubscriptionFormSupport
         $days = Data::int($plan->days);
 
         return sprintf(
-            '%s – %s (%s%s | %d %s)',
+            '%s – %s (%s | %d %s)',
             $plan->code,
             $plan->name,
-            Helpers::getCurrencySymbol(),
-            round((float) $plan->amount),
+            Helpers::formatCurrency((float) $plan->amount),
             $days,
             $days === 1 ? __('app.units.day') : __('app.units.days'),
         );
@@ -33,10 +34,8 @@ final class SubscriptionFormSupport
         Get $get,
         Set $set,
         ?float $fee = null,
-        ?float $taxRate = null,
     ): void {
         $fee ??= self::floatState($get, 'subscription_fee');
-        $taxRate ??= (float) (Helpers::getTaxRate() ?: 0);
 
         $discountAmount = self::floatState($get, 'discount_amount');
         $paid = self::floatState($get, 'paid_amount');
@@ -45,12 +44,7 @@ final class SubscriptionFormSupport
             $paid = 0;
         }
 
-        $summary = InvoiceCalculator::summary(
-            $fee,
-            $taxRate,
-            $discountAmount,
-            $paid,
-        );
+        $summary = (new Invoice)->priceSummary($fee, $discountAmount, $paid);
 
         $set('subscription_fee', $summary['fee']);
         $set('tax', $summary['tax']);
@@ -95,6 +89,11 @@ final class SubscriptionFormSupport
         $planId = self::intState($get, 'plan_id');
         $plan = $planId !== null ? Plan::find($planId) : null;
 
-        return round(Data::float($plan?->amount));
+        return Data::float($plan?->amount);
+    }
+
+    public static function percentageDiscount(float $fee, float $rate): float
+    {
+        return InvoiceCalculator::percentageDiscount($fee, $rate, Currency::precision(Helpers::getCurrencyCode()));
     }
 }

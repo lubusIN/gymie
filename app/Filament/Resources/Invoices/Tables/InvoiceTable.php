@@ -3,7 +3,6 @@
 namespace App\Filament\Resources\Invoices\Tables;
 
 use App\Filament\Resources\Subscriptions\RelationManagers\InvoicesRelationManager;
-use App\Helpers\Helpers;
 use App\Models\Invoice;
 use App\Models\Subscription;
 use App\Support\Billing\InvoiceDisplay;
@@ -45,37 +44,37 @@ final class InvoiceTable
                     ->sortable(),
                 TextColumn::make('total_amount')
                     ->label(__('app.fields.total'))
-                    ->formatStateUsing(fn ($state): string => Helpers::formatCurrency($state))
+                    ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
                     ->sortable()
                     ->alignEnd(),
                 TextColumn::make('due_amount')
                     ->label(__('app.fields.due'))
-                    ->formatStateUsing(fn ($state): string => Helpers::formatCurrency($state))
+                    ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
                     ->sortable()
                     ->alignEnd(),
                 TextColumn::make('status')
                     ->badge(),
                 TextColumn::make('subscription_fee')
                     ->label(__('app.fields.fee'))
-                    ->formatStateUsing(fn ($state): string => Helpers::formatCurrency($state))
+                    ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
                     ->sortable()
                     ->alignEnd()
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('discount_amount')
                     ->label(__('app.fields.discount'))
-                    ->formatStateUsing(fn ($state): string => Helpers::formatCurrency($state))
+                    ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
                     ->sortable()
                     ->alignEnd()
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('paid_amount')
                     ->label(__('app.fields.paid'))
-                    ->formatStateUsing(fn ($state): string => Helpers::formatCurrency($state))
+                    ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
                     ->sortable()
                     ->alignEnd()
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('tax')
                     ->label(__('app.fields.tax'))
-                    ->formatStateUsing(fn ($state): string => Helpers::formatCurrency($state))
+                    ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
                     ->sortable()
                     ->alignEnd()
                     ->toggleable(isToggledHiddenByDefault: true),

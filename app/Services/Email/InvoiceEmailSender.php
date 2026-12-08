@@ -5,7 +5,6 @@ namespace App\Services\Email;
 use App\Enums\CommunicationDeliveryStatus;
 use App\Enums\CommunicationRetryHandler;
 use App\Enums\CommunicationTemplateKey;
-use App\Helpers\Helpers;
 use App\Mail\InvoiceIssuedMail;
 use App\Mail\InvoicePaymentReceiptMail;
 use App\Models\CommunicationDelivery;
@@ -108,7 +107,7 @@ final class InvoiceEmailSender
                     $delivery->template,
                     [
                         ...$this->invoiceTemplateVariables($invoice, $gym['name'], $memberName),
-                        'payment_amount' => Helpers::formatCurrency((float) ($transaction->amount ?? 0)),
+                        'payment_amount' => $invoice->formatAmount($transaction->amount),
                     ],
                 );
 
@@ -289,9 +288,9 @@ final class InvoiceEmailSender
         return [
             'invoice_number' => Data::string($invoice->number),
             'status' => $invoice->getDisplayStatusLabel(),
-            'total' => Helpers::formatCurrency((float) ($invoice->total_amount ?? 0)),
-            'paid' => Helpers::formatCurrency((float) ($invoice->paid_amount ?? 0)),
-            'due' => Helpers::formatCurrency((float) ($invoice->due_amount ?? 0)),
+            'total' => $invoice->formatAmount($invoice->total_amount),
+            'paid' => $invoice->formatAmount($invoice->paid_amount),
+            'due' => $invoice->formatAmount($invoice->due_amount),
             'gym_name' => $gymName,
             'member_name' => $memberName,
             'due_date' => $invoice->due_date?->format('M j, Y') ?? '',

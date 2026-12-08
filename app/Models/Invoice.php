@@ -7,7 +7,9 @@ use App\Enums\SubscriptionActivityType;
 use App\Helpers\Helpers;
 use App\Observers\InvoiceObserver;
 use App\Support\AppConfig;
+use App\Support\Billing\Currency;
 use App\Support\Billing\InvoiceCalculator;
+use App\Support\Billing\TaxRate;
 use Carbon\Carbon;
 use Database\Factories\InvoiceFactory;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
@@ -27,6 +29,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string|null $payment_method
  * @property Status|null $status
  * @property string|null $tax
+ * @property string|null $tax_rate
+ * @property string|null $currency
  * @property string|null $discount
  * @property string|null $discount_amount
  * @property string|null $discount_note
@@ -79,12 +83,13 @@ class Invoice extends Model
             'date' => 'date',
             'due_date' => 'date',
             'discount' => 'decimal:2',
-            'tax' => 'decimal:2',
-            'discount_amount' => 'decimal:2',
-            'paid_amount' => 'decimal:2',
-            'total_amount' => 'decimal:2',
-            'due_amount' => 'decimal:2',
-            'subscription_fee' => 'decimal:2',
+            'tax' => 'decimal:4',
+            'tax_rate' => 'decimal:6',
+            'discount_amount' => 'decimal:4',
+            'paid_amount' => 'decimal:4',
+            'total_amount' => 'decimal:4',
+            'due_amount' => 'decimal:4',
+            'subscription_fee' => 'decimal:4',
             'status' => Status::class,
         ];
     }
@@ -108,6 +113,46 @@ class Invoice extends Model
     public function getDisplayStatusLabel(): string
     {
         return $this->status?->getLabel() ?? '';
+    }
+
+    public function currencyCode(): string
+    {
+        return $this->currency ?? Helpers::getCurrencyCode();
+    }
+
+    /** Legacy invoices were stored with two decimal places, regardless of the current currency. */
+    public function moneyPrecision(): int
+    {
+        return $this->currency === null && $this->exists ? 2 : Currency::precision($this->currencyCode());
+    }
+
+    public function formatAmount(float|string|null $amount): string
+    {
+        return Currency::format((float) $amount, $this->currencyCode());
+    }
+
+    public function taxLabel(): string
+    {
+        return TaxRate::label($this->tax_rate);
+    }
+
+    /**
+     * Calculate a preview using the same stored or current tax inputs as persistence.
+     *
+     * @return array{fee: float, tax: float, discount_amount: float, total: float, paid: float, due: float}
+     */
+    public function priceSummary(float $fee, float $discount, float $paid): array
+    {
+        $keepRecordedTax = $this->exists && ($this->tax_rate === null || $fee === (float) $this->getRawOriginal('subscription_fee'));
+
+        return InvoiceCalculator::summary(
+            fee: $fee,
+            taxRatePercent: (float) ($this->tax_rate ?? ($this->exists ? 0 : Helpers::getTaxRate())),
+            discountAmount: $discount,
+            paidAmount: $paid,
+            precision: $this->moneyPrecision(),
+            historicalTax: $keepRecordedTax ? (float) $this->tax : null,
+        );
     }
 
     /**
@@ -185,18 +230,38 @@ class Invoice extends Model
 
         Helpers::updateLastNumber('invoice', $this->number, $this->date);
 
-        $summary = InvoiceCalculator::summary(
-            fee: (float) ($this->subscription_fee ?? 0),
-            taxRatePercent: Helpers::getTaxRate(),
-            discountAmount: (float) ($this->discount_amount ?? 0),
-            paidAmount: (float) ($this->paid_amount ?? 0),
-        );
+        if ($this->exists) {
+            foreach (['tax', 'tax_rate', 'currency', 'total_amount', 'paid_amount', 'due_amount'] as $field) {
+                $this->setAttribute($field, $this->getRawOriginal($field));
+            }
+
+            $amountsChanged = array_any(['subscription_fee', 'discount_amount', 'discount'], fn (string $field): bool => (float) $this->getAttribute($field) !== (float) $this->getOriginal($field));
+            if (! $amountsChanged) {
+                return;
+            }
+        } else {
+            $this->tax_rate = Helpers::getTaxRate();
+            $this->currency = Helpers::getCurrencyCode();
+        }
+
+        $attributes = $this->getAttributes();
+        $fee = (float) ($attributes['subscription_fee'] ?? 0);
+        $discount = (float) ($attributes['discount_amount'] ?? 0);
+        if ((! $this->exists && $this->discount_amount === null) || ($this->exists && $this->isDirty('discount') && ! $this->isDirty('discount_amount'))) {
+            $discount = InvoiceCalculator::percentageDiscount($fee, (float) $this->discount, $this->moneyPrecision());
+        }
+
+        $summary = $this->priceSummary($fee, $discount, (float) ($attributes['paid_amount'] ?? 0));
 
         $this->subscription_fee = $summary['fee'];
         $this->discount_amount = $summary['discount_amount'];
-        $this->tax = $summary['tax'];
+        if ($this->tax_rate !== null) {
+            $this->tax = $summary['tax'];
+        }
         $this->total_amount = $summary['total'];
-        $this->paid_amount = $summary['paid'];
+        if (! $this->exists) {
+            $this->paid_amount = $summary['paid'];
+        }
     }
 
     /** Record the invoice and convert an initial paid amount into a ledger entry. */
@@ -225,7 +290,13 @@ class Invoice extends Model
             }
         }
 
-        $this->syncFromTransactions();
+        if (
+            $this->wasChanged('total_amount')
+            || ($this->status === Status::Cancelled && $this->wasChanged('status'))
+            || ($this->tax_rate !== null && $this->wasChanged(['due_date', 'status']))
+        ) {
+            $this->syncFromTransactions();
+        }
     }
 
     /** Persist the initial payment supplied with a newly created invoice. */

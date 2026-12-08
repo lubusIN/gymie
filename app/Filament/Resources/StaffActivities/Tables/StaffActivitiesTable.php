@@ -78,7 +78,7 @@ class StaffActivitiesTable
                     ->label(__('app.staff_activity.module'))
                     ->options(self::moduleOptions()),
                 Filter::make('created_at')
-                    ->schema([
+                    ->form([
                         DatePicker::make('date_from')->label(__('app.fields.date_from')),
                         DatePicker::make('date_to')->label(__('app.fields.date_to')),
                     ])

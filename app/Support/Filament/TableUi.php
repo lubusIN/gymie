@@ -63,7 +63,7 @@ final class TableUi
         $endColumn ??= $column;
 
         return Filter::make('date')
-            ->schema([
+            ->form([
                 DatePicker::make('date_from')->label(__('app.fields.date_from')),
                 DatePicker::make('date_to')->label(__('app.fields.date_to')),
             ])

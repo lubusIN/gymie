@@ -3,11 +3,15 @@
 namespace Database\Factories;
 
 use App\Helpers\Helpers;
+use App\Models\Invoice;
 use App\Models\Subscription;
+use App\Support\AppConfig;
+use App\Support\Billing\Currency;
+use App\Support\Billing\InvoiceCalculator;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\Invoice>
+ * @extends Factory<Invoice>
  */
 class InvoiceFactory extends Factory
 {
@@ -22,25 +26,27 @@ class InvoiceFactory extends Factory
         $subscription = Subscription::factory();
 
         // Dates
-        $date = $this->faker->dateTimeBetween('-1 year', 'now');
+        $today = now(AppConfig::timezone())->startOfDay();
+        $date = $this->faker->dateTimeBetween($today->copy()->subYear(), $today, $today->getTimezone());
         $dueDate = (clone $date)->modify('+30 days');
 
         // Fee
-        $fee = $this->faker->randomFloat(2, 50, 1000);
+        $precision = Currency::precision(Helpers::getCurrencyCode());
+        $fee = $this->faker->randomFloat($precision, 50, 1000);
 
         // Discount
         $discountOptions = array_keys(Helpers::getDiscounts());
         $discountPct = $this->faker->randomElement($discountOptions);
-        $discountAmount = round(Helpers::getDiscountAmount($discountPct, $fee), 2);
+        $discountAmount = InvoiceCalculator::percentageDiscount($fee, (float) $discountPct, $precision);
 
         // Payments (clamped by the model on save)
-        $paidAmount = $this->faker->randomFloat(2, 0, $fee);
+        $paidAmount = $this->faker->randomFloat($precision, 0, $fee);
 
         return [
             'number' => $this->faker->unique()->numerify('INV-#####'),
             'subscription_id' => $subscription,
-            'date' => $date,
-            'due_date' => $dueDate,
+            'date' => $date->format('Y-m-d'),
+            'due_date' => $dueDate->format('Y-m-d'),
             'payment_method' => $this->faker->randomElement(['offline', 'stripe']),
             'status' => 'issued',
             'subscription_fee' => $fee,

@@ -128,11 +128,13 @@ When recording an offline invoice payment or refund through the API, send an `Id
 
 **Memory Errors**
 
-Ensure PHP has enough memory allocated. Edit your php.ini:
+The World data seeder requires a PHP CLI memory limit of at least 512 MB. For `composer setup` and `composer setup-demo`, set it in the PHP CLI configuration shown by `php --ini`:
 
 ```ini
 memory_limit = 512M
 ```
+
+For a one-off fresh demo install, use `php -d memory_limit=512M artisan migrate:fresh --seed` **only on a disposable database**.
 
 **Seeder Performance**
 

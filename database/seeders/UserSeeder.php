@@ -3,24 +3,23 @@
 namespace Database\Seeders;
 
 use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
 class UserSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
     /**
      * Run the database seeds.
      */
     public function run(): void
     {
-        User::factory()->create([
+        $user = User::query()->where('email', 'test@example.com')->first() ?? User::factory()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
             'password' => Hash::make('test'),
             'status' => 'active',
-        ])->assignRole('super_admin');
+        ]);
+
+        $user->assignRole('super_admin');
     }
 }

@@ -1,11 +1,13 @@
 <?php
 
 use App\Enums\Status;
+use App\Helpers\Helpers;
 use App\Models\Attendance;
 use App\Models\Member;
 use App\Models\Subscription;
 use App\Services\AttendanceService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\URL;
 
@@ -47,6 +49,30 @@ it('records a public check-in for an active member with a current membership', f
 
     expect($attendance->checked_in_by_id)->toBeNull()
         ->and($attendance->visited_on->toDateString())->toBe('2026-09-29');
+});
+
+it('uses the workspace day and correct membership on both sides of midnight', function (): void {
+    Helpers::setTestSettingsOverride(['general' => ['timezone' => 'Asia/Kolkata']]);
+    $member = Member::factory()->create(['status' => Status::Active]);
+    $first = Subscription::factory()->for($member)->create(['start_date' => '2026-09-01', 'end_date' => '2026-09-29', 'status' => Status::Ongoing]);
+    $second = Subscription::factory()->for($member)->create(['start_date' => '2026-09-30', 'end_date' => '2026-10-31', 'status' => Status::Ongoing]);
+    $url = URL::signedRoute('attendance.check-in.create', absolute: false);
+
+    try {
+        $this->travelTo(Carbon::parse('2026-09-29 18:29:00', 'UTC'));
+        $this->post($url, ['member_code' => $member->code])->assertRedirect($url)->assertSessionHas('attendance_success');
+        $this->travelTo(Carbon::parse('2026-09-29 18:31:00', 'UTC'));
+        $this->post($url, ['member_code' => $member->code])->assertRedirect($url)->assertSessionHas('attendance_success');
+
+        expect(Attendance::query()->whereBelongsTo($member)->orderBy('id')->get()->map(
+            fn (Attendance $visit): array => [$visit->subscription_id, $visit->visited_on->toDateString(), $visit->checked_in_at->toDateTimeString()],
+        )->all())->toBe([
+            [$first->id, '2026-09-29', '2026-09-29 18:29:00'],
+            [$second->id, '2026-09-30', '2026-09-29 18:31:00'],
+        ]);
+    } finally {
+        Helpers::setTestSettingsOverride(null);
+    }
 });
 
 it('does not reveal whether a submitted member code exists', function (): void {

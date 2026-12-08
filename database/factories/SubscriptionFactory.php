@@ -2,9 +2,11 @@
 
 namespace Database\Factories;
 
+use App\Helpers\Helpers;
 use App\Models\Member;
 use App\Models\Plan;
 use App\Models\Subscription;
+use App\Support\AppConfig;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -20,9 +22,9 @@ class SubscriptionFactory extends Factory
      */
     public function definition(): array
     {
-        $timezone = config('app.timezone');
+        $timezone = AppConfig::timezone();
         $today = CarbonImmutable::today($timezone);
-        $expiringEnd = $today->addDays(7);
+        $expiringEnd = $today->addDays(Helpers::getSubscriptionExpiringDays());
 
         $bucket = $this->faker->randomElement(['expired', 'expiring', 'ongoing', 'upcoming']);
 
@@ -63,12 +65,31 @@ class SubscriptionFactory extends Factory
 
     public function current(): static
     {
-        $today = CarbonImmutable::today(config('app.timezone'));
+        $today = CarbonImmutable::today(AppConfig::timezone());
 
         return $this->state(fn (): array => [
             'start_date' => $today->subMonth()->toDateString(),
             'end_date' => $today->addMonth()->toDateString(),
             'status' => 'ongoing',
+        ]);
+    }
+
+    /** Build a demo enrollment with dates that match its plan duration. */
+    public function endingIn(Plan $plan, int $daysFromToday): static
+    {
+        $today = CarbonImmutable::today(AppConfig::timezone());
+        $end = $today->addDays($daysFromToday);
+        $start = $end->subDays((int) $plan->days);
+
+        return $this->for($plan)->state([
+            'start_date' => $start->toDateString(),
+            'end_date' => $end->toDateString(),
+            'status' => match (true) {
+                $start->isAfter($today) => 'upcoming',
+                $end->isBefore($today) => 'expired',
+                $daysFromToday <= Helpers::getSubscriptionExpiringDays() => 'expiring',
+                default => 'ongoing',
+            },
         ]);
     }
 }

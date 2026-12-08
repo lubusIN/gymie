@@ -79,8 +79,8 @@ class Subscription extends Model
     protected function currentAt(Builder $query, CarbonInterface $date): Builder
     {
         return $query
-            ->where('start_date', '<=', $date->toDateString())
-            ->where('end_date', '>=', $date->toDateString())
+            ->whereDate('start_date', '<=', $date->toDateString())
+            ->whereDate('end_date', '>=', $date->toDateString())
             ->whereIn('status', [Status::Ongoing->value, Status::Expiring->value]);
     }
 

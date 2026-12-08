@@ -69,7 +69,7 @@ class ListAttendances extends ListRecordsWithTableTabs
     public function table(Table $table): Table
     {
         return $table->modifyQueryUsing(
-            fn (Builder $query): Builder => $this->applyDateRangeToQuery($query, 'checked_in_at'),
+            fn (Builder $query): Builder => $this->applyDateRangeToQuery($query, 'visited_on'),
         );
     }
 
@@ -131,7 +131,6 @@ class ListAttendances extends ListRecordsWithTableTabs
                         ->icon('heroicon-o-ticket'),
                     DateTimePicker::make('checked_in_at')
                         ->label(__('app.fields.checked_in_at'))
-                        ->default(fn (): string => now()->timezone(AppConfig::timezone())->format('Y-m-d H:i:s'))
                         ->seconds(false)
                         ->timezone(AppConfig::timezone())
                         ->maxDate(now()->timezone(AppConfig::timezone()))
@@ -140,7 +139,7 @@ class ListAttendances extends ListRecordsWithTableTabs
                 ])
                 ->fillForm(fn (array $arguments): array => [
                     'member_id' => $arguments['member_id'] ?? null,
-                    'checked_in_at' => now()->timezone(AppConfig::timezone())->format('Y-m-d H:i:s'),
+                    'checked_in_at' => now(),
                 ])
                 ->modalHeading(__('app.actions.check_in_member'))
                 ->modalSubmitActionLabel(__('app.actions.check_in'))
@@ -154,7 +153,7 @@ class ListAttendances extends ListRecordsWithTableTabs
                         $service->checkIn(
                             $member,
                             $user,
-                            Carbon::parse($data['checked_in_at'], AppConfig::timezone()),
+                            Carbon::parse($data['checked_in_at'], config('app.timezone')),
                         );
                     } catch (AttendanceAlreadyRecorded $exception) {
                         AttendanceCheckInNotification::duplicate((string) $member->name, $exception);
@@ -287,7 +286,7 @@ class ListAttendances extends ListRecordsWithTableTabs
         }
 
         $date = filled($checkedInAt)
-            ? Carbon::parse((string) $checkedInAt, AppConfig::timezone())
+            ? Carbon::parse((string) $checkedInAt, config('app.timezone'))->timezone(AppConfig::timezone())
             : Carbon::now(AppConfig::timezone());
 
         $cacheKey = (int) $memberId.'|'.$date->toDateString();

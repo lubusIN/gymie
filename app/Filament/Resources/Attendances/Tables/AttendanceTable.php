@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Attendances\Tables;
 
+use App\Support\AppConfig;
 use App\Support\Filament\TableUi;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -30,7 +31,7 @@ class AttendanceTable
                     ->visible($showMember),
                 TextColumn::make('checked_in_at')
                     ->label(__('app.fields.checked_in_at'))
-                    ->dateTime('d M Y, h:i A')
+                    ->dateTime('d M Y, h:i A', AppConfig::timezone())
                     ->sortable(),
                 TextColumn::make('checkedInBy.name')
                     ->label(__('app.fields.checked_in_by'))

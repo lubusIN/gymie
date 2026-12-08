@@ -56,7 +56,7 @@ class ListStaffAttendances extends ListRecordsWithTableTabs
     public function table(Table $table): Table
     {
         return $table->modifyQueryUsing(
-            fn (Builder $query): Builder => $this->applyDateRangeToQuery($query, 'checked_in_at'),
+            fn (Builder $query): Builder => $this->applyDateRangeToQuery($query, 'visited_on'),
         );
     }
 
@@ -86,7 +86,7 @@ class ListStaffAttendances extends ListRecordsWithTableTabs
                         ->required(),
                     DateTimePicker::make('checked_in_at')
                         ->label(__('app.fields.checked_in_at'))
-                        ->default(fn (): string => now()->timezone(AppConfig::timezone())->format('Y-m-d H:i:s'))
+                        ->default(fn (): Carbon => now())
                         ->seconds(false)
                         ->timezone(AppConfig::timezone())
                         ->maxDate(now()->timezone(AppConfig::timezone()))
@@ -104,7 +104,7 @@ class ListStaffAttendances extends ListRecordsWithTableTabs
                         $service->checkInStaff(
                             $staff,
                             $recordedBy,
-                            Carbon::parse($data['checked_in_at'], AppConfig::timezone()),
+                            Carbon::parse($data['checked_in_at'], config('app.timezone')),
                         );
                     } catch (AttendanceAlreadyRecorded $exception) {
                         AttendanceCheckInNotification::duplicate((string) $staff->name, $exception);

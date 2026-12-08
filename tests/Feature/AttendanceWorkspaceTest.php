@@ -6,8 +6,10 @@ use App\Filament\Resources\Members\Pages\ListMembers;
 use App\Filament\Resources\Members\Pages\ViewMember;
 use App\Filament\Resources\Members\RelationManagers\AttendancesRelationManager;
 use App\Filament\Widgets\AttendanceOverviewWidget;
+use App\Helpers\Helpers;
 use App\Models\Attendance;
 use App\Models\Member;
+use App\Models\StaffAttendance;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\AttendanceService;
@@ -97,6 +99,37 @@ it('seeds overlapping subscriptions without duplicating member visit dates', fun
         ->and($attendances->pluck('visited_on')->unique()->count())->toBe(3);
 });
 
+it('seeds member and staff visits on their workspace dates around midnight', function (string $timezone): void {
+    Helpers::setTestSettingsOverride(['general' => ['timezone' => $timezone]]);
+    $this->travelTo(Carbon::parse('2026-03-09 00:30:00', $timezone));
+    $member = Member::factory()->create(['status' => Status::Active]);
+    $subscriptions = Subscription::factory()->count(2)->for($member)->create([
+        'start_date' => '2026-03-06', 'end_date' => '2026-03-08', 'status' => Status::Expired,
+    ]);
+    $nextDay = Attendance::factory()->for($member)->create([
+        'checked_in_at' => Carbon::parse('2026-03-09 00:05:00', $timezone)->utc(),
+    ]);
+
+    try {
+        fake()->seed(4);
+        $this->seed(AttendanceSeeder::class);
+        fake()->seed(23);
+        $this->seed(AttendanceSeeder::class);
+
+        $memberVisits = Attendance::query()->whereBelongsTo($member)->whereKeyNot($nextDay->getKey())->orderBy('visited_on')->get();
+        expect($memberVisits->map(fn (Attendance $visit): string => $visit->checked_in_at->timezone($timezone)->toDateString())->all())
+            ->toBe(['2026-03-06', '2026-03-07', '2026-03-08']);
+        expect($memberVisits->pluck('subscription_id')->unique()->all())->toBe([$subscriptions->first()->id]);
+
+        $staffVisits = StaffAttendance::query()->whereBelongsTo($this->user, 'staff')->orderBy('visited_on')->get();
+        expect($staffVisits->map(fn (StaffAttendance $visit): string => $visit->checked_in_at->timezone($timezone)->format('Y-m-d H'))->all())
+            ->toBe(['2026-03-05 08', '2026-03-06 08', '2026-03-07 08']);
+    } finally {
+        fake()->seed();
+        Helpers::setTestSettingsOverride(null);
+    }
+})->with(['UTC', 'Asia/Kolkata', 'America/New_York']);
+
 it('prevents inactive members from checking in', function (): void {
     $member = Member::factory()->create(['status' => Status::Inactive]);
 
@@ -145,9 +178,8 @@ it('records member visits from the attendance workspace', function (): void {
 });
 
 it('warns on repeated check-ins and accepts another visit after local midnight', function (): void {
-    config(['app.timezone' => 'Asia/Kolkata', 'app.time_format' => 'H:i']);
-    $previousTimezone = date_default_timezone_get();
-    date_default_timezone_set('Asia/Kolkata');
+    config(['app.time_format' => 'H:i']);
+    Helpers::setTestSettingsOverride(['general' => ['timezone' => 'Asia/Kolkata']]);
 
     try {
         $this->travelTo(Carbon::parse('2026-09-29 23:58:00', 'Asia/Kolkata'));
@@ -181,10 +213,15 @@ it('warns on repeated check-ins and accepts another visit after local midnight',
             ->assertNotified(__('app.notifications.member_checked_in'))
             ->assertActionNotMounted('check_in');
 
-        expect(Attendance::query()->whereBelongsTo($member)->count())->toBe(2);
+        expect(Attendance::query()->whereBelongsTo($member)->orderBy('id')->get()->map(
+            fn (Attendance $visit): array => [$visit->visited_on->toDateString(), $visit->checked_in_at->toDateTimeString()],
+        )->all())->toBe([
+            ['2026-09-29', '2026-09-29 18:24:00'],
+            ['2026-09-30', '2026-09-29 18:30:00'],
+        ]);
     } finally {
         $this->travelBack();
-        date_default_timezone_set($previousTimezone);
+        Helpers::setTestSettingsOverride(null);
     }
 });
 

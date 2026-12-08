@@ -3,15 +3,18 @@
 namespace Database\Seeders;
 
 use App\Contracts\SettingsRepository;
+use App\Enums\Status;
 use App\Helpers\Helpers;
 use App\Models\Expense;
 use App\Models\Invoice;
-use App\Models\InvoiceTransaction;
 use App\Models\Member;
 use App\Models\Plan;
 use App\Models\Service;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Services\Invoices\InvoiceTransactionService;
+use App\Services\Subscriptions\SubscriptionRenewalService;
+use App\Support\AppConfig;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Collection;
@@ -30,23 +33,27 @@ class DashboardDemoSeeder extends Seeder
      */
     public function run(): void
     {
-        $timezone = config('app.timezone');
+        $timezone = AppConfig::timezone();
         $faker = fake();
 
         $this->ensureMinimumCount(Service::class, 8, fn (int $count): Collection => Service::factory()->count($count)->create());
-        $this->ensureMinimumCount(Plan::class, 10, fn (int $count): Collection => Plan::factory()->count($count)->create());
+        $this->ensureMinimumCount(Plan::class, 10, fn (int $count): Collection => Plan::factory()->count($count)->create(['status' => Status::Active]));
 
         $this->ensureMinimumCount(Member::class, 200, function (int $count) use ($faker, $timezone): Collection {
             return Member::factory()
                 ->count($count)
                 ->state(fn (): array => [
-                    'created_at' => CarbonImmutable::instance($faker->dateTimeBetween('-12 months', 'now', $timezone)),
+                    'created_at' => CarbonImmutable::instance($faker->dateTimeBetween(now($timezone)->subYear(), now($timezone), $timezone))->utc(),
                 ])
                 ->create();
         });
 
-        $plans = Plan::query()->get();
-        $members = Member::query()->inRandomOrder()->limit(200)->get();
+        $plans = Plan::query()->where('status', Status::Active)->get();
+        if ($plans->isEmpty()) {
+            $plans->push(Plan::factory()->create(['status' => Status::Active]));
+        }
+
+        $members = Member::query()->orderBy('id')->limit(200)->get();
 
         $this->withoutInvoiceEmails(function () use ($members, $plans): void {
             $this->seedSubscriptionsForMembers($members, $plans);
@@ -83,9 +90,7 @@ class DashboardDemoSeeder extends Seeder
      */
     private function seedSubscriptionsForMembers(Collection $members, Collection $plans): void
     {
-        $timezone = config('app.timezone');
-        $today = CarbonImmutable::today($timezone);
-        $expiringEnd = $today->addDays(Helpers::getSubscriptionExpiringDays());
+        $today = CarbonImmutable::today(AppConfig::timezone());
 
         $created = 0;
 
@@ -96,36 +101,14 @@ class DashboardDemoSeeder extends Seeder
 
             $plan = $plans->random();
 
-            [$startDate, $endDate] = match (true) {
-                $created < 20 => [
-                    $today->subDays(random_int(25, 120)),
-                    $today->subDays(random_int(1, 30)),
-                ],
-                $created < 50 => [
-                    $today->subDays(random_int(5, 90)),
-                    CarbonImmutable::instance(fake()->dateTimeBetween($today->toDateString(), $expiringEnd->toDateString(), $timezone))->startOfDay(),
-                ],
-                $created < 190 => [
-                    $today->subDays(random_int(10, 120)),
-                    $today->addDays(random_int(10, 180)),
-                ],
-                default => [
-                    $today->addDays(random_int(1, 20)),
-                    $today->addDays(random_int(30, 240)),
-                ],
+            $offset = match (true) {
+                $created < 20 => -fake()->numberBetween(1, 30),
+                $created < 50 => min((int) $plan->days, fake()->numberBetween(0, Helpers::getSubscriptionExpiringDays())),
+                $created < 165 => min((int) $plan->days, fake()->numberBetween(10, 180)),
+                default => (int) $plan->days + fake()->numberBetween(1, 20),
             };
 
-            if ($endDate->lessThanOrEqualTo($startDate)) {
-                $endDate = $startDate->addDays(max(1, (int) $plan->days));
-            }
-
-            Subscription::query()->create([
-                'member_id' => $member->id,
-                'plan_id' => $plan->id,
-                'start_date' => $startDate->toDateString(),
-                'end_date' => $endDate->toDateString(),
-                'status' => $this->statusForSubscriptionDates($startDate, $endDate, $today, $expiringEnd),
-            ]);
+            Subscription::factory()->for($member)->endingIn($plan, $offset)->create();
 
             $created++;
         }
@@ -140,53 +123,37 @@ class DashboardDemoSeeder extends Seeder
      */
     private function seedRenewals(CarbonImmutable $today, Collection $plans): void
     {
-        $expiringEnd = $today->addDays(Helpers::getSubscriptionExpiringDays());
-
+        $renewals = app(SubscriptionRenewalService::class);
+        $staffUserId = User::query()->where('status', Status::Active)->orderBy('id')->value('id');
         $expiredSubscriptions = Subscription::query()
-            ->whereDate('end_date', '<', $today->toDateString())
-            ->whereDoesntHave('renewals')
-            ->inRandomOrder()
+            ->where('end_date', '<', $today->toDateString())
+            ->whereIn('status', [Status::Expired, Status::Renewed])
+            ->whereNull('renewed_from_subscription_id')
+            ->whereHas('member', fn ($query) => $query->where('status', Status::Active))
+            ->with('member')
+            ->orderBy('id')
             ->limit(20)
             ->get();
 
         foreach ($expiredSubscriptions as $expired) {
             $plan = $plans->random();
-            $start = CarbonImmutable::parse($expired->end_date, config('app.timezone'))->addDay()->startOfDay();
-            $end = $start->addDays(max(1, (int) $plan->days));
+            $start = CarbonImmutable::parse($expired->end_date->toDateString(), $today->getTimezone())->addDay()
+                ->max($today->subDays(min((int) $plan->days, fake()->numberBetween(0, 10))));
+            if ($expired->status !== Status::Expired || $expired->renewals()->exists()
+                || $expired->member->subscriptions()->whereKeyNot($expired->getKey())->where('end_date', '>=', $start->toDateString())->exists()) {
+                continue;
+            }
 
-            Subscription::query()->create([
-                'renewed_from_subscription_id' => $expired->id,
-                'member_id' => $expired->member_id,
+            ['subscription' => $renewal, 'invoice' => $invoice] = $renewals->renew($expired, [
                 'plan_id' => $plan->id,
                 'start_date' => $start->toDateString(),
-                'end_date' => $end->toDateString(),
-                'status' => $this->statusForSubscriptionDates($start, $end, $today, $expiringEnd),
+                'invoice' => ['due_date' => $start->addDays(7)->toDateString(), 'payment_method' => 'cash'],
             ]);
+            if ($renewal->end_date->toDateString() <= $today->addDays(Helpers::getSubscriptionExpiringDays())->toDateString()) {
+                $renewal->update(['status' => Status::Expiring]);
+            }
+            $this->seedTransactionsForInvoice($invoice, $start, $staffUserId);
         }
-    }
-
-    /**
-     * Determine a subscription status based on dates (keeps status consistent with the UI).
-     */
-    private function statusForSubscriptionDates(
-        CarbonImmutable $start,
-        CarbonImmutable $end,
-        CarbonImmutable $today,
-        CarbonImmutable $expiringEnd,
-    ): string {
-        if ($start->greaterThan($today)) {
-            return 'upcoming';
-        }
-
-        if ($end->lessThan($today)) {
-            return 'expired';
-        }
-
-        if ($end->lessThanOrEqualTo($expiringEnd)) {
-            return 'expiring';
-        }
-
-        return 'ongoing';
     }
 
     /**
@@ -212,7 +179,7 @@ class DashboardDemoSeeder extends Seeder
      */
     private function seedInvoicesForSubscriptions(Collection $subscriptions, Collection $plans): void
     {
-        $timezone = config('app.timezone');
+        $timezone = AppConfig::timezone();
         $faker = fake();
         $staffUserId = User::query()->value('id');
         $nextInvoiceNumber = $this->nextDemoInvoiceSequenceNumber();
@@ -220,13 +187,13 @@ class DashboardDemoSeeder extends Seeder
 
         foreach ($subscriptions as $subscription) {
             $plan = $subscription->plan ?? $plans->random();
-            $startDate = CarbonImmutable::parse($subscription->start_date, $timezone)->startOfDay();
+            $startDate = CarbonImmutable::parse($subscription->start_date->toDateString(), $timezone)->startOfDay();
 
             $invoiceDate = $startDate;
             $dueDate = $invoiceDate->addDays(7);
 
             $grossFee = (float) ($plan->amount ?? 0);
-            $discountAmount = $faker->boolean(35) ? round($grossFee * $faker->randomFloat(2, 0.02, 0.15), 2) : 0.0;
+            $discount = $faker->boolean(35) ? $faker->numberBetween(2, 15) : null;
 
             while (Invoice::withTrashed()->where('number', "{$invoicePrefix}-{$nextInvoiceNumber}")->exists()) {
                 $nextInvoiceNumber++;
@@ -237,11 +204,11 @@ class DashboardDemoSeeder extends Seeder
                 'subscription_id' => $subscription->id,
                 'date' => $invoiceDate->toDateString(),
                 'due_date' => $dueDate->toDateString(),
-                'payment_method' => $faker->boolean(70) ? 'offline' : 'online',
+                'payment_method' => 'cash',
                 'status' => 'issued',
                 'subscription_fee' => $grossFee,
-                'discount_amount' => $discountAmount,
-                'discount_note' => $discountAmount > 0 ? 'Promo discount' : null,
+                'discount' => $discount,
+                'discount_note' => $discount !== null ? 'Promo discount' : null,
                 'paid_amount' => 0,
             ]);
 
@@ -287,10 +254,11 @@ class DashboardDemoSeeder extends Seeder
     private function seedTransactionsForInvoice(Invoice $invoice, CarbonImmutable $invoiceDate, ?int $staffUserId): void
     {
         $faker = fake();
-        $timezone = config('app.timezone');
+        $now = CarbonImmutable::now($invoiceDate->getTimezone());
+        $precision = $invoice->moneyPrecision();
 
         $total = max((float) $invoice->total_amount, 0);
-        if ($total <= 0) {
+        if ($total <= 0 || $invoiceDate->isAfter($now)) {
             return;
         }
 
@@ -301,47 +269,41 @@ class DashboardDemoSeeder extends Seeder
             'refund',
         ]);
 
-        $paymentMethod = $invoice->payment_method === 'online' ? 'stripe' : 'offline';
-
         if ($scenario === 'issued') {
-            $invoice->syncFromTransactions();
-
             return;
         }
 
         $paymentsTarget = match ($scenario) {
             'paid', 'refund' => $total,
-            default => round($total * $faker->randomFloat(2, 0.1, 0.8), 2),
+            default => round($total * $faker->randomFloat(2, 0.1, 0.8), $precision),
         };
 
         $paymentsTarget = min(max($paymentsTarget, 0), $total);
 
         $paymentsCount = $scenario === 'partial' ? $faker->numberBetween(1, 3) : $faker->numberBetween(1, 2);
         $remaining = $paymentsTarget;
+        $transactions = app(InvoiceTransactionService::class);
+        $occurredAt = $invoiceDate;
+        $latestPayment = $invoiceDate->addDays(30)->min($now);
 
         for ($i = 0; $i < $paymentsCount; $i++) {
             $amount = $i === $paymentsCount - 1
                 ? $remaining
-                : round($remaining * $faker->randomFloat(2, 0.2, 0.7), 2);
+                : round($remaining * $faker->randomFloat(2, 0.2, 0.7), $precision);
 
-            $remaining = round($remaining - $amount, 2);
+            $remaining = round($remaining - $amount, $precision);
 
             if ($amount <= 0) {
                 continue;
             }
 
-            $occurredAt = CarbonImmutable::instance($faker->dateTimeBetween(
-                $invoiceDate->toDateString(),
-                $invoiceDate->addDays(30)->toDateString(),
-                $timezone,
-            ));
+            $occurredAt = $occurredAt->setTimestamp($faker->numberBetween($occurredAt->timestamp, $latestPayment->timestamp));
 
-            InvoiceTransaction::query()->create([
-                'invoice_id' => $invoice->id,
+            $transactions->record($invoice, [
                 'type' => 'payment',
                 'amount' => $amount,
                 'occurred_at' => $occurredAt,
-                'payment_method' => $paymentMethod,
+                'payment_method' => $invoice->payment_method,
                 'note' => $scenario === 'partial' ? 'Partial payment' : 'Payment received',
                 'reference_id' => null,
                 'created_by' => $staffUserId,
@@ -350,22 +312,18 @@ class DashboardDemoSeeder extends Seeder
 
         if ($scenario === 'refund') {
             $refundable = (float) $invoice->transactions()->where('type', 'payment')->sum('amount');
-            $refundAmount = round($refundable * $faker->randomFloat(2, 0.2, 1.0), 2);
+            $refundAmount = round($refundable * $faker->randomFloat(2, 0.2, 1.0), $precision);
             $refundAmount = min(max($refundAmount, 0), $refundable);
 
             if ($refundAmount > 0) {
-                $occurredAt = CarbonImmutable::instance($faker->dateTimeBetween(
-                    $invoiceDate->addDays(3)->toDateString(),
-                    $invoiceDate->addDays(60)->toDateString(),
-                    $timezone,
-                ));
+                $latestRefund = $invoiceDate->addDays(60)->min($now);
+                $occurredAt = $occurredAt->setTimestamp($faker->numberBetween($occurredAt->timestamp, $latestRefund->timestamp));
 
-                InvoiceTransaction::query()->create([
-                    'invoice_id' => $invoice->id,
+                $transactions->record($invoice, [
                     'type' => 'refund',
                     'amount' => $refundAmount,
                     'occurred_at' => $occurredAt,
-                    'payment_method' => $paymentMethod,
+                    'payment_method' => $invoice->payment_method,
                     'note' => 'Refund processed',
                     'reference_id' => null,
                     'created_by' => $staffUserId,
@@ -373,7 +331,6 @@ class DashboardDemoSeeder extends Seeder
             }
         }
 
-        $invoice->syncFromTransactions();
     }
 
     /**

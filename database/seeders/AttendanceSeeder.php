@@ -2,7 +2,9 @@
 
 namespace Database\Seeders;
 
+use App\Enums\Status;
 use App\Models\Attendance;
+use App\Models\StaffAttendance;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Support\AppConfig;
@@ -16,23 +18,27 @@ class AttendanceSeeder extends Seeder
 {
     public function run(): void
     {
-        $now = Carbon::now(AppConfig::timezone());
-        $windowStart = $now->copy()->subDays(30);
-        $recordedBy = User::query()->first();
+        $timezone = AppConfig::timezone();
+        $latestVisit = Carbon::now($timezone)->subHour();
+        $windowStart = $latestVisit->copy()->subDays(29)->startOfDay();
+        $staff = User::query()->where('status', Status::Active)->orderBy('id')->get();
+        $recordedBy = $staff->first();
 
         if ($recordedBy === null) {
             return;
         }
 
         Subscription::query()
-            ->where('start_date', '<=', $now->toDateString())
-            ->where('end_date', '>=', $windowStart->toDateString())
-            ->eachById(function (Subscription $subscription) use ($now, $windowStart, $recordedBy): void {
-                $periodStart = Carbon::parse($subscription->start_date->toDateString(), AppConfig::timezone())
+            ->whereDate('start_date', '<=', $latestVisit->toDateString())
+            ->whereDate('end_date', '>=', $windowStart->toDateString())
+            ->whereIn('status', [Status::Ongoing, Status::Expiring, Status::Expired, Status::Renewed])
+            ->whereHas('member', fn ($query) => $query->where('status', Status::Active))
+            ->eachById(function (Subscription $subscription) use ($timezone, $latestVisit, $windowStart, $recordedBy): void {
+                $periodStart = Carbon::parse($subscription->start_date->toDateString(), $timezone)
                     ->max($windowStart);
-                $periodEnd = Carbon::parse($subscription->end_date->toDateString(), AppConfig::timezone())
+                $periodEnd = Carbon::parse($subscription->end_date->toDateString(), $timezone)
                     ->endOfDay()
-                    ->min($now->copy()->subHour());
+                    ->min($latestVisit);
 
                 if ($periodStart->isAfter($periodEnd)) {
                     return;
@@ -44,9 +50,8 @@ class AttendanceSeeder extends Seeder
 
                 foreach (range(0, $visitCount - 1) as $dayOffset) {
                     $checkedInAt = $periodEnd->copy()
-                        ->startOfDay()
                         ->subDays($dayOffset)
-                        ->addHours(fake()->numberBetween(6, 20))
+                        ->setTime(fake()->numberBetween(6, 20), 0)
                         ->max($periodStart)
                         ->min($periodEnd);
 
@@ -67,5 +72,19 @@ class AttendanceSeeder extends Seeder
                     ]);
                 }
             });
+
+        foreach ($staff as $user) {
+            for ($day = 1; $day <= 3; $day++) {
+                $checkedInAt = $latestVisit->copy()->subDays($day)->setTime(8, fake()->numberBetween(0, 45));
+
+                if (StaffAttendance::query()->whereBelongsTo($user, 'staff')->whereDate('visited_on', $checkedInAt->toDateString())->exists()) {
+                    continue;
+                }
+
+                StaffAttendance::factory()->for($user, 'staff')->for($recordedBy, 'checkedInBy')->create([
+                    'checked_in_at' => $checkedInAt,
+                ]);
+            }
+        }
     }
 }

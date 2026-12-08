@@ -6,6 +6,7 @@ use App\Filament\Resources\Attendances\Pages\ListAttendances;
 use App\Filament\Resources\Attendances\Tables\AttendanceTable;
 use App\Filament\Resources\StaffAttendances\StaffAttendanceResource;
 use App\Models\Attendance;
+use App\Support\AppConfig;
 use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Tabs\Tab;
@@ -55,7 +56,7 @@ class AttendanceResource extends Resource
         /** @var Attendance $record */
         return [
             __('app.fields.member_code') => $record->member->code,
-            __('app.fields.checked_in_at') => $record->checked_in_at->format('d M Y, h:i A'),
+            __('app.fields.checked_in_at') => $record->checked_in_at->timezone(AppConfig::timezone())->format('d M Y, h:i A'),
         ];
     }
 

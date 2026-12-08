@@ -35,12 +35,16 @@ class AttendanceOverviewWidget extends StatsOverviewWidget
         $range = ($this->pageFilters['period'] ?? null) === 'all'
             ? null
             : AnalyticsDateRange::fromFilters($this->pageFilters);
-        $attendanceQuery = Attendance::query()
-            ->when(
-                $range,
-                fn (Builder $query, AnalyticsDateRange $range): Builder => $query
-                    ->whereBetween('checked_in_at', [$range->start, $range->end]),
-            );
+        $withinBusinessDates = static function (Builder $query) use ($range): Builder {
+            if ($range === null) {
+                return $query;
+            }
+
+            [$start, $end] = $range->dateBounds();
+
+            return $query->where('visited_on', '>=', $start)->where('visited_on', '<', $end);
+        };
+        $attendanceQuery = $withinBusinessDates(Attendance::query());
         $attendanceTotals = (clone $attendanceQuery)
             ->selectRaw('COUNT(*) as total_check_ins')
             ->selectRaw('COUNT(DISTINCT member_id) as unique_members')
@@ -52,16 +56,9 @@ class AttendanceOverviewWidget extends StatsOverviewWidget
             ->when(
                 $range,
                 fn (Builder $query, AnalyticsDateRange $range): Builder => $query
-                    ->where('created_at', '<=', $range->end),
+                    ->where('created_at', '<', $range->utcBounds()[1]),
             )
-            ->whereDoesntHave(
-                'attendances',
-                fn (Builder $query): Builder => $query->when(
-                    $range,
-                    fn (Builder $query, AnalyticsDateRange $range): Builder => $query
-                        ->whereBetween('checked_in_at', [$range->start, $range->end]),
-                ),
-            )
+            ->whereDoesntHave('attendances', $withinBusinessDates)
             ->count();
 
         return [

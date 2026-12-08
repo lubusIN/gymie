@@ -7,6 +7,7 @@ use App\Filament\Resources\StaffAttendances\Pages\ListStaffAttendances;
 use App\Filament\Resources\StaffAttendances\StaffAttendanceResource;
 use App\Filament\Resources\Users\Pages\ViewUser;
 use App\Filament\Resources\Users\RelationManagers\StaffAttendancesRelationManager;
+use App\Helpers\Helpers;
 use App\Models\StaffActivity;
 use App\Models\StaffAttendance;
 use App\Models\User;
@@ -65,22 +66,31 @@ it('rejects attendance for inactive staff', function (): void {
 });
 
 it('records staff attendance from the attendance workspace', function (): void {
+    Helpers::setTestSettingsOverride(['general' => ['timezone' => 'America/New_York']]);
+    $this->travelTo(Carbon::parse('2026-10-07 23:30:00', 'America/New_York'));
     $staff = User::factory()->create(['status' => Status::Active]);
 
-    Livewire::test(ListStaffAttendances::class)
-        ->callAction('check_in_staff', [
-            'staff_id' => $staff->id,
-            'checked_in_at' => '2026-10-07 08:00:00',
-        ])
-        ->assertHasNoActionErrors();
+    try {
+        $page = Livewire::test(ListStaffAttendances::class)
+            ->callAction('check_in_staff', [
+                'staff_id' => $staff->id,
+                'checked_in_at' => '2026-10-07 23:15:00',
+            ])
+            ->assertHasNoActionErrors();
 
-    $attendance = StaffAttendance::query()->whereBelongsTo($staff, 'staff')->sole();
-    $activity = StaffActivity::query()
-        ->whereMorphedTo('subject', $attendance)
-        ->sole();
+        $attendance = StaffAttendance::query()->whereBelongsTo($staff, 'staff')->sole();
+        $activity = StaffActivity::query()
+            ->whereMorphedTo('subject', $attendance)
+            ->sole();
 
-    expect($attendance->checked_in_at->format('Y-m-d H:i:s'))->toBe('2026-10-07 08:00:00')
-        ->and($activity->causer_id)->toBe($this->user->id);
+        expect($attendance->checked_in_at->toDateTimeString())->toBe('2026-10-08 03:15:00')
+            ->and($attendance->visited_on->toDateString())->toBe('2026-10-07')
+            ->and($activity->causer_id)->toBe($this->user->id);
+
+        $page->call('setPeriod', 'today')->assertCanSeeTableRecords([$attendance])->assertSee('07 Oct 2026, 11:15 PM');
+    } finally {
+        Helpers::setTestSettingsOverride(null);
+    }
 });
 
 it('warns about duplicate staff attendance and closes the check-in modal', function (): void {

@@ -115,3 +115,25 @@ jobs:
           DB_DATABASE: gymie_test
           DB_USERNAME: root
           DB_PASSWORD: password
+
+      - name: Verify fresh demo installation
+        env:
+          APP_ENV: local
+          BCRYPT_ROUNDS: 4
+          CACHE_STORE: array
+          DB_CONNECTION: mysql
+          DB_URL: ''
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: gymie_test
+          DB_USERNAME: root
+          DB_PASSWORD: password
+          MAIL_MAILER: array
+          QUEUE_CONNECTION: sync
+        run: |
+          php -d memory_limit=512M artisan migrate:fresh --seed --no-interaction
+          php artisan tinker --no-interaction --execute='
+            throw_unless(\Illuminate\Support\Facades\DB::table("countries")->exists(), RuntimeException::class, "World seeding did not create countries.");
+            throw_unless(\App\Models\Member::count() >= 200 && \App\Models\Invoice::count() >= 200, RuntimeException::class, "Dashboard demo data is incomplete.");
+            throw_unless(\App\Models\Attendance::exists() && \App\Models\StaffAttendance::exists(), RuntimeException::class, "Attendance demo data is incomplete.");
+          '

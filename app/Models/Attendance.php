@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\NormalizesAttendanceTime;
 use App\Support\AppConfig;
 use App\Support\AttendanceAlreadyRecorded;
 use Database\Factories\AttendanceFactory;
@@ -25,7 +26,7 @@ use Illuminate\Support\Carbon;
 class Attendance extends Model
 {
     /** @use HasFactory<AttendanceFactory> */
-    use HasFactory;
+    use HasFactory, NormalizesAttendanceTime;
 
     /** @var list<string> */
     protected $fillable = [

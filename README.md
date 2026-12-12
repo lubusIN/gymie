@@ -2,6 +2,8 @@
 
 ![Gymie](.github/assets/banner.png)
 
+[![Launch Playground](https://img.shields.io/badge/Launch%20Playground-0052FF?style=for-the-badge&logo=data:image/svg+xml;base64,IDxzdmcgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB3aWR0aD0iMTgiIGhlaWdodD0iMTgiIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSI+CiAgICAgIDxwYXRoIGQ9Ik03IDM0IEgxMiBDMTggMzQgMTkgMTUgMzEgMTUgSDQwIiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iNS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIC8+CiAgICAgIDxwYXRoIGQ9Ik0yOSAzNCBINDAiIHN0cm9rZT0iI0ZGRkZGRiIgc3Ryb2tlLXdpZHRoPSI1LjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgLz4KPC9zdmc+&logoSize=auto)](https://playground.gymie.in/)
+
 ## Overview
 Laravel based web application for gym & club management. Currently being used by many fitness centers. For more information, visit - https://www.gymie.in
 
@@ -235,6 +237,46 @@ All index endpoints support allowlisted query params:
 Allowlists (searchable/sortable/includes/filters) are defined per resource in:
 
 -   `app/Services/Api/Schemas/*Schema.php` via `::queryRules()`
+
+## Support
+
+This is an open-source project built and maintained by [LUBUS](https://lubus.in) in our own time alongside client work. We respond when we can, and clear, reproducible reports get the fastest answers.
+
+* **Community Help:** Have a question, hit a bug, or want to suggest a feature? [Open an issue](../../issues) or [start a discussion](../../discussions) and we’ll point you in the right direction.
+* **Commercial Support:** Need dedicated assistance, custom development, or priority support for your organization? [Book a call](https://book.lubus.in/).
+* **Sponsor:** This project stays open and free. If it saves you time or powers your work, [sponsoring on GitHub](https://github.com/sponsors/lubusIN) buys us more time to ship improvements, fix issues faster, and share more tools with the community.
+
+## Contributing
+
+Contributions are welcome!
+
+* **Guidelines:** Review our [Contributing Guidelines](https://github.com/lubusIN/.github/blob/main/CONTRIBUTING.md) before getting started.
+* **Security:** Found a vulnerability? Please follow our [Security Policy](https://github.com/lubusIN/.github/blob/main/SECURITY.md) instead of opening a public issue.
+
+## More Laravel Tools
+
+Explore more open-source tools we're building for the Laravel ecosystem.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="https://github.com/lubusIN/laravel-playground">
+        <img src="https://raw.githubusercontent.com/lubusIN/laravel-playground/master/.github/assets/logo.svg" alt="Laravel Playground" height="50">
+      </a>
+      <br>
+      Run and experiment with Laravel entirely in your browser.
+    </td>
+    <td width="50%" valign="top">
+      <a href="https://github.com/lubusIN/laravel-decomposer">
+        <img src="https://raw.githubusercontent.com/lubusIN/laravel-decomposer/master/.github/assets/logo.svg" alt="Laravel Decomposer" height="50">
+      </a>
+      <br>
+      Decompose and inspect your Laravel application environment, packages, and server details.
+    </td>
+  </tr>
+</table>
+
+[Explore all LUBUS projects →](https://github.com/lubusIN)
 
 ## Meet Your Artisans
 

@@ -1,0 +1,145 @@
+:root {
+  --vp-c-brand-1: #16a349;
+  --vp-c-brand-2: #15803d;
+  --vp-c-brand-3: #166534;
+  --vp-c-brand-soft: rgba(22, 163, 73, 0.14);
+  --vp-nav-logo-height: 40px;
+}
+
+.VPNavBarTitle .logo {
+  height: 40px;
+  width: auto;
+}
+
+@media (min-width: 768px) {
+  .VPNavBarSearch .DocSearch-Button {
+    min-width: 240px;
+    justify-content: space-between;
+  }
+}
+
+.dark {
+  --vp-c-brand-1: #22c55e;
+  --vp-c-brand-2: #16a349;
+  --vp-c-brand-3: #4ade80;
+  --vp-c-brand-soft: rgba(34, 197, 94, 0.16);
+}
+
+/* Header CTA buttons */
+.VPNavBarMenu .VPLink[href="https://www.gymie.in"],
+.VPNavBarMenu .VPLink[href="https://playground.gymie.in/"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  margin-left: 8px;
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  transition: background-color 0.2s, border-color 0.2s, color 0.2s, transform 0.15s;
+}
+
+.VPNavBarMenu .VPLink[href="https://www.gymie.in"]::after,
+.VPNavBarMenu .VPLink[href="https://playground.gymie.in/"]::after {
+  display: none;
+}
+
+.VPNavBarMenu .VPLink[href="https://www.gymie.in"]::before,
+.VPNavBarMenu .VPLink[href="https://playground.gymie.in/"]::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  background-color: currentColor;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+
+/* Website: subtle secondary pill with globe icon */
+.VPNavBarMenu .VPLink[href="https://www.gymie.in"] {
+  border: 1px solid var(--vp-c-divider);
+  background-color: var(--vp-c-bg-soft);
+  color: var(--vp-c-text-1);
+}
+
+.VPNavBarMenu .VPLink[href="https://www.gymie.in"]:hover {
+  border-color: var(--vp-c-brand-1);
+  color: var(--vp-c-brand-1);
+}
+
+.VPNavBarMenu .VPLink[href="https://www.gymie.in"]::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20'/%3E%3Cpath d='M2 12h20'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20'/%3E%3Cpath d='M2 12h20'/%3E%3C/svg%3E");
+}
+
+/* Playground: primary Gymie green CTA with play icon */
+.VPNavBarMenu .VPLink[href="https://playground.gymie.in/"] {
+  background-color: #16a349;
+  border: 1px solid #16a349;
+  color: #ffffff;
+}
+
+.VPNavBarMenu .VPLink[href="https://playground.gymie.in/"]:hover {
+  background-color: #15803d;
+  border-color: #15803d;
+  color: #ffffff;
+}
+
+.VPNavBarMenu .VPLink[href="https://playground.gymie.in/"]::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='6 3 20 12 6 21 6 3'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='6 3 20 12 6 21 6 3'/%3E%3C/svg%3E");
+}
+
+/* Introduction page card grid */
+.doc-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 20px 0 28px;
+}
+
+@media (max-width: 640px) {
+  .doc-cards {
+    grid-template-columns: 1fr;
+  }
+}
+
+.doc-card {
+  display: block;
+  padding: 18px 20px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 12px;
+  background-color: var(--vp-c-bg-soft);
+  text-decoration: none !important;
+  transition: border-color 0.2s, background-color 0.2s, transform 0.15s;
+}
+
+.doc-card:hover {
+  border-color: var(--vp-c-brand-1);
+  background-color: var(--vp-c-bg-elv);
+  transform: translateY(-1px);
+}
+
+.doc-card-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--vp-c-text-1);
+  margin-bottom: 6px;
+}
+
+.doc-card:hover .doc-card-title {
+  color: var(--vp-c-brand-1);
+}
+
+.doc-card-desc {
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--vp-c-text-2);
+  margin: 0 !important;
+}

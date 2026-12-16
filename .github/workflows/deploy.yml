@@ -115,6 +115,7 @@ jobs:
 
   trigger-platform-deploy:
     name: Trigger Platform Deploy
+    needs: deploy
     if: github.event_name == 'push' || inputs.deploy_platform
     runs-on: ubuntu-latest
     timeout-minutes: 5

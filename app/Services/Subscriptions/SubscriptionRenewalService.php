@@ -127,6 +127,8 @@ class SubscriptionRenewalService
                 'discount_note' => $invoiceData['discount_note'] ?? null,
                 'paid_amount' => $paidAmount,
                 'subscription_fee' => $plan->amount,
+                'configured_admission_fee' => 0,
+                'admission_fee' => 0,
                 'status' => 'issued',
             ]);
 

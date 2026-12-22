@@ -247,6 +247,7 @@ return [
     'custom_permissions' => [
         'Import:Member' => 'Import members',
         'Export:Member' => 'Export members',
+        'Adjust:AdmissionFee' => 'Adjust admission fee',
     ],
 
     /*

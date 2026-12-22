@@ -9,17 +9,20 @@ use App\Http\Requests\Api\V1\SubscriptionUpdateRequest;
 use App\Http\Resources\V1\InvoiceResource;
 use App\Http\Resources\V1\SubscriptionResource;
 use App\Models\Invoice;
+use App\Models\Member;
 use App\Models\Plan;
 use App\Models\Subscription;
 use App\Services\Api\QueryFilters;
 use App\Services\Subscriptions\SubscriptionRenewalService;
 use App\Support\AppConfig;
+use App\Support\Billing\AdmissionFee;
 use App\Support\Billing\PaymentMethod;
 use App\Support\Data;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Subscriptions CRUD endpoints.
@@ -71,39 +74,58 @@ class SubscriptionsController extends ApiController
         $invoiceData = $data['invoice'] ?? null;
         unset($data['invoice'], $data['status'], $data['end_date'], $data['start_date']);
 
-        $subscription = Subscription::create([
-            ...$data,
-            'start_date' => $startDate,
-            'end_date' => $endDate,
-            'status' => $status,
-        ]);
+        $subscription = DB::transaction(function () use ($data, $startDate, $endDate, $status, $invoiceData, $plan, $request): Subscription {
+            $lockedMember = Member::query()
+                ->lockForUpdate()
+                ->findOrFail(Data::int($data['member_id']));
 
-        if (is_array($invoiceData)) {
-            $discountPct = max(Data::float($invoiceData['discount'] ?? 0), 0);
-            $discountAmount = Data::float($invoiceData['discount_amount'] ?? 0);
+            $configuredAdmissionFee = AdmissionFee::applicableForMember($lockedMember);
 
-            $paymentMethod = Data::nullableString($invoiceData['payment_method'] ?? null);
-            $paidAmount = max(Data::float($invoiceData['paid_amount'] ?? 0), 0);
-            if (PaymentMethod::isOnline($paymentMethod)) {
-                $paidAmount = 0;
+            $subscription = Subscription::create([
+                ...$data,
+                'member_id' => $lockedMember->id,
+                'start_date' => $startDate,
+                'end_date' => $endDate,
+                'status' => $status,
+            ]);
+
+            if (is_array($invoiceData)) {
+                $discountPct = max(Data::float($invoiceData['discount'] ?? 0), 0);
+                $discountAmount = Data::float($invoiceData['discount_amount'] ?? 0);
+
+                $paymentMethod = Data::nullableString($invoiceData['payment_method'] ?? null);
+                $paidAmount = max(Data::float($invoiceData['paid_amount'] ?? 0), 0);
+                if (PaymentMethod::isOnline($paymentMethod)) {
+                    $paidAmount = 0;
+                }
+
+                $invoiceDate = Carbon::parse(Data::string($invoiceData['date'] ?? $startDate))->toDateString();
+                $invoiceDueDate = Carbon::parse(Data::string($invoiceData['due_date'] ?? $invoiceDate))->toDateString();
+
+                $resolvedAdmission = AdmissionFee::resolveForInvoice(
+                    configuredFee: $configuredAdmissionFee,
+                    requestedFee: $invoiceData['admission_fee'] ?? null,
+                    reason: Data::nullableString($invoiceData['admission_fee_adjustment_reason'] ?? null),
+                    actor: $request->user(),
+                );
+
+                $subscription->invoices()->create([
+                    'number' => $invoiceData['number'] ?? null,
+                    'date' => $invoiceDate,
+                    'due_date' => $invoiceDueDate,
+                    'payment_method' => $paymentMethod,
+                    'discount' => $discountPct ?: null,
+                    'discount_amount' => $discountAmount ?: null,
+                    'discount_note' => $invoiceData['discount_note'] ?? null,
+                    'paid_amount' => $paidAmount,
+                    'subscription_fee' => $plan->amount,
+                    ...$resolvedAdmission,
+                    'status' => 'issued',
+                ]);
             }
 
-            $invoiceDate = Carbon::parse(Data::string($invoiceData['date'] ?? $startDate))->toDateString();
-            $invoiceDueDate = Carbon::parse(Data::string($invoiceData['due_date'] ?? $invoiceDate))->toDateString();
-
-            $subscription->invoices()->create([
-                'number' => $invoiceData['number'] ?? null,
-                'date' => $invoiceDate,
-                'due_date' => $invoiceDueDate,
-                'payment_method' => $paymentMethod,
-                'discount' => $discountPct ?: null,
-                'discount_amount' => $discountAmount ?: null,
-                'discount_note' => $invoiceData['discount_note'] ?? null,
-                'paid_amount' => $paidAmount,
-                'subscription_fee' => $plan->amount,
-                'status' => 'issued',
-            ]);
-        }
+            return $subscription;
+        });
 
         $subscription->load(['member', 'plan', 'invoices']);
 

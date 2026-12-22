@@ -4,7 +4,10 @@ namespace App\Filament\Resources\Subscriptions\Schemas;
 
 use App\Helpers\Helpers;
 use App\Models\Invoice;
+use App\Models\Member;
 use App\Models\Plan;
+use App\Models\Subscription;
+use App\Support\Billing\AdmissionFee;
 use App\Support\Billing\Currency;
 use App\Support\Billing\InvoiceCalculator;
 use App\Support\Billing\PaymentMethod;
@@ -14,11 +17,18 @@ use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Enums\TextSize;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 final class SubscriptionFormSupport
 {
+    /** @var array<string, mixed>|null */
+    private static ?array $pendingAdmissionResolution = null;
+
     private function __construct() {}
 
     public static function planOptionLabel(Plan $plan): string
@@ -39,8 +49,10 @@ final class SubscriptionFormSupport
         Get $get,
         Set $set,
         ?float $fee = null,
+        ?float $admissionFee = null,
     ): void {
         $fee ??= self::floatState($get, 'subscription_fee');
+        $admissionFee ??= self::floatState($get, 'admission_fee');
 
         $discountAmount = self::floatState($get, 'discount_amount');
         $paid = self::floatState($get, 'paid_amount');
@@ -49,14 +61,106 @@ final class SubscriptionFormSupport
             $paid = 0;
         }
 
-        $summary = (new Invoice)->priceSummary($fee, $discountAmount, $paid);
+        $summary = (new Invoice)->priceSummary($fee, $discountAmount, $paid, $admissionFee);
 
         $set('subscription_fee', $summary['fee']);
+        $set('admission_fee', $summary['admission_fee']);
         $set('tax', $summary['tax']);
         $set('discount_amount', $summary['discount_amount']);
         $set('total_amount', $summary['total']);
         $set('paid_amount', $summary['paid']);
         $set('due_amount', $summary['due']);
+    }
+
+    /**
+     * Persist a subscription and its invoice inside a member row lock with authoritative admission fees.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public static function createSubscriptionWithAuthoritativeInvoice(array $data, Schema $schema, ?Member $fixedMember = null): Subscription
+    {
+        return DB::transaction(function () use ($data, $schema, $fixedMember): Subscription {
+            $memberId = $fixedMember instanceof Member ? $fixedMember->id : Data::int($data['member_id'] ?? null);
+            $lockedMember = Member::query()->lockForUpdate()->findOrFail($memberId);
+
+            $authoritativeConfigured = AdmissionFee::applicableForMember($lockedMember);
+            $rawState = $schema->getRawState();
+            $invoices = is_array($rawState['invoices'] ?? null) ? $rawState['invoices'] : [];
+            $resolved = AdmissionFee::resolveForInvoice(
+                configuredFee: $authoritativeConfigured,
+                requestedFee: null,
+                reason: null,
+                actor: auth()->user(),
+            );
+
+            foreach ($invoices as $invoiceItem) {
+                if (! is_array($invoiceItem)) {
+                    continue;
+                }
+
+                $expectedConfigured = $invoiceItem['expected_configured_admission_fee'] ?? null;
+
+                if ($expectedConfigured !== null && abs($authoritativeConfigured - Data::float($expectedConfigured)) > 0.0001) {
+                    throw ValidationException::withMessages([
+                        'admission_fee' => __('app.validation.admission_fee_changed'),
+                    ]);
+                }
+
+                $resolved = AdmissionFee::resolveForInvoice(
+                    configuredFee: $authoritativeConfigured,
+                    requestedFee: $invoiceItem['admission_fee'] ?? null,
+                    reason: Data::nullableString($invoiceItem['admission_fee_adjustment_reason'] ?? null),
+                    actor: auth()->user(),
+                );
+            }
+
+            $subscriptionPayload = Arr::except($data, ['invoices']);
+            $subscriptionPayload['member_id'] = $lockedMember->id;
+            $subscription = Subscription::create($subscriptionPayload);
+
+            self::$pendingAdmissionResolution = $resolved;
+
+            try {
+                $schema->model($subscription)->saveRelationships();
+            } finally {
+                self::$pendingAdmissionResolution = null;
+            }
+
+            return $subscription;
+        });
+    }
+
+    /**
+     * Apply the pre-resolved admission fee attributes to a repeater-created invoice.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public static function applyResolvedAdmissionFee(array $data, bool $isNewMember = false): array
+    {
+        if (self::$pendingAdmissionResolution !== null) {
+            return [
+                ...Arr::except($data, ['expected_configured_admission_fee', 'configured_admission_fee']),
+                ...self::$pendingAdmissionResolution,
+            ];
+        }
+
+        if (! $isNewMember) {
+            return $data;
+        }
+
+        $configured = Helpers::getAdmissionFee();
+        $resolved = AdmissionFee::resolveForInvoice(
+            configuredFee: $configured,
+            requestedFee: $data['admission_fee'] ?? null,
+            reason: Data::nullableString($data['admission_fee_adjustment_reason'] ?? null),
+            actor: auth()->user(),
+        );
+
+        return [
+            ...Arr::except($data, ['expected_configured_admission_fee', 'configured_admission_fee']),
+            ...$resolved,
+        ];
     }
 
     public static function stringState(Get $get, string $path): ?string
@@ -117,6 +221,13 @@ final class SubscriptionFormSupport
                     ->inlineLabel()
                     ->alignEnd()
                     ->state(fn (Get $get): string => Helpers::formatCurrency(self::floatState($get, 'subscription_fee'))),
+                TextEntry::make('summary_admission_fee')
+                    ->label(__('app.fields.admission_fee'))
+                    ->inlineLabel()
+                    ->alignEnd()
+                    ->visible(fn (Get $get): bool => self::floatState($get, 'configured_admission_fee') > 0
+                        || self::floatState($get, 'admission_fee') > 0)
+                    ->state(fn (Get $get): string => Helpers::formatCurrency(self::floatState($get, 'admission_fee'))),
                 TextEntry::make('summary_discount')
                     ->label(__('app.fields.discount'))
                     ->inlineLabel()

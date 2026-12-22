@@ -52,10 +52,10 @@ it('snapshots the configured rate and taxes the fee before a fixed discount', fu
         ->and((float) $invoice->paid_amount)->toBe(40.25);
 })->with([
     '0%' => [0.0, 0.0, 489.69],
-    '5%' => [5.0, 25.10, 514.79],
-    '12.5%' => [12.5, 62.75, 552.44],
-    '18%' => [18.0, 90.37, 580.06],
-    '20%' => [20.0, 100.41, 590.10],
+    '5%' => [5.0, 24.48, 514.17],
+    '12.5%' => [12.5, 61.21, 550.90],
+    '18%' => [18.0, 88.14, 577.83],
+    '20%' => [20.0, 97.94, 587.63],
 ]);
 
 it('rounds invoice amounts to the configured currency without double rounding', function (string $currency, float $fee, float $tax): void {
@@ -85,24 +85,24 @@ it('reconciles fractional payments and refunds in reporting after settings chang
     $invoice->update(['discount_note' => 'Member discount']);
     $transactions = app(InvoiceTransactionService::class);
     $transactions->record($invoice, ['type' => 'payment', 'amount' => 5.003]);
-    expect((float) $invoice->refresh()->due_amount)->toBe(16.991);
+    expect((float) $invoice->refresh()->due_amount)->toBe(16.929);
     expect(fn () => $transactions->record($invoice, ['type' => 'payment', 'amount' => 0.0001]))->toThrow(ValidationException::class);
-    $transactions->record($invoice, ['type' => 'payment', 'amount' => 16.991]);
+    $transactions->record($invoice, ['type' => 'payment', 'amount' => 16.929]);
     $transactions->record($invoice, ['type' => 'refund', 'amount' => 1.007]);
 
     expect($invoice->refresh()->currency)->toBe('BHD')
         ->and((float) $invoice->tax_rate)->toBe(12.5)
-        ->and((float) $invoice->tax)->toBe(2.499)
+        ->and((float) $invoice->tax)->toBe(2.437)
         ->and((float) $invoice->discount_amount)->toBe(0.5)
-        ->and((float) $invoice->total_amount)->toBe(21.994)
-        ->and((float) $invoice->paid_amount)->toBe(20.987)
+        ->and((float) $invoice->total_amount)->toBe(21.932)
+        ->and((float) $invoice->paid_amount)->toBe(20.925)
         ->and((float) $invoice->due_amount)->toBe(0.0);
 
     $range = AnalyticsDateRange::fromFilters(['period' => 'custom', 'startDate' => '2026-03-07', 'endDate' => '2026-03-07'], 'UTC');
     $analytics = app(AnalyticsService::class);
     expect($analytics->financialMetrics($range))->toMatchArray([
-        'net_revenue' => 20.987, 'collected' => 20.987, 'refunds' => 1.007, 'outstanding' => 0.0, 'profit' => 20.987,
-    ])->and($analytics->collectedTrendByDate($range))->toBe(['2026-03-07' => 20.987]);
+        'net_revenue' => 20.925, 'collected' => 20.925, 'refunds' => 1.007, 'outstanding' => 0.0, 'profit' => 20.925,
+    ])->and($analytics->collectedTrendByDate($range))->toBe(['2026-03-07' => 20.925]);
 });
 
 it('preserves unknown historical tax and balances on save and payment', function (): void {
@@ -160,9 +160,9 @@ it('keeps subscription_fee as gross and computes tax/total from settings', funct
 
     expect((float) $invoice->subscription_fee)->toBe(1000.0);
     expect((float) $invoice->discount_amount)->toBe(100.0);
-    expect((float) $invoice->tax)->toBe(100.0);
-    expect((float) $invoice->total_amount)->toBe(1000.0);
+    expect((float) $invoice->tax)->toBe(90.0);
+    expect((float) $invoice->total_amount)->toBe(990.0);
     expect((float) $invoice->paid_amount)->toBe(200.0);
-    expect((float) $invoice->due_amount)->toBe(800.0);
+    expect((float) $invoice->due_amount)->toBe(790.0);
     expect($invoice->status?->value)->toBe('partial');
 });

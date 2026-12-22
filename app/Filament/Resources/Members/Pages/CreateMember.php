@@ -3,7 +3,9 @@
 namespace App\Filament\Resources\Members\Pages;
 
 use App\Filament\Resources\Members\MemberResource;
+use App\Helpers\Helpers;
 use App\Models\Enquiry;
+use App\Support\Data;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\CreateRecord;
@@ -76,6 +78,35 @@ class CreateMember extends CreateRecord
         }
 
         $this->conversionEnquiry = $enquiry;
+    }
+
+    protected function beforeCreate(): void
+    {
+        $configured = Helpers::getAdmissionFee();
+        $subscriptions = is_array($this->data['subscriptions'] ?? null) ? $this->data['subscriptions'] : [];
+
+        foreach ($subscriptions as $subscription) {
+            if (! is_array($subscription) || ! is_array($subscription['invoices'] ?? null)) {
+                continue;
+            }
+
+            foreach ($subscription['invoices'] as $invoice) {
+                if (! is_array($invoice) || ! array_key_exists('expected_configured_admission_fee', $invoice)) {
+                    continue;
+                }
+
+                $expected = Data::float($invoice['expected_configured_admission_fee']);
+
+                if (abs($configured - $expected) > 0.0001) {
+                    Notification::make()
+                        ->title(__('app.validation.admission_fee_changed'))
+                        ->warning()
+                        ->send();
+
+                    $this->halt(shouldRollbackDatabaseTransaction: true);
+                }
+            }
+        }
     }
 
     protected function afterCreate(): void

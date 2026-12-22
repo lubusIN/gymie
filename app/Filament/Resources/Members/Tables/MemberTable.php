@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Members\Tables;
 use App\Enums\Status;
 use App\Filament\Resources\Members\MemberResource;
 use App\Filament\Resources\Subscriptions\Schemas\SubscriptionForm;
+use App\Filament\Resources\Subscriptions\Schemas\SubscriptionFormSupport;
 use App\Models\Member;
 use App\Models\Plan;
 use App\Models\Subscription;
@@ -33,11 +34,11 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Js;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class MemberTable
 {
@@ -389,10 +390,16 @@ class MemberTable
 
                 $data['member_id'] = $member->id;
 
-                DB::transaction(function () use ($data, $schema): void {
-                    $subscription = Subscription::create($data);
-                    $schema->model($subscription)->saveRelationships();
-                });
+                try {
+                    SubscriptionFormSupport::createSubscriptionWithAuthoritativeInvoice($data, $schema, $member);
+                } catch (ValidationException $exception) {
+                    Notification::make()
+                        ->title($exception->getMessage())
+                        ->warning()
+                        ->send();
+
+                    $action->halt();
+                }
 
                 Notification::make()
                     ->title(__('filament-actions::create.single.notifications.created.title'))

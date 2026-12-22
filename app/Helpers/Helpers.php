@@ -239,6 +239,16 @@ class Helpers
     }
 
     /**
+     * Get the configured one-time admission fee rounded to the workspace currency precision.
+     */
+    public static function getAdmissionFee(): float
+    {
+        $fee = Data::float(data_get(self::getSettings(), 'charges.admission_fee', 0));
+
+        return max(round($fee, Currency::precision(self::getCurrencyCode())), 0.0);
+    }
+
+    /**
      * Format the currency value.
      */
     public static function formatCurrency(?float $value, ?string $currency = null): string

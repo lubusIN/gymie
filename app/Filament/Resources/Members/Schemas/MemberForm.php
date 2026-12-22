@@ -167,7 +167,7 @@ class MemberForm
                         Section::make(__('app.titles.subscription_details'))
                             ->columnSpanFull()
                             ->schema(SubscriptionForm::subscriptionDetailsFields(includeMember: false)),
-                        SubscriptionForm::invoiceSection(),
+                        SubscriptionForm::invoiceSection(isNewMember: true),
                     ]),
             ]);
     }

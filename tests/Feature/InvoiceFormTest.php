@@ -72,14 +72,14 @@ it('keeps reactive invoice totals consistent across discount changes using histo
         ->set('data.discount', 10);
 
     expect($component->get('data.discount_amount'))->toEqual(100.03)
-        ->and($component->get('data.total_amount'))->toEqual(1000.25)
-        ->and($component->get('data.due_amount'))->toEqual(1000.25);
+        ->and($component->get('data.total_amount'))->toEqual(990.24)
+        ->and($component->get('data.due_amount'))->toEqual(990.24);
 
     $component->set('data.discount_amount', 200);
 
     expect($component->get('data.discount_amount'))->toEqual(200)
-        ->and($component->get('data.total_amount'))->toEqual(900.28)
-        ->and($component->get('data.due_amount'))->toEqual(900.28);
+        ->and($component->get('data.total_amount'))->toEqual(880.28)
+        ->and($component->get('data.due_amount'))->toEqual(880.28);
 });
 
 it('opens the edit modal from list, view, and relation managers without changing historical totals when saved unchanged', function (): void {

@@ -104,6 +104,8 @@ final class SubscriptionSchema
             "{$prefix}discount_amount" => ['nullable', 'numeric', 'min:0'],
             "{$prefix}discount_note" => ['nullable', 'string'],
             "{$prefix}paid_amount" => ['nullable', 'numeric', 'min:0'],
+            "{$prefix}admission_fee" => ['nullable', 'numeric', 'min:0'],
+            "{$prefix}admission_fee_adjustment_reason" => ['nullable', 'string', 'max:500'],
         ];
     }
 

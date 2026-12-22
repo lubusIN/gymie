@@ -9,6 +9,7 @@ use App\Models\Invoice;
 use App\Models\Member;
 use App\Models\Plan;
 use App\Models\Subscription;
+use App\Support\Billing\AdmissionFee;
 use App\Support\Billing\PaymentMethod;
 use App\Support\Data;
 use App\Support\Filament\DiscountSelect;
@@ -21,6 +22,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Group;
@@ -30,8 +32,8 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 final class SubscriptionForm
 {
@@ -45,7 +47,7 @@ final class SubscriptionForm
                     ->default(fn (): string => (string) Str::uuid())
                     ->dehydrated(),
                 ...self::subscriptionDetailsFields(includeMember: true, fixedMember: $fixedMember),
-                self::invoiceSection(),
+                self::invoiceSection($fixedMember),
             ]);
     }
 
@@ -74,6 +76,35 @@ final class SubscriptionForm
                         ->placeholder(__('app.placeholders.select_member'))
                         ->getOptionLabelFromRecordUsing(fn (Member $record): string => "{$record->code} - {$record->name}")
                         ->hiddenOn([SubscriptionsRelationManager::class, CreateMember::class])
+                        ->live()
+                        ->afterStateUpdated(function (Get $get, Set $set, mixed $state): void {
+                            $member = is_numeric($state) ? Member::find((int) $state) : null;
+                            $configuredAdmissionFee = AdmissionFee::applicableForMember($member);
+                            $fee = SubscriptionFormSupport::planFee($get);
+
+                            foreach (self::invoiceItems($get) as $invoiceKey => $invoice) {
+                                $discountRate = Data::float($invoice['discount'] ?? null);
+                                $discount = $discountRate > 0
+                                    ? SubscriptionFormSupport::percentageDiscount($fee, $discountRate)
+                                    : Data::float($invoice['discount_amount'] ?? null);
+                                $paid = PaymentMethod::isOnline(Data::nullableString($invoice['payment_method'] ?? null))
+                                    ? 0.0
+                                    : Data::float($invoice['paid_amount'] ?? 0);
+                                $summary = (new Invoice)->priceSummary($fee, $discount, $paid, $configuredAdmissionFee);
+                                $invoiceKey = (string) $invoiceKey;
+
+                                $set("invoices.{$invoiceKey}.configured_admission_fee", $configuredAdmissionFee);
+                                $set("invoices.{$invoiceKey}.expected_configured_admission_fee", $configuredAdmissionFee);
+                                $set("invoices.{$invoiceKey}.admission_fee", $configuredAdmissionFee);
+                                $set("invoices.{$invoiceKey}.admission_fee_adjustment_reason", null);
+                                $set("invoices.{$invoiceKey}.subscription_fee", $summary['fee']);
+                                $set("invoices.{$invoiceKey}.tax", $summary['tax']);
+                                $set("invoices.{$invoiceKey}.discount_amount", $summary['discount_amount']);
+                                $set("invoices.{$invoiceKey}.total_amount", $summary['total']);
+                                $set("invoices.{$invoiceKey}.paid_amount", $summary['paid']);
+                                $set("invoices.{$invoiceKey}.due_amount", $summary['due']);
+                            }
+                        })
                         ->required(),
                 ];
         }
@@ -105,6 +136,7 @@ final class SubscriptionForm
                                     $fee,
                                     $discount,
                                     Data::float($invoice['paid_amount'] ?? 0),
+                                    Data::float($invoice['admission_fee'] ?? 0),
                                 );
                                 $invoiceKey = (string) $invoiceKey;
 
@@ -140,8 +172,18 @@ final class SubscriptionForm
         ];
     }
 
-    public static function invoiceSection(): Section
+    public static function invoiceSection(?Member $fixedMember = null, bool $isNewMember = false): Section
     {
+        $defaultAdmissionFee = static function () use ($fixedMember, $isNewMember): float {
+            if ($isNewMember) {
+                return Helpers::getAdmissionFee();
+            }
+
+            return $fixedMember instanceof Member
+                ? AdmissionFee::applicableForMember($fixedMember)
+                : 0.0;
+        };
+
         return Section::make(__('app.titles.invoice_details'))
             ->hiddenOn('edit')
             ->columnSpanFull()
@@ -158,6 +200,9 @@ final class SubscriptionForm
                     ->deletable(false)
                     ->columns(['default' => 1, 'lg' => 3])
                     ->extraAttributes(['class' => 'rmv_rept-space'])
+                    ->mutateRelationshipDataBeforeCreateUsing(
+                        fn (array $data): array => SubscriptionFormSupport::applyResolvedAdmissionFee($data, $isNewMember),
+                    )
                     ->schema([
                         Group::make()
                             ->columns(['default' => 1, 'sm' => 2])
@@ -165,6 +210,12 @@ final class SubscriptionForm
                             ->schema([
                                 Hidden::make('subscription_fee')
                                     ->default(0)
+                                    ->dehydrated(),
+                                Hidden::make('configured_admission_fee')
+                                    ->default($defaultAdmissionFee)
+                                    ->dehydrated(false),
+                                Hidden::make('expected_configured_admission_fee')
+                                    ->default($defaultAdmissionFee)
                                     ->dehydrated(),
                                 Hidden::make('tax')
                                     ->default(0)
@@ -234,6 +285,43 @@ final class SubscriptionForm
                                         $livewire->validateOnly($component->getStatePath());
                                         SubscriptionFormSupport::recalculateInvoiceSummary($get, $set);
                                     }),
+                                TextInput::make('admission_fee')
+                                    ->label(__('app.fields.admission_fee'))
+                                    ->numeric()
+                                    ->minValue(0)
+                                    ->maxValue(fn (Get $get): float => SubscriptionFormSupport::floatState($get, 'configured_admission_fee'))
+                                    ->debounce(300)
+                                    ->default($defaultAdmissionFee)
+                                    ->prefix(Helpers::getCurrencySymbol())
+                                    ->visible(fn (Get $get): bool => SubscriptionFormSupport::floatState($get, 'configured_admission_fee') > 0)
+                                    ->disabled(fn (): bool => ! AdmissionFee::canAdjust(auth()->user()))
+                                    ->dehydrated()
+                                    ->helperText(fn (Get $get): ?string => SubscriptionFormSupport::floatState($get, 'admission_fee') < SubscriptionFormSupport::floatState($get, 'configured_admission_fee')
+                                        ? __('app.help.admission_fee_configured', ['amount' => Helpers::formatCurrency(SubscriptionFormSupport::floatState($get, 'configured_admission_fee'))])
+                                        : null)
+                                    ->afterStateUpdated(function (Get $get, Set $set, $livewire, TextInput $component): void {
+                                        $livewire->validateOnly($component->getStatePath());
+
+                                        $configured = SubscriptionFormSupport::floatState($get, 'configured_admission_fee');
+                                        $entered = SubscriptionFormSupport::floatState($get, 'admission_fee');
+                                        $clamped = min(max($entered, 0.0), $configured);
+                                        $set('admission_fee', $clamped);
+
+                                        if ($clamped >= $configured) {
+                                            $set('admission_fee_adjustment_reason', null);
+                                        }
+
+                                        SubscriptionFormSupport::recalculateInvoiceSummary($get, $set, admissionFee: $clamped);
+                                    }),
+                                Textarea::make('admission_fee_adjustment_reason')
+                                    ->label(__('app.fields.admission_fee_adjustment_reason'))
+                                    ->placeholder(__('app.placeholders.admission_fee_adjustment_reason'))
+                                    ->rows(2)
+                                    ->maxLength(500)
+                                    ->visible(fn (Get $get): bool => SubscriptionFormSupport::floatState($get, 'configured_admission_fee') > 0
+                                        && SubscriptionFormSupport::floatState($get, 'admission_fee') < SubscriptionFormSupport::floatState($get, 'configured_admission_fee'))
+                                    ->required(fn (Get $get): bool => SubscriptionFormSupport::floatState($get, 'configured_admission_fee') > 0
+                                        && SubscriptionFormSupport::floatState($get, 'admission_fee') < SubscriptionFormSupport::floatState($get, 'configured_admission_fee')),
                                 Grid::make(['default' => 1, 'sm' => 2])
                                     ->columnSpanFull()
                                     ->extraAttributes(['class' => 'items-start'])
@@ -282,12 +370,16 @@ final class SubscriptionForm
                     $action->halt();
                 }
 
-                $subscription = DB::transaction(function () use ($data, $schema): Subscription {
-                    $subscription = Subscription::create($data);
-                    $schema->model($subscription)->saveRelationships();
+                try {
+                    $subscription = SubscriptionFormSupport::createSubscriptionWithAuthoritativeInvoice($data, $schema);
+                } catch (ValidationException $exception) {
+                    Notification::make()
+                        ->title($exception->getMessage())
+                        ->warning()
+                        ->send();
 
-                    return $subscription;
-                });
+                    $action->halt();
+                }
 
                 $action->record($subscription);
                 $action->sendSuccessNotification();

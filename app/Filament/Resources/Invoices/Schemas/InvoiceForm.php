@@ -164,6 +164,11 @@ class InvoiceForm
                                 ->label(__('app.fields.fee'))
                                 ->state(fn (Get $get, ?Invoice $record): string => ($record ?? new Invoice)->formatAmount(Data::float($get('subscription_fee'))))
                                 ->alignEnd(),
+                            TextEntry::make('summary_admission_fee')
+                                ->label(__('app.fields.admission_fee'))
+                                ->state(fn (?Invoice $record): string => ($record ?? new Invoice)->formatAmount((float) ($record?->admission_fee ?? 0)))
+                                ->alignEnd()
+                                ->visible(fn (?Invoice $record): bool => (float) ($record?->admission_fee ?? 0) > 0),
                             TextEntry::make('summary_tax')
                                 ->label(fn (?Invoice $record): string => $record?->taxLabel() ?? TaxRate::label(Helpers::getTaxRate()))
                                 ->state(fn (Get $get, ?Invoice $record): string => ($record ?? new Invoice)->formatAmount(Data::float($get('tax'))))

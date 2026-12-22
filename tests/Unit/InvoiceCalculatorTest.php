@@ -12,6 +12,24 @@ it('calculates an invoice summary with rounding and clamping', function (): void
 
     expect($summary)->toMatchArray([
         'fee' => 1000.4,
+        'admission_fee' => 0.0,
+        'tax' => 0.0,
+        'discount_amount' => 1000.4,
+        'total' => 0.0,
+        'paid' => 0.0,
+        'due' => 0.0,
+    ]);
+
+    $legacySummary = InvoiceCalculator::summary(
+        fee: 1000.4,
+        taxRatePercent: 10,
+        discountAmount: 1500,
+        paidAmount: 200,
+        calculationVersion: InvoiceCalculator::CALCULATION_VERSION_LEGACY,
+    );
+
+    expect($legacySummary)->toMatchArray([
+        'fee' => 1000.4,
         'tax' => 100.04,
         'discount_amount' => 1000.4,
         'total' => 100.04,
@@ -52,6 +70,8 @@ it('reconciles invoice ledger balances and statuses', function (
     ))->toBe($expected);
 })->with([
     'issued' => [100, 0, 0, 'issued', false, ['paid' => 0.0, 'due' => 100.0, 'status' => 'issued']],
+    'zero_total_paid' => [0, 0, 0, 'issued', false, ['paid' => 0.0, 'due' => 0.0, 'status' => 'paid']],
+    'zero_total_cancelled' => [0, 0, 0, 'cancelled', false, ['paid' => 0.0, 'due' => 0.0, 'status' => 'cancelled']],
     'partial' => [100, 40, 0, 'issued', false, ['paid' => 40.0, 'due' => 60.0, 'status' => 'partial']],
     'paid' => [100, 100, 0, 'issued', false, ['paid' => 100.0, 'due' => 0.0, 'status' => 'paid']],
     'no floating point residue' => [0.3, 0.1 + 0.2, 0, 'issued', false, ['paid' => 0.3, 'due' => 0.0, 'status' => 'paid']],

@@ -1,7 +1,14 @@
 <?php
 
+use App\Enums\Status;
+use App\Helpers\Helpers;
 use App\Models\Invoice;
+use App\Models\Member;
+use App\Models\Plan;
+use App\Models\Service;
+use App\Models\Subscription;
 use App\Services\Invoices\InvoiceTransactionService;
+use App\Support\Billing\AdmissionFee;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -67,3 +74,100 @@ it('serializes simultaneous submissions against one unpaid invoice', function (b
         ->and($invoice->transactions()->count())->toBe(1)
         ->and((float) $invoice->refresh()->paid_amount)->toBe($amount);
 })->with(['same submission' => true, 'two competing payments' => false]);
+
+it('allows only one admission fee when two concurrent first enrolments run in parallel on MySQL', function (): void {
+    if (
+        getenv('GYMIE_INTEGRITY_MYSQL') !== '1'
+            || DB::getDefaultConnection() !== 'mysql'
+            || ! str_starts_with((string) config('database.connections.mysql.database'), 'gymie_integrity')
+            || ! function_exists('pcntl_fork')
+    ) {
+        $this->markTestSkipped('Run only against a migrated disposable MySQL database with pcntl.');
+    }
+
+    Helpers::setTestSettingsOverride([
+        'general' => ['currency' => 'INR', 'timezone' => 'UTC'],
+        'charges' => ['taxes' => 18, 'admission_fee' => 500],
+    ]);
+
+    $service = Service::factory()->create();
+    $plan = Plan::factory()->create(['service_id' => $service->id, 'amount' => 2000, 'days' => 30]);
+    $member = Member::factory()->create(['status' => Status::Active]);
+    $memberId = $member->id;
+    $planId = $plan->id;
+    DB::disconnect();
+
+    $workers = [];
+    for ($i = 0; $i < 2; $i++) {
+        [$parent, $child] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
+        $pid = pcntl_fork();
+        if ($pid === 0) {
+            fclose($parent);
+            if (fread($child, 1) !== '1') {
+                exit(3);
+            }
+            fclose($child);
+
+            Helpers::setTestSettingsOverride([
+                'general' => ['currency' => 'INR', 'timezone' => 'UTC'],
+                'charges' => ['taxes' => 18, 'admission_fee' => 500],
+            ]);
+
+            try {
+                DB::transaction(function () use ($memberId, $planId): void {
+                    $lockedMember = Member::query()->lockForUpdate()->findOrFail($memberId);
+                    $configured = AdmissionFee::applicableForMember($lockedMember);
+                    $resolved = AdmissionFee::resolveForInvoice($configured, null, null, null);
+
+                    $subscription = Subscription::create([
+                        'member_id' => $lockedMember->id,
+                        'plan_id' => $planId,
+                        'start_date' => now()->toDateString(),
+                        'end_date' => now()->addDays(29)->toDateString(),
+                        'status' => Status::Ongoing->value,
+                    ]);
+
+                    $subscription->invoices()->create([
+                        'date' => now()->toDateString(),
+                        'due_date' => now()->addDays(7)->toDateString(),
+                        'payment_method' => 'cash',
+                        'subscription_fee' => 2000,
+                        ...$resolved,
+                        'status' => Status::Issued->value,
+                    ]);
+                });
+
+                exit(0);
+            } catch (ValidationException) {
+                exit(2);
+            } catch (Throwable) {
+                exit(1);
+            }
+        }
+        expect($pid)->toBeGreaterThan(0);
+        fclose($child);
+        $workers[$pid] = $parent;
+    }
+
+    DB::transaction(function () use ($memberId, $workers): void {
+        Member::query()->lockForUpdate()->findOrFail($memberId);
+        foreach ($workers as $socket) {
+            fwrite($socket, '1');
+            fclose($socket);
+        }
+    });
+
+    foreach (array_keys($workers) as $pid) {
+        pcntl_waitpid($pid, $status);
+        expect(pcntl_wexitstatus($status))->toBe(0);
+    }
+
+    $subscriptions = $member->subscriptions()->with('invoice')->get();
+    $invoices = $subscriptions->map(fn ($sub) => $sub->invoice)->filter();
+
+    Helpers::setTestSettingsOverride(null);
+
+    expect($invoices)->toHaveCount(2)
+        ->and($invoices->filter(fn (Invoice $inv): bool => (float) $inv->admission_fee === 500.0))->toHaveCount(1)
+        ->and($invoices->filter(fn (Invoice $inv): bool => (float) $inv->admission_fee === 0.0))->toHaveCount(1);
+});

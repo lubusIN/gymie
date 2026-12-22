@@ -71,6 +71,11 @@ class Invoice extends Model
         'total_amount',
         'due_amount',
         'subscription_fee',
+        'configured_admission_fee',
+        'admission_fee',
+        'admission_fee_adjusted_by',
+        'admission_fee_adjusted_at',
+        'admission_fee_adjustment_reason',
     ];
 
     /**
@@ -91,6 +96,10 @@ class Invoice extends Model
             'total_amount' => 'decimal:4',
             'due_amount' => 'decimal:4',
             'subscription_fee' => 'decimal:4',
+            'configured_admission_fee' => 'decimal:4',
+            'admission_fee' => 'decimal:4',
+            'admission_fee_adjusted_at' => 'datetime',
+            'calculation_version' => 'integer',
             'status' => Status::class,
         ];
     }
@@ -137,14 +146,31 @@ class Invoice extends Model
         return TaxRate::label($this->tax_rate);
     }
 
+    public function calculationVersion(): int
+    {
+        if ($this->calculation_version !== null) {
+            return (int) $this->calculation_version;
+        }
+
+        return $this->exists
+            ? InvoiceCalculator::CALCULATION_VERSION_LEGACY
+            : InvoiceCalculator::CALCULATION_VERSION_TAX_AFTER_DISCOUNT;
+    }
+
     /**
      * Calculate a preview using the same stored or current tax inputs as persistence.
      *
-     * @return array{fee: float, tax: float, discount_amount: float, total: float, paid: float, due: float}
+     * @return array{fee: float, admission_fee: float, tax: float, discount_amount: float, total: float, paid: float, due: float}
      */
-    public function priceSummary(float $fee, float $discount, float $paid): array
+    public function priceSummary(float $fee, float $discount, float $paid, ?float $admissionFee = null): array
     {
-        $keepRecordedTax = $this->exists && ($this->tax_rate === null || $fee === (float) $this->getRawOriginal('subscription_fee'));
+        $keepRecordedTax = $this->exists && (
+            $this->tax_rate === null
+            || (
+                $this->calculationVersion() === InvoiceCalculator::CALCULATION_VERSION_LEGACY
+                && $fee === (float) $this->getRawOriginal('subscription_fee')
+            )
+        );
 
         return InvoiceCalculator::summary(
             fee: $fee,
@@ -153,6 +179,8 @@ class Invoice extends Model
             paidAmount: $paid,
             precision: $this->moneyPrecision(),
             historicalTax: $keepRecordedTax ? (float) $this->tax : null,
+            admissionFee: $admissionFee ?? (float) ($this->admission_fee ?? 0),
+            calculationVersion: $this->calculationVersion(),
         );
     }
 
@@ -241,7 +269,20 @@ class Invoice extends Model
                 ]);
             }
 
-            foreach (['tax', 'tax_rate', 'currency', 'total_amount', 'paid_amount', 'due_amount'] as $field) {
+            foreach ([
+                'tax',
+                'tax_rate',
+                'currency',
+                'calculation_version',
+                'configured_admission_fee',
+                'admission_fee',
+                'admission_fee_adjusted_by',
+                'admission_fee_adjusted_at',
+                'admission_fee_adjustment_reason',
+                'total_amount',
+                'paid_amount',
+                'due_amount',
+            ] as $field) {
                 $this->setAttribute($field, $this->getRawOriginal($field));
             }
 
@@ -252,18 +293,23 @@ class Invoice extends Model
         } else {
             $this->tax_rate = Helpers::getTaxRate();
             $this->currency = Helpers::getCurrencyCode();
+            $this->calculation_version = InvoiceCalculator::CALCULATION_VERSION_TAX_AFTER_DISCOUNT;
+            $this->configured_admission_fee ??= 0;
+            $this->admission_fee ??= 0;
         }
 
         $attributes = $this->getAttributes();
         $fee = (float) ($attributes['subscription_fee'] ?? 0);
+        $admissionFee = (float) ($attributes['admission_fee'] ?? 0);
         $discount = (float) ($attributes['discount_amount'] ?? 0);
         if ((! $this->exists && $this->discount_amount === null) || ($this->exists && $this->isDirty('discount') && ! $this->isDirty('discount_amount'))) {
             $discount = InvoiceCalculator::percentageDiscount($fee, (float) $this->discount, $this->moneyPrecision());
         }
 
-        $summary = $this->priceSummary($fee, $discount, (float) ($attributes['paid_amount'] ?? 0));
+        $summary = $this->priceSummary($fee, $discount, (float) ($attributes['paid_amount'] ?? 0), $admissionFee);
 
         $this->subscription_fee = $summary['fee'];
+        $this->admission_fee = $summary['admission_fee'];
         $this->discount_amount = $summary['discount_amount'];
         if ($this->tax_rate !== null) {
             $this->tax = $summary['tax'];

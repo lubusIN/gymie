@@ -7,15 +7,21 @@ use App\Enums\Status;
 /**
  * Keep persisted and displayed invoice calculations consistent.
  *
- * Tax applies to the full fee before the discount is deducted.
+ * Version 1 (legacy): tax applies to the gross membership fee before discount.
+ * Version 2 (current): membership discount applies first, then admission fee is added, then tax applies.
  */
 final class InvoiceCalculator
 {
+    public const CALCULATION_VERSION_LEGACY = 1;
+
+    public const CALCULATION_VERSION_TAX_AFTER_DISCOUNT = 2;
+
     /**
-     * Calculate summary values (fee/tax/total/paid/due) for a single invoice.
+     * Calculate summary values (fee/admission_fee/tax/discount/total/paid/due) for a single invoice.
      *
      * @return array{
      *   fee: float,
+     *   admission_fee: float,
      *   tax: float,
      *   discount_amount: float,
      *   total: float,
@@ -30,17 +36,32 @@ final class InvoiceCalculator
         float $paidAmount,
         int $precision = 2,
         ?float $historicalTax = null,
+        float $admissionFee = 0.0,
+        int $calculationVersion = self::CALCULATION_VERSION_TAX_AFTER_DISCOUNT,
     ): array {
         $fee = max(round($fee, $precision), 0.0);
+        $admissionFee = max(round($admissionFee, $precision), 0.0);
         $taxRatePercent = max($taxRatePercent, 0.0);
-        $tax = $historicalTax ?? round(($fee * $taxRatePercent) / 100, $precision);
         $discountAmount = min(max(round($discountAmount, $precision), 0.0), $fee);
-        $total = round(max($fee + $tax - $discountAmount, 0.0), $precision);
+
+        if ($historicalTax !== null) {
+            $tax = $historicalTax;
+        } elseif ($calculationVersion === self::CALCULATION_VERSION_LEGACY) {
+            $tax = round(($fee * $taxRatePercent) / 100, $precision);
+        } else {
+            $discountedFee = max(round($fee - $discountAmount, $precision), 0.0);
+            $taxableAmount = round($discountedFee + $admissionFee, $precision);
+            $tax = round(($taxableAmount * $taxRatePercent) / 100, $precision);
+        }
+
+        $subtotal = round($fee + $admissionFee, $precision);
+        $total = round(max($subtotal - $discountAmount + $tax, 0.0), $precision);
         $paidAmount = min(max(round($paidAmount, $precision), 0.0), $total);
         $due = round(max($total - $paidAmount, 0.0), $precision);
 
         return [
             'fee' => (float) $fee,
+            'admission_fee' => (float) $admissionFee,
             'tax' => (float) $tax,
             'discount_amount' => (float) $discountAmount,
             'total' => (float) $total,
@@ -79,6 +100,10 @@ final class InvoiceCalculator
         } elseif ($refundsTotal > 0) {
             $status = Status::Refund->value;
             $dueAmount = 0.0;
+        } elseif ($totalAmount <= 0) {
+            $paidAmount = 0.0;
+            $dueAmount = 0.0;
+            $status = Status::Paid->value;
         } elseif ($dueAmount <= 0 && $paidAmount > 0) {
             $status = Status::Paid->value;
             $dueAmount = 0.0;

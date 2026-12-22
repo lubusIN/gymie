@@ -160,13 +160,13 @@ it('maintains cross-workflow financial parity across subscription creation, rene
         ->and((float) $doc['invoice']->total_amount)->toBe($expectedTotal)
         ->and((float) $doc['invoice']->due_amount)->toBe($expectedDue);
 })->with([
-    '10% discount + 18% tax on 1000' => [1000.00, 10.0, null, 18.0, 0.0, 180.00, 100.00, 1080.00, 0.00, 1080.00],
-    '100% discount + 18% tax on 1000' => [1000.00, 100.0, null, 18.0, 0.0, 180.00, 1000.00, 180.00, 0.00, 180.00],
-    '12.5% discount + 7.5% tax on 999.99' => [999.99, 12.5, null, 7.5, 0.0, 75.00, 125.00, 949.99, 0.00, 949.99],
+    '10% discount + 18% tax on 1000' => [1000.00, 10.0, null, 18.0, 0.0, 162.00, 100.00, 1062.00, 0.00, 1062.00],
+    '100% discount + 18% tax on 1000' => [1000.00, 100.0, null, 18.0, 0.0, 0.00, 1000.00, 0.00, 0.00, 0.00],
+    '12.5% discount + 7.5% tax on 999.99' => [999.99, 12.5, null, 7.5, 0.0, 65.62, 125.00, 940.61, 0.00, 940.61],
     '5% half-cent tax on 100.10' => [100.10, 0.0, null, 5.0, 0.0, 5.01, 0.00, 105.11, 0.00, 105.11],
     '20% tax on 99.60' => [99.60, 0.0, null, 20.0, 0.0, 19.92, 0.00, 119.52, 0.00, 119.52],
-    '10% discount + 18% tax + 500 partial payment' => [1000.00, 10.0, null, 18.0, 500.0, 180.00, 100.00, 1080.00, 500.00, 580.00],
-    'fixed discount 150 + 18% tax on 1000' => [1000.00, 0.0, 150.0, 18.0, 0.0, 180.00, 150.00, 1030.00, 0.00, 1030.00],
+    '10% discount + 18% tax + 500 partial payment' => [1000.00, 10.0, null, 18.0, 500.0, 162.00, 100.00, 1062.00, 500.00, 562.00],
+    'fixed discount 150 + 18% tax on 1000' => [1000.00, 0.0, 150.0, 18.0, 0.0, 153.00, 150.00, 1003.00, 0.00, 1003.00],
 ]);
 
 it('validates and clamps renewal discount_amount live and clears stale errors when corrected', function (): void {
@@ -207,7 +207,7 @@ it('validates and clamps renewal discount_amount live and clears stale errors wh
         ->set('mountedActions.0.data.discount_amount', 250)
         ->assertHasNoErrors(['mountedActions.0.data.discount_amount'])
         ->assertSet('mountedActions.0.data.discount_amount', 250.0)
-        ->assertSet('mountedActions.0.data.total_amount', 930.0);
+        ->assertSet('mountedActions.0.data.total_amount', 885.0);
 });
 
 it('preserves historical fee, tax rate, tax, currency, and transactions when editing an invoice after global settings change', function (): void {
@@ -256,18 +256,18 @@ it('preserves historical fee, tax rate, tax, currency, and transactions when edi
 
     expect((float) $invoice->subscription_fee)->toBe(1000.0)
         ->and((float) $invoice->tax_rate)->toBe(18.0)
-        ->and((float) $invoice->tax)->toBe(180.0)
+        ->and((float) $invoice->tax)->toBe(162.0)
         ->and($invoice->currency)->toBe('INR')
         ->and((float) $invoice->discount_amount)->toBe(100.0)
-        ->and((float) $invoice->total_amount)->toBe(1080.0)
+        ->and((float) $invoice->total_amount)->toBe(1062.0)
         ->and((float) $invoice->paid_amount)->toBe(200.0)
-        ->and((float) $invoice->due_amount)->toBe(880.0)
+        ->and((float) $invoice->due_amount)->toBe(862.0)
         ->and($invoice->transactions()->count())->toBe(1);
 
     $doc = InvoiceDocument::viewData($invoice);
     expect($doc['invoice']->taxLabel())->toBe('Tax (18%)')
-        ->and((float) $doc['invoice']->total_amount)->toBe(1080.0)
-        ->and((float) $doc['invoice']->due_amount)->toBe(880.0);
+        ->and((float) $doc['invoice']->total_amount)->toBe(1062.0)
+        ->and((float) $doc['invoice']->due_amount)->toBe(862.0);
 });
 
 it('preserves recorded tax and 2-decimal precision on legacy invoices missing tax_rate and currency snapshots', function (): void {

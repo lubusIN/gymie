@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Contracts\SettingsRepository;
+use Closure;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 
 /**
@@ -13,6 +15,8 @@ use Illuminate\Support\Facades\File;
  */
 class JsonSettingsRepository implements SettingsRepository
 {
+    public const WRITE_LOCK_KEY = 'gymie:settings-write';
+
     private const SETTINGS_PATH = 'data/settingsData.json';
 
     private const EXAMPLE_SETTINGS_PATH = 'data/settingsData.json.example';
@@ -27,6 +31,8 @@ class JsonSettingsRepository implements SettingsRepository
      */
     protected static ?array $testOverride = null;
 
+    protected static ?string $testFilePath = null;
+
     /**
      * @param  array<string, mixed>|null  $override
      */
@@ -36,10 +42,24 @@ class JsonSettingsRepository implements SettingsRepository
         $this->cachedSettings = null;
     }
 
+    public function setTestFilePath(?string $path): void
+    {
+        static::$testFilePath = $path;
+        $this->cachedSettings = null;
+    }
+
     public function get(): array
     {
         if ($this->cachedSettings !== null) {
             return $this->cachedSettings;
+        }
+
+        if (static::$testFilePath !== null) {
+            if (! File::exists(static::$testFilePath)) {
+                $this->initializeFile(static::$testFilePath);
+            }
+
+            return $this->cachedSettings = $this->normalize($this->read(static::$testFilePath));
         }
 
         if (static::$testOverride !== null) {
@@ -76,18 +96,41 @@ class JsonSettingsRepository implements SettingsRepository
         return $this->get();
     }
 
+    public function flushCache(): void
+    {
+        $this->cachedSettings = null;
+    }
+
+    /**
+     * Atomically update settings under a shared write lock using fresh state.
+     *
+     * @param  Closure(array<string, mixed>): array<string, mixed>  $mutator
+     * @return array<string, mixed>
+     */
+    public function update(Closure $mutator): array
+    {
+        /** @var array<string, mixed> */
+        return Cache::lock(self::WRITE_LOCK_KEY, 15)->block(5, function () use ($mutator): array {
+            $fresh = $this->fresh();
+            $updated = $mutator($fresh);
+            $this->put($updated);
+
+            return $this->cachedSettings ?? $this->fresh();
+        });
+    }
+
     public function put(array $settings): void
     {
         $normalized = $this->normalize($settings);
 
-        if (app()->runningUnitTests()) {
+        if (static::$testFilePath === null && app()->runningUnitTests()) {
             static::$testOverride = $normalized;
             $this->cachedSettings = $normalized;
 
             return;
         }
 
-        $filePath = storage_path(self::SETTINGS_PATH);
+        $filePath = static::$testFilePath ?? storage_path(self::SETTINGS_PATH);
 
         File::ensureDirectoryExists(dirname($filePath));
         File::replace(

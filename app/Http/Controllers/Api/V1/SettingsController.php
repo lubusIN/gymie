@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Contracts\SettingsRepository;
 use App\Http\Requests\Api\V1\SettingsUpdateRequest;
+use App\Services\SettingsUpdater;
+use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -35,15 +37,43 @@ class SettingsController extends ApiController
     {
         $this->requirePermission($request, 'Update:Settings');
 
-        $existing = $this->settingsRepository->get();
+        /** @var array<string, mixed> $validated */
         $validated = $request->validated();
 
-        $updated = array_replace_recursive($existing, $validated);
+        $merge = function (array $existing) use ($validated): array {
+            $merged = array_replace_recursive($existing, $validated);
 
-        $this->settingsRepository->put($updated);
+            // Replace list settings wholesale rather than merging numeric indexes.
+            if (is_array($validated['charges'] ?? null) && array_key_exists('discounts', $validated['charges'])) {
+                $discounts = $validated['charges']['discounts'];
+                $merged['charges']['discounts'] = is_array($discounts) ? array_values($discounts) : [];
+            }
+
+            if (is_array($validated['expenses'] ?? null) && array_key_exists('categories', $validated['expenses'])) {
+                $categories = $validated['expenses']['categories'];
+                $merged['expenses']['categories'] = is_array($categories) ? array_values($categories) : [];
+            }
+
+            if (
+                is_array($validated['general'] ?? null)
+                && array_key_exists('financial_year_start', $validated['general'])
+                && filled($validated['general']['financial_year_start'])
+            ) {
+                $start = Carbon::parse((string) $validated['general']['financial_year_start'])->startOfMonth();
+                $merged['general']['financial_year_start'] = $start->toDateString();
+
+                if (! array_key_exists('financial_year_end', $validated['general'])) {
+                    $merged['general']['financial_year_end'] = $start->copy()->addYear()->subDay()->toDateString();
+                }
+            }
+
+            return $merged;
+        };
+
+        $updated = app(SettingsUpdater::class)->update($merge, $this->settingsRepository);
 
         return response()->json([
-            'data' => $this->settingsRepository->get(),
+            'data' => $updated,
         ]);
     }
 }

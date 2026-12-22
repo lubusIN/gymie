@@ -8,7 +8,6 @@ use App\Support\Data;
 use App\Support\Dates\FiscalYear;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
@@ -45,45 +44,116 @@ class JsonSequenceRepository implements SequenceRepository
             ? 'date'
             : 'created_at';
 
-        return Cache::lock($this->lockName($type, $start->toDateString()), 10)
-            ->block(5, function () use ($type, $modelClass, $modelColumn, $dateColumn, $start, $end): string {
-                $settings = $this->freshSettings();
-                $rawPrefix = data_get($settings, "{$type}.prefix", '');
-                $rawSaved = data_get($settings, "{$type}.last_number", '');
+        $number = '';
 
-                $prefix = trim(Data::string($rawPrefix), '-');
-                $prefix = filled($prefix) ? $prefix : 'GY';
-                $separator = $prefix !== '' ? '-' : '';
-                $match = $prefix.$separator;
+        app(SettingsUpdater::class)->update(function (array $settings) use ($type, $modelClass, $modelColumn, $dateColumn, $start, $end, &$number): array {
+            $rawPrefix = data_get($settings, "{$type}.prefix", '');
+            $rawSaved = data_get($settings, "{$type}.last_number", '');
 
-                $lastFromDb = $modelClass::query()
-                    ->whereBetween($dateColumn, [$start->toDateString(), $end->toDateString()])
-                    ->pluck($modelColumn ?? 'number')
-                    ->map(
-                        fn ($raw) => Str::of(Data::string($raw))
-                            ->whenStartsWith($match, fn ($value) => $value->after($match))
-                            ->__toString()
-                    )
-                    ->map(fn ($value): int => is_numeric($value) ? (int) $value : 0)
-                    ->max() ?: 0;
+            [$prefix, $next, $generated] = $this->resolveNextSequence(
+                $modelClass,
+                $modelColumn,
+                $dateColumn,
+                $start,
+                $end,
+                $rawPrefix,
+                $rawSaved,
+            );
 
-                $lastFromSettings = Str::of(Data::string($rawSaved))
-                    ->whenStartsWith($match, fn ($value) => $value->after($match))
-                    ->__toString();
-                $lastFromSettings = is_numeric($lastFromSettings)
-                    ? (int) $lastFromSettings
-                    : 0;
+            $number = $generated;
 
-                $next = max($lastFromDb, $lastFromSettings) + 1;
-                $number = str($prefix)
-                    ->when($separator !== '', fn ($value) => $value->append($separator))
-                    ->append((string) $next)
-                    ->__toString();
+            return $this->withLastNumber($settings, $type, $prefix, $next);
+        }, $this->settingsRepository);
 
-                $this->storeLastNumber($settings, $type, $prefix, $next);
+        return $number;
+    }
 
-                return $number;
-            });
+    /**
+     * Preview the next identifier without allocating or mutating persistent settings.
+     *
+     * @param  class-string  $modelClass
+     */
+    public function preview(
+        string $type,
+        string $modelClass,
+        mixed $rawPrefix = null,
+        mixed $rawSaved = null,
+        ?string $dateString = null,
+        ?string $modelColumn = 'number',
+    ): string {
+        $date = filled($dateString) ? Carbon::parse($dateString) : Carbon::now();
+        [$start, $end] = $this->fiscalSpan($date);
+        /** @var Model $model */
+        $model = new $modelClass;
+        $table = $model->getTable();
+        $dateColumn = Schema::hasColumn($table, 'date')
+            ? 'date'
+            : 'created_at';
+
+        $settings = $this->freshSettings();
+        $effectivePrefix = $rawPrefix ?? data_get($settings, "{$type}.prefix", '');
+        $effectiveSaved = $rawSaved ?? data_get($settings, "{$type}.last_number", '');
+
+        [, , $number] = $this->resolveNextSequence(
+            $modelClass,
+            $modelColumn,
+            $dateColumn,
+            $start,
+            $end,
+            $effectivePrefix,
+            $effectiveSaved,
+            Schema::hasTable($table),
+        );
+
+        return $number;
+    }
+
+    /**
+     * @param  class-string  $modelClass
+     * @return array{0: string, 1: int, 2: string}
+     */
+    private function resolveNextSequence(
+        string $modelClass,
+        ?string $modelColumn,
+        string $dateColumn,
+        Carbon $start,
+        Carbon $end,
+        mixed $rawPrefix,
+        mixed $rawSaved,
+        bool $checkDatabase = true,
+    ): array {
+        $prefix = trim(Data::string($rawPrefix), '-');
+        $prefix = filled($prefix) ? $prefix : 'GY';
+        $separator = $prefix !== '' ? '-' : '';
+        $match = $prefix.$separator;
+
+        $lastFromDb = $checkDatabase
+            ? ($modelClass::query()
+                ->whereBetween($dateColumn, [$start->toDateString(), $end->toDateString()])
+                ->pluck($modelColumn ?? 'number')
+                ->map(
+                    fn ($raw) => Str::of(Data::string($raw))
+                        ->whenStartsWith($match, fn ($value) => $value->after($match))
+                        ->__toString()
+                )
+                ->map(fn ($value): int => is_numeric($value) ? (int) $value : 0)
+                ->max() ?: 0)
+            : 0;
+
+        $lastFromSettings = Str::of(Data::string($rawSaved))
+            ->whenStartsWith($match, fn ($value) => $value->after($match))
+            ->__toString();
+        $lastFromSettings = is_numeric($lastFromSettings)
+            ? (int) $lastFromSettings
+            : 0;
+
+        $next = max($lastFromDb, $lastFromSettings) + 1;
+        $number = str($prefix)
+            ->when($separator !== '', fn ($value) => $value->append($separator))
+            ->append((string) $next)
+            ->__toString();
+
+        return [$prefix, $next, $number];
     }
 
     public function update(
@@ -98,39 +168,38 @@ class JsonSequenceRepository implements SequenceRepository
             return;
         }
 
-        Cache::lock($this->lockName($type, $start->toDateString()), 10)
-            ->block(5, function () use ($type, $newNumber): void {
-                $settings = $this->freshSettings();
-                $rawPrefix = data_get($settings, "{$type}.prefix", 'GY');
-                $prefix = trim(Data::string($rawPrefix), '-');
+        app(SettingsUpdater::class)->update(function (array $settings) use ($type, $newNumber): array {
+            $rawPrefix = data_get($settings, "{$type}.prefix", 'GY');
+            $prefix = trim(Data::string($rawPrefix), '-');
 
-                $numericPart = Str::of($newNumber)
-                    ->match('/(\\d+)$/')
-                    ->__toString();
+            $numericPart = Str::of($newNumber)
+                ->match('/(\\d+)$/')
+                ->__toString();
 
-                if ($numericPart === '' || ! ctype_digit($numericPart)) {
-                    return;
-                }
+            if ($numericPart === '' || ! ctype_digit($numericPart)) {
+                return $settings;
+            }
 
-                $incoming = (int) $numericPart;
-                $rawStored = data_get($settings, "{$type}.last_number", '');
-                $storedNumeric = Str::of(Data::string($rawStored))
-                    ->match('/(\\d+)$/')
-                    ->__toString();
-                $current = ctype_digit($storedNumeric) ? (int) $storedNumeric : 0;
+            $incoming = (int) $numericPart;
+            $rawStored = data_get($settings, "{$type}.last_number", '');
+            $storedNumeric = Str::of(Data::string($rawStored))
+                ->match('/(\\d+)$/')
+                ->__toString();
+            $current = ctype_digit($storedNumeric) ? (int) $storedNumeric : 0;
 
-                if ($incoming <= $current) {
-                    return;
-                }
+            if ($incoming <= $current) {
+                return $settings;
+            }
 
-                $this->storeLastNumber($settings, $type, $prefix, $incoming);
-            });
+            return $this->withLastNumber($settings, $type, $prefix, $incoming);
+        }, $this->settingsRepository);
     }
 
     /**
      * @param  array<string, mixed>  $settings
+     * @return array<string, mixed>
      */
-    private function storeLastNumber(array $settings, string $type, string $prefix, int $number): void
+    private function withLastNumber(array $settings, string $type, string $prefix, int $number): array
     {
         if (! isset($settings[$type]) || ! is_array($settings[$type])) {
             $settings[$type] = [];
@@ -142,12 +211,7 @@ class JsonSequenceRepository implements SequenceRepository
         $typeSettings['prefix'] = $prefix;
         $settings[$type] = $typeSettings;
 
-        $this->settingsRepository->put($settings);
-    }
-
-    private function lockName(string $type, string $periodStart): string
-    {
-        return "gymie-sequence:{$type}:{$periodStart}";
+        return $settings;
     }
 
     /**

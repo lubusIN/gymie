@@ -3,6 +3,8 @@
 namespace App\Filament\Livewire;
 
 use App\Contracts\SettingsRepository;
+use App\Services\SettingsUpdater;
+use App\Support\AppConfig;
 use Filament\Notifications\Notification;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;
@@ -23,7 +25,7 @@ class LocaleSwitcher extends Component
 
     public function mount(): void
     {
-        $this->locale = \App\Support\AppConfig::string('app.locale', 'en');
+        $this->locale = AppConfig::string('app.locale', 'en');
     }
 
     /**
@@ -33,7 +35,7 @@ class LocaleSwitcher extends Component
     {
         $options = [];
 
-        foreach (\App\Support\AppConfig::supportedLocales() as $locale) {
+        foreach (AppConfig::supportedLocales() as $locale) {
             $options[$locale] = [
                 'label' => (string) __("app.locales.{$locale}"),
                 'flag' => self::LOCALE_FLAGS[$locale] ?? '🏳️',
@@ -56,13 +58,14 @@ class LocaleSwitcher extends Component
             return null;
         }
 
-        /** @var SettingsRepository $repository */
-        $repository = app(SettingsRepository::class);
+        app(SettingsUpdater::class)->update(
+            static function (array $settings) use ($locale): array {
+                data_set($settings, 'general.locale', $locale);
 
-        $settings = $repository->get();
-        data_set($settings, 'general.locale', $locale);
-        /** @var array<string, mixed> $settings */
-        $repository->put($settings);
+                return $settings;
+            },
+            app(SettingsRepository::class),
+        );
 
         $this->locale = $locale;
 

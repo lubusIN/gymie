@@ -16,7 +16,7 @@ use Throwable;
 
 final class WorkspaceSetup
 {
-    private const LOCK_KEY = 'gymie:workspace-setup';
+    private const LOCK_KEY = JsonSettingsRepository::WRITE_LOCK_KEY;
 
     private const BUSINESS_FIELDS = ['gym_name', 'gym_email', 'gym_logo'];
 

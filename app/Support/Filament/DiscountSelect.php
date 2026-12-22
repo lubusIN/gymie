@@ -4,6 +4,7 @@ namespace App\Support\Filament;
 
 use App\Contracts\SettingsRepository;
 use App\Helpers\Helpers;
+use App\Services\SettingsUpdater;
 use App\Support\Data;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
@@ -43,19 +44,23 @@ final class DiscountSelect extends Select
 
     private function storePercentage(int $percentage): string
     {
-        $repository = app(SettingsRepository::class);
-        $settings = $repository->get();
-        $discounts = collect(Data::array(data_get($settings, 'charges.discounts')))
-            ->map(fn (mixed $discount): int => Data::int($discount))
-            ->filter(fn (int $discount): bool => $discount >= 1 && $discount <= 100)
-            ->push($percentage)
-            ->unique()
-            ->sort()
-            ->values()
-            ->all();
+        app(SettingsUpdater::class)->update(
+            static function (array $settings) use ($percentage): array {
+                $discounts = collect(Data::array(data_get($settings, 'charges.discounts')))
+                    ->map(fn (mixed $discount): int => Data::int($discount))
+                    ->filter(fn (int $discount): bool => $discount >= 1 && $discount <= 100)
+                    ->push($percentage)
+                    ->unique()
+                    ->sort()
+                    ->values()
+                    ->all();
 
-        data_set($settings, 'charges.discounts', $discounts);
-        $repository->put($settings);
+                data_set($settings, 'charges.discounts', $discounts);
+
+                return $settings;
+            },
+            app(SettingsRepository::class),
+        );
 
         return (string) $percentage;
     }

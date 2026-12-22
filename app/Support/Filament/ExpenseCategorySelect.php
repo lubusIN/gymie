@@ -5,6 +5,7 @@ namespace App\Support\Filament;
 use App\Contracts\SettingsRepository;
 use App\Helpers\Helpers;
 use App\Models\Expense;
+use App\Services\SettingsUpdater;
 use App\Support\Data;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
@@ -52,18 +53,26 @@ final class ExpenseCategorySelect extends Select
             ]);
         }
 
-        $repository = app(SettingsRepository::class);
-        $settings = $repository->get();
-        $categories = collect(Helpers::getExpenseCategories())
-            ->push($category)
-            ->map(fn (mixed $value): string => (string) Str::of(Data::string($value))->squish())
-            ->filter(fn (string $value): bool => Str::slug($value) !== '')
-            ->unique(fn (string $value): string => Str::slug($value))
-            ->values()
-            ->all();
+        app(SettingsUpdater::class)->update(
+            static function (array $settings) use ($category): array {
+                $existing = data_get($settings, 'expenses.categories', []);
+                $baseCategories = is_array($existing) && $existing !== []
+                    ? $existing
+                    : Helpers::getExpenseCategories();
+                $categories = collect($baseCategories)
+                    ->push($category)
+                    ->map(fn (mixed $value): string => (string) Str::of(Data::string($value))->squish())
+                    ->filter(fn (string $value): bool => Str::slug($value) !== '')
+                    ->unique(fn (string $value): string => Str::slug($value))
+                    ->values()
+                    ->all();
 
-        data_set($settings, 'expenses.categories', $categories);
-        $repository->put($settings);
+                data_set($settings, 'expenses.categories', $categories);
+
+                return $settings;
+            },
+            app(SettingsRepository::class),
+        );
 
         return $key;
     }

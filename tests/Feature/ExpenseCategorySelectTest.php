@@ -113,12 +113,14 @@ it('uses the correct submit labels for expense actions', function (): void {
         ->and($headerAction->getLabel())->toBe('New')
         ->and($headerAction->getModalHeading())->toBe('New Expense')
         ->and($headerAction->getModalSubmitActionLabel())->toBe('Create')
+        ->and($headerAction->getModalCancelActionLabel())->toBe('Cancel')
         ->and($headerAction->canCreateAnother())->toBeFalse();
 
     $editAction = $component->instance()->getTable()->getAction('edit');
 
     expect($editAction)->toBeInstanceOf(EditAction::class)
-        ->and($editAction->getModalSubmitActionLabel())->toBe('Save changes');
+        ->and($editAction->getModalSubmitActionLabel())->toBe('Save changes')
+        ->and($editAction->getModalCancelActionLabel())->toBe('Cancel');
 
     Expense::query()->delete();
 
@@ -132,5 +134,6 @@ it('uses the correct submit labels for expense actions', function (): void {
         ->and($emptyStateAction->getLabel())->toBe('New')
         ->and($emptyStateAction->getModalHeading())->toBe('New Expense')
         ->and($emptyStateAction->getModalSubmitActionLabel())->toBe('Create')
+        ->and($emptyStateAction->getModalCancelActionLabel())->toBe('Cancel')
         ->and($emptyStateAction->canCreateAnother())->toBeFalse();
 });

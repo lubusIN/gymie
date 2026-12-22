@@ -3,6 +3,7 @@
 use App\Contracts\SettingsRepository;
 use App\Filament\Pages\WorkspaceSetup as SetupPage;
 use App\Models\User;
+use App\Services\JsonSettingsRepository;
 use App\Services\WorkspaceSetup;
 use App\Support\AppConfig;
 use Filament\Auth\Pages\Login;
@@ -288,7 +289,7 @@ it('does not reset setup while another operation holds the setup lock', function
     app()->instance('env', 'local');
     config(['app.env' => 'local']);
     $this->settings->settings['setup'] = ['status' => 'completed'];
-    $lock = Cache::lock('gymie:workspace-setup', 30);
+    $lock = Cache::lock(JsonSettingsRepository::WRITE_LOCK_KEY, 30);
     expect($lock->get())->toBeTrue();
     Sleep::fake(syncWithCarbon: true);
 

@@ -224,3 +224,46 @@ it('protects invoices with recorded payments or refunds from soft-delete and for
     expect($unpaidInvoice->fresh()->trashed())->toBeFalse()
         ->and((float) app(AnalyticsService::class)->invoiceStatusTotals()['outstanding'])->toBe(1000.0);
 });
+
+it('preserves linked active subscriptions and admission eligibility when unpaid, complimentary, or discounted invoices are deleted', function (): void {
+    Helpers::setTestSettingsOverride(['general' => ['currency' => 'INR', 'timezone' => 'UTC'], 'charges' => ['taxes' => 0, 'admission_fee' => 500]]);
+
+    $service = Service::factory()->create();
+    $plan = Plan::factory()->create(['service_id' => $service->id, 'amount' => 1000, 'days' => 30]);
+    $member = Member::factory()->create(['status' => Status::Active]);
+
+    // 1. Complimentary (zero-total) invoice on first enrolment.
+    $complimentarySub = Subscription::factory()->create(['member_id' => $member->id, 'plan_id' => $plan->id]);
+    $complimentaryInvoice = Invoice::factory()->create([
+        'subscription_id' => $complimentarySub->id,
+        'subscription_fee' => 0,
+        'admission_fee' => 0,
+        'discount_amount' => 0,
+        'paid_amount' => 0,
+        'due_date' => now()->addDays(10)->toDateString(),
+    ]);
+
+    expect($complimentaryInvoice->delete())->toBeTrue()
+        ->and($complimentarySub->fresh()->trashed())->toBeFalse()
+        ->and(AdmissionFee::isMemberEligible($member))->toBeFalse();
+
+    $complimentaryInvoice->forceDelete();
+    expect($complimentarySub->fresh()->trashed())->toBeFalse()
+        ->and(AdmissionFee::isMemberEligible($member))->toBeFalse();
+
+    // 2. Fully discounted invoice with waived admission fee.
+    $discountedSub = Subscription::factory()->create(['member_id' => $member->id, 'plan_id' => $plan->id]);
+    $discountedInvoice = Invoice::factory()->create([
+        'subscription_id' => $discountedSub->id,
+        'subscription_fee' => 1000,
+        'admission_fee' => 0,
+        'configured_admission_fee' => 500,
+        'discount_amount' => 1000,
+        'paid_amount' => 0,
+        'due_date' => now()->addDays(10)->toDateString(),
+    ]);
+
+    expect($discountedInvoice->delete())->toBeTrue()
+        ->and($discountedSub->fresh()->trashed())->toBeFalse()
+        ->and(AdmissionFee::isMemberEligible($member))->toBeFalse();
+});

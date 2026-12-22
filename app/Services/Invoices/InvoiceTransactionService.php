@@ -126,23 +126,6 @@ class InvoiceTransactionService
     }
 
     /**
-     * Delete an invoice transaction while serializing balance updates.
-     */
-    public function delete(Invoice $invoice, InvoiceTransaction $transaction): void
-    {
-        DB::transaction(function () use ($invoice, $transaction): void {
-            $lockedInvoice = Invoice::query()
-                ->lockForUpdate()
-                ->findOrFail($invoice->getKey());
-
-            $lockedTransaction = $lockedInvoice->transactions()
-                ->findOrFail($transaction->getKey());
-
-            $lockedTransaction->delete();
-        }, 3);
-    }
-
-    /**
      * @param  array{type: string, amount: float|int|string}  $attributes
      */
     private function validatedAmount(Invoice $invoice, array $attributes): float

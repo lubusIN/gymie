@@ -78,7 +78,6 @@ Route::prefix('v1')
 
                 Route::get('/invoices/{invoice}/transactions', [InvoiceTransactionsController::class, 'index']);
                 Route::post('/invoices/{invoice}/transactions', [InvoiceTransactionsController::class, 'store']);
-                Route::delete('/invoices/{invoice}/transactions/{transaction}', [InvoiceTransactionsController::class, 'destroy']);
 
                 Route::apiResource('expenses', ExpensesController::class);
 

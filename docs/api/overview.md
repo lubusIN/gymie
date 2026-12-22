@@ -65,7 +65,7 @@ All endpoints below require `auth:sanctum` unless noted:
 | **Plans** | `apiResource('plans')`, `POST /plans/{plan}/restore`, `DELETE /plans/{plan}/force` |
 | **Subscriptions** | `apiResource('subscriptions')`, `POST /subscriptions/{subscription}/restore`, `DELETE /subscriptions/{subscription}/force`, `POST /subscriptions/{subscription}/renew` |
 | **Invoices** | `apiResource('invoices')`, `POST /invoices/{invoice}/restore`, `DELETE /invoices/{invoice}/force`, `GET /invoices/{invoice}/pdf`, `GET /invoices/{invoice}/pdf/download` |
-| **Invoice Transactions** | `GET /invoices/{invoice}/transactions`, `POST /invoices/{invoice}/transactions`, `DELETE /invoices/{invoice}/transactions/{transaction}` |
+| **Invoice Transactions** | `GET /invoices/{invoice}/transactions`, `POST /invoices/{invoice}/transactions` |
 | **Expenses** | `apiResource('expenses')` |
 | **Enquiries** | `apiResource('enquiries')`, `POST /enquiries/{enquiry}/restore`, `DELETE /enquiries/{enquiry}/force`, `GET /enquiries/{enquiry}/follow-ups`, `POST /enquiries/{enquiry}/follow-ups` |
 | **Follow-ups** | `apiResource('follow-ups')`, `POST /follow-ups/{followUp}/restore`, `DELETE /follow-ups/{followUp}/force` |
@@ -78,3 +78,7 @@ When recording an offline invoice payment or refund via `POST /api/v1/invoices/{
 - Retrying returns the original transaction; changing payload details returns a validation error.
 - Use a new key for a separate transaction, even if the amount is identical.
 - Requests without `Idempotency-Key` are not deduplicated.
+
+## Breaking Changes (3.0 Beta)
+
+- Removed the invoice transaction deletion endpoint to prevent permanent loss of payment history.

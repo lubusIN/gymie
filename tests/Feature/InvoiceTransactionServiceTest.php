@@ -27,7 +27,7 @@ afterEach(function (): void {
     Helpers::setTestSettingsOverride(null);
 });
 
-it('records and removes transactions while keeping invoice totals synchronized', function (): void {
+it('records and refunds transactions while keeping invoice totals synchronized', function (): void {
     $invoice = Invoice::factory()->create([
         'subscription_fee' => 100,
         'discount_amount' => 0,
@@ -45,10 +45,15 @@ it('records and removes transactions while keeping invoice totals synchronized',
         ->and($invoice->fresh()->paid_amount)->toBe('40.2500')
         ->and($invoice->fresh()->due_amount)->toBe('59.7500');
 
-    $service->delete($invoice, $transaction);
+    $service->record($invoice, [
+        'type' => 'refund',
+        'amount' => 40.25,
+        'occurred_at' => now(),
+    ]);
 
     expect($invoice->fresh()->paid_amount)->toBe('0.0000')
-        ->and($invoice->fresh()->due_amount)->toBe('100.0000');
+        ->and($invoice->fresh()->due_amount)->toBe('0.0000')
+        ->and($invoice->fresh()->transactions()->count())->toBe(2);
 });
 
 it('rejects a transaction that exceeds the available invoice balance', function (): void {

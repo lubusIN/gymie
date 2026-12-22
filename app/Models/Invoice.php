@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -255,12 +256,25 @@ class Invoice extends Model
         static::created(fn (self $invoice) => $invoice->recordCreation());
         static::updated(fn (self $invoice) => $invoice->recordUpdate());
         static::deleting(function (self $invoice): void {
-            if ($invoice->hasRecordedFinancialActivity()) {
+            $lockedInvoice = self::query()
+                ->withTrashed()
+                ->lockForUpdate()
+                ->find($invoice->getKey());
+
+            if ($lockedInvoice?->hasRecordedFinancialActivity() ?? $invoice->hasRecordedFinancialActivity()) {
                 throw ValidationException::withMessages([
                     'invoice' => __('app.validation.invoice_has_financial_history'),
                 ]);
             }
         });
+    }
+
+    /**
+     * Serialize invoice soft-delete and force-delete against concurrent payment writes.
+     */
+    public function delete(): ?bool
+    {
+        return DB::transaction(fn (): ?bool => parent::delete(), 3);
     }
 
     /** Normalize generated identifiers and financial totals before persistence. */

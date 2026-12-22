@@ -19,8 +19,15 @@ final class StaffLeaveActions
         return Action::make('approve')
             ->label(__('app.actions.approve'))
             ->icon('heroicon-o-check-circle')
-            ->color('success')
+            ->color('gray')
             ->requiresConfirmation()
+            ->modalIcon(null)
+            ->modalHeading(__('app.actions.approve'))
+            ->modalDescription(fn (StaffLeave $record): string => __('app.ui.confirm_approve_leave', [
+                'name' => $record->staff?->name ?? __('app.fields.staff'),
+                'period' => self::period($record),
+            ]))
+            ->modalSubmitActionLabel(__('app.actions.approve'))
             ->authorize(fn (StaffLeave $record): bool => self::canReview($record))
             ->action(function (StaffLeave $record): void {
                 /** @var User $reviewer */
@@ -49,7 +56,9 @@ final class StaffLeaveActions
         return Action::make('reject')
             ->label(__('app.actions.reject'))
             ->icon('heroicon-o-x-circle')
-            ->color('danger')
+            ->color('gray')
+            ->modalHeading(__('app.actions.reject'))
+            ->modalSubmitActionLabel(__('app.actions.reject'))
             ->schema([
                 Textarea::make('review_note')
                     ->label(__('app.fields.review_note'))

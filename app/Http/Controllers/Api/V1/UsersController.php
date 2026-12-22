@@ -18,6 +18,27 @@ use Spatie\Permission\Models\Role;
  */
 class UsersController extends ApiController
 {
+    /**
+     * Fields a staff member without `Update:User` may modify on their own profile.
+     *
+     * @var list<string>
+     */
+    private const SELF_PROFILE_FIELDS = [
+        'photo',
+        'name',
+        'email',
+        'contact',
+        'emergency_contact',
+        'dob',
+        'gender',
+        'address',
+        'country',
+        'state',
+        'city',
+        'pincode',
+        'password',
+    ];
+
     private const RESOURCE_KEY = 'users';
 
     /**
@@ -77,11 +98,30 @@ class UsersController extends ApiController
      */
     public function update(UserUpdateRequest $request, User $user): UserResource
     {
-        $this->requirePermission($request, 'Update:User');
+        $isSelf = (int) $request->user()?->id === (int) $user->id;
+        $canUpdateUsers = $request->user()?->can('Update:User') ?? false;
+
+        if (! $isSelf) {
+            $this->requirePermission($request, 'Update:User');
+        }
 
         $data = $request->validated();
+
+        if ($isSelf && ! $canUpdateUsers) {
+            $disallowedFields = array_diff(array_keys($data), self::SELF_PROFILE_FIELDS);
+
+            if ($disallowedFields !== []) {
+                $this->requirePermission($request, 'Update:User');
+            }
+        }
+
         $roleIds = $data['role_ids'] ?? null;
         unset($data['role_ids']);
+
+        if (is_array($roleIds)) {
+            $this->requirePermission($request, 'Update:Role');
+            $this->validateAssignableRoles($request, $roleIds);
+        }
 
         if (array_key_exists('password', $data) && blank($data['password'])) {
             unset($data['password']);
@@ -130,6 +170,22 @@ class UsersController extends ApiController
     }
 
     /**
+     * Validate role assignment permissions before any user attributes are persisted.
+     *
+     * @param  list<int|string>  $roleIds
+     */
+    private function validateAssignableRoles(Request $request, array $roleIds): void
+    {
+        $superAdminRoleId = Role::whereName('super_admin')->first()?->id;
+
+        if (! $request->user()->hasRole('super_admin') && in_array($superAdminRoleId, $roleIds)) {
+            throw ValidationException::withMessages([
+                'role_ids' => ['You cannot assign the super_admin role.'],
+            ]);
+        }
+    }
+
+    /**
      * Sync roles for a user securely.
      */
     private function syncUserRoles(Request $request, User $user, ?array $roleIds): void
@@ -139,14 +195,7 @@ class UsersController extends ApiController
         }
 
         $this->requirePermission($request, 'Update:Role');
-
-        $superAdminRoleId = Role::whereName('super_admin')->first()?->id;
-
-        if (! $request->user()->hasRole('super_admin') && in_array($superAdminRoleId, $roleIds)) {
-            throw ValidationException::withMessages([
-                'role_ids' => ['You cannot assign the super_admin role.'],
-            ]);
-        }
+        $this->validateAssignableRoles($request, $roleIds);
 
         $actorRoles = $request->user()->roles->pluck('id')->toArray();
         $allowedRoleIds = array_intersect($roleIds, $actorRoles);

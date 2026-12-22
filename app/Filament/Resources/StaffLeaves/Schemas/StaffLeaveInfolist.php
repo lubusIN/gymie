@@ -4,7 +4,9 @@ namespace App\Filament\Resources\StaffLeaves\Schemas;
 
 use App\Enums\Status;
 use App\Models\StaffLeave;
+use App\Support\Filament\TableUi;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 
@@ -15,18 +17,10 @@ class StaffLeaveInfolist
         return $schema
             ->columns(1)
             ->components([
-                Section::make(__('app.staff_leave.request_details'))
+                Grid::make(['default' => 1, 'sm' => 2])
                     ->schema([
-                        TextEntry::make('staff.name')
-                            ->label(__('app.staff_leave.staff_member')),
                         TextEntry::make('type')
                             ->label(__('app.fields.leave_type')),
-                        TextEntry::make('start_date')
-                            ->label(__('app.fields.date_from'))
-                            ->date(),
-                        TextEntry::make('end_date')
-                            ->label(__('app.fields.date_to'))
-                            ->date(),
                         TextEntry::make('duration')
                             ->label(__('app.fields.duration'))
                             ->state(fn (StaffLeave $record): string => trans_choice(
@@ -34,11 +28,21 @@ class StaffLeaveInfolist
                                 $record->durationInDays(),
                                 ['count' => $record->durationInDays()],
                             )),
+                        TextEntry::make('start_date')
+                            ->label(__('app.fields.start_date'))
+                            ->state(fn (StaffLeave $record): ?string => TableUi::calendarDate($record->start_date, showIcon: false))
+                            ->placeholder(__('app.placeholders.na')),
+                        TextEntry::make('end_date')
+                            ->label(__('app.fields.end_date'))
+                            ->state(fn (StaffLeave $record): ?string => TableUi::calendarDate($record->end_date, showIcon: false))
+                            ->placeholder(__('app.placeholders.na')),
                         TextEntry::make('reason')
-                            ->label(__('app.fields.reason')),
-                    ])
-                    ->columns(3),
+                            ->label(__('app.fields.reason'))
+                            ->columnSpanFull(),
+                    ]),
                 Section::make(__('app.staff_leave.review_details'))
+                    ->secondary()
+                    ->compact()
                     ->schema([
                         TextEntry::make('reviewedBy.name')
                             ->label(__('app.fields.reviewed_by'))
@@ -55,6 +59,8 @@ class StaffLeaveInfolist
                     ->columns(2)
                     ->visible(fn (StaffLeave $record): bool => $record->reviewed_at !== null),
                 Section::make(__('app.staff_leave.cancellation_details'))
+                    ->secondary()
+                    ->compact()
                     ->schema([
                         TextEntry::make('cancelledBy.name')
                             ->label(__('app.fields.cancelled_by'))

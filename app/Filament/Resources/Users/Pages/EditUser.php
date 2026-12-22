@@ -6,6 +6,7 @@ use App\Filament\Resources\Users\UserResource;
 use App\Models\User;
 use App\Support\Filament\RecordPageActions;
 use Filament\Resources\Pages\EditRecord;
+use Illuminate\Support\Str;
 
 /**
  * @property-read User $record
@@ -16,7 +17,7 @@ class EditUser extends EditRecord
 
     public function getTitle(): string
     {
-        return __('app.actions.edit', ['resource' => UserResource::getModelLabel()]);
+        return __('app.actions.edit', ['resource' => Str::lower(UserResource::getModelLabel())]);
     }
 
     protected function getHeaderActions(): array

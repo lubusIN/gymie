@@ -6,7 +6,6 @@ use App\Filament\Resources\Users\Schemas\UserForm;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Radio;
 use Filament\Schemas\Components\Component;
-use Filament\Schemas\Components\Section;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
 use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Schemas\Schema;
@@ -19,11 +18,7 @@ it('uses the same gender radio field across person forms', function (string $for
     };
 
     $schema = $formClass::configure(Schema::make($livewire));
-    $detailsSection = $schema->getComponents()[0] ?? null;
-
-    expect($detailsSection)->toBeInstanceOf(Section::class);
-
-    $gender = $detailsSection->getChildSchema()->getComponent(
+    $gender = $schema->getComponent(
         fn (Component $component): bool => $component instanceof Field && $component->getName() === 'gender',
     );
 
@@ -34,10 +29,10 @@ it('uses the same gender radio field across person forms', function (string $for
             'other' => __('app.options.gender.other'),
         ])
         ->and($gender->getLabel())->toBe(__('app.fields.gender'))
-        ->and($gender->getDefaultState())->toBe('male')
+        ->and($gender->getDefaultState())->toBe($formClass === MemberForm::class ? 'male' : null)
         ->and($gender->isInline())->toBeTrue()
         ->and($gender->hasInlineLabel())->toBeFalse()
-        ->and($gender->isRequired())->toBeTrue();
+        ->and($gender->isRequired())->toBe($formClass === MemberForm::class);
 })->with([
     'enquiry' => EnquiryForm::class,
     'member' => MemberForm::class,

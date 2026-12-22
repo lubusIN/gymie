@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Users\Pages;
 
 use App\Filament\Resources\Users\UserResource;
 use Filament\Resources\Pages\CreateRecord;
+use Illuminate\Support\Str;
 
 class CreateUser extends CreateRecord
 {
@@ -11,7 +12,7 @@ class CreateUser extends CreateRecord
 
     public function getTitle(): string
     {
-        return __('app.actions.new', ['resource' => UserResource::getModelLabel()]);
+        return __('app.actions.new', ['resource' => Str::lower(UserResource::getModelLabel())]);
     }
 
     public function getBreadcrumbs(): array

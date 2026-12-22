@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\StaffLeaves\Pages;
 
+use App\Filament\Resources\StaffLeaves\Schemas\StaffLeaveForm;
 use App\Filament\Resources\StaffLeaves\StaffLeaveResource;
 use Filament\Resources\Pages\CreateRecord;
 
@@ -25,10 +26,6 @@ class CreateStaffLeave extends CreateRecord
     /** @param array<string, mixed> $data */
     protected function mutateFormDataBeforeCreate(array $data): array
     {
-        if (! auth()->user()?->can('ViewAny:StaffLeave')) {
-            $data['staff_id'] = auth()->id();
-        }
-
-        return $data;
+        return StaffLeaveForm::enforceSelfServiceOwnership($data);
     }
 }

@@ -14,13 +14,11 @@ use App\Models\StaffActivity;
 use App\Models\StaffLeave;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Support\Filament\TableUi;
 use Filament\Actions\ViewAction;
-use Filament\Forms\Components\DatePicker;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Builder;
 
 class StaffActivitiesTable
 {
@@ -77,14 +75,11 @@ class StaffActivitiesTable
                 SelectFilter::make('subject_type')
                     ->label(__('app.staff_activity.module'))
                     ->options(self::moduleOptions()),
-                Filter::make('created_at')
-                    ->schema([
-                        DatePicker::make('date_from')->label(__('app.fields.date_from')),
-                        DatePicker::make('date_to')->label(__('app.fields.date_to')),
-                    ])
-                    ->query(fn (Builder $query, array $data): Builder => $query
-                        ->when($data['date_from'], fn (Builder $query, string $date): Builder => $query->whereDate('created_at', '>=', $date))
-                        ->when($data['date_to'], fn (Builder $query, string $date): Builder => $query->whereDate('created_at', '<=', $date))),
+                TableUi::dateRangeFilter(
+                    column: 'created_at',
+                    name: 'created_at',
+                    heading: __('app.fields.created_at'),
+                ),
             ])
             ->recordActions([
                 ViewAction::make()->hiddenLabel(),
@@ -95,7 +90,7 @@ class StaffActivitiesTable
     }
 
     /** @return array<class-string, string> */
-    private static function moduleOptions(): array
+    public static function moduleOptions(): array
     {
         return collect([
             Attendance::class,

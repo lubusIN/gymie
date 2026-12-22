@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Status;
 use App\Filament\Resources\Users\Pages\CreateUser;
 use App\Models\User;
 use Filament\Facades\Filament;
@@ -13,8 +14,8 @@ use Spatie\Permission\PermissionRegistrar;
 uses(RefreshDatabase::class);
 
 it('creates a staff profile', function (): void {
-    Role::findOrCreate('super_admin', 'web');
-    $this->actingAs(User::factory()->create()->assignRole('super_admin'));
+    $role = Role::findOrCreate('super_admin', 'web');
+    $this->actingAs(User::factory()->create()->assignRole($role));
     Filament::setCurrentPanel('admin');
 
     Livewire::test(CreateUser::class)
@@ -28,6 +29,7 @@ it('creates a staff profile', function (): void {
             'joining_date' => '2026-10-01',
             'address' => '12 Market Street',
             'country' => 'India',
+            'role' => $role->getKey(),
             'password' => 'password',
             'password_confirmation' => 'password',
         ])
@@ -38,8 +40,9 @@ it('creates a staff profile', function (): void {
 
     $staff = User::query()->where('email', 'taylor@example.com')->firstOrFail();
 
-    expect($staff->emergency_contact)->toBe('+91 9000000002');
-    expect($staff->joining_date?->toDateString())->toBe('2026-10-01');
+    expect($staff->emergency_contact)->toBe('+91 9000000002')
+        ->and($staff->joining_date?->toDateString())->toBe('2026-10-01')
+        ->and($staff->hasRole($role))->toBeTrue();
 });
 
 it('creates staff profile details through the API', function (): void {
@@ -88,4 +91,66 @@ it('rejects a future staff joining date through the API', function (): void {
         'password_confirmation' => 'password',
     ])->assertUnprocessable()
         ->assertJsonValidationErrors('joining_date');
+});
+
+it('restricts staff self-profile updates to non-administrative fields unless Update:User is granted', function (): void {
+    $staffRole = Role::findOrCreate('staff', 'web');
+    $adminRole = Role::findOrCreate('manager', 'web');
+    $staff = User::factory()->create([
+        'name' => 'Original Staff',
+        'status' => Status::Active,
+        'joining_date' => '2025-01-15',
+    ])->assignRole($staffRole);
+
+    Sanctum::actingAs($staff);
+
+    // Allowed self-profile update succeeds.
+    $this->putJson("/api/v1/users/{$staff->id}", [
+        'name' => 'Updated Self Name',
+        'contact' => '+91 9876543210',
+    ])->assertSuccessful();
+
+    expect($staff->fresh()->name)->toBe('Updated Self Name');
+
+    // Mixed payload containing administrative fields is rejected completely without partial update.
+    $this->putJson("/api/v1/users/{$staff->id}", [
+        'name' => 'Should Not Apply',
+        'status' => 'inactive',
+    ])->assertForbidden();
+
+    $this->putJson("/api/v1/users/{$staff->id}", [
+        'name' => 'Should Not Apply',
+        'joining_date' => '2024-01-01',
+    ])->assertForbidden();
+
+    $this->putJson("/api/v1/users/{$staff->id}", [
+        'name' => 'Should Not Apply',
+        'role_ids' => [$adminRole->id],
+    ])->assertForbidden();
+
+    expect($staff->fresh())
+        ->name->toBe('Updated Self Name')
+        ->status->toBe(Status::Active)
+        ->and($staff->fresh()->joining_date?->toDateString())->toBe('2025-01-15')
+        ->and($staff->fresh()->hasRole($adminRole))->toBeFalse();
+
+    // Authorized administrator with Update:User + Update:Role can update administrative fields.
+    $admin = User::factory()->create();
+    $admin->givePermissionTo([
+        Permission::findOrCreate('Update:User', 'web'),
+        Permission::findOrCreate('Update:Role', 'web'),
+    ]);
+    $admin->assignRole($adminRole);
+    Sanctum::actingAs($admin);
+
+    $this->putJson("/api/v1/users/{$staff->id}", [
+        'status' => 'inactive',
+        'joining_date' => '2025-02-01',
+        'role_ids' => [$adminRole->id],
+    ])->assertSuccessful();
+
+    expect($staff->fresh())
+        ->status->toBe(Status::Inactive)
+        ->and($staff->fresh()->joining_date?->toDateString())->toBe('2025-02-01')
+        ->and($staff->fresh()->hasRole($adminRole))->toBeTrue();
 });

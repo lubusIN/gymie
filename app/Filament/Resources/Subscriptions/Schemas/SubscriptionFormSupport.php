@@ -9,9 +9,9 @@ use App\Models\Plan;
 use App\Models\Subscription;
 use App\Support\Billing\AdmissionFee;
 use App\Support\Billing\Currency;
+use App\Support\Billing\InvoiceBreakdown;
 use App\Support\Billing\InvoiceCalculator;
 use App\Support\Billing\PaymentMethod;
-use App\Support\Billing\TaxRate;
 use App\Support\Data;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Fieldset;
@@ -206,6 +206,25 @@ final class SubscriptionFormSupport
         return InvoiceCalculator::percentageDiscount($fee, $rate, Currency::precision(Helpers::getCurrencyCode()));
     }
 
+    public static function previewBreakdown(Get $get): InvoiceBreakdown
+    {
+        $paid = PaymentMethod::isOnline(self::stringState($get, 'payment_method'))
+            ? 0.0
+            : self::floatState($get, 'paid_amount');
+
+        return InvoiceBreakdown::fromPreview(
+            membershipFee: self::floatState($get, 'subscription_fee'),
+            admissionFee: self::floatState($get, 'admission_fee'),
+            discountAmount: self::floatState($get, 'discount_amount'),
+            discountRate: self::floatState($get, 'discount') ?: null,
+            taxRate: Helpers::getTaxRate(),
+            taxAmount: self::floatState($get, 'tax'),
+            totalAmount: self::floatState($get, 'total_amount'),
+            paidAmount: $paid,
+            dueAmount: self::floatState($get, 'due_amount'),
+        );
+    }
+
     /**
      * Build the shared read-only financial breakdown fieldset used in subscription and renewal modals.
      */
@@ -217,7 +236,7 @@ final class SubscriptionFormSupport
             ->extraAttributes(['class' => 'gymie-payment-summary bg-gray-50/75 dark:bg-white/5'])
             ->schema([
                 TextEntry::make('summary_subscription_fee')
-                    ->label(__('app.fields.subscription_fee'))
+                    ->label(__('app.fields.membership_fee'))
                     ->inlineLabel()
                     ->alignEnd()
                     ->state(fn (Get $get): string => Helpers::formatCurrency(self::floatState($get, 'subscription_fee'))),
@@ -225,42 +244,56 @@ final class SubscriptionFormSupport
                     ->label(__('app.fields.admission_fee'))
                     ->inlineLabel()
                     ->alignEnd()
-                    ->visible(fn (Get $get): bool => self::floatState($get, 'configured_admission_fee') > 0
-                        || self::floatState($get, 'admission_fee') > 0)
+                    ->visible(fn (Get $get): bool => self::previewBreakdown($get)->showAdmissionFee())
                     ->state(fn (Get $get): string => Helpers::formatCurrency(self::floatState($get, 'admission_fee'))),
+                TextEntry::make('summary_subtotal')
+                    ->label(__('app.invoices.pdf.subtotal'))
+                    ->inlineLabel()
+                    ->alignEnd()
+                    ->visible(fn (Get $get): bool => self::previewBreakdown($get)->showSubtotal())
+                    ->state(fn (Get $get): string => Helpers::formatCurrency(self::previewBreakdown($get)->subtotal)),
                 TextEntry::make('summary_discount')
-                    ->label(__('app.fields.discount'))
+                    ->label(fn (Get $get): string => self::previewBreakdown($get)->discountLabel())
                     ->inlineLabel()
                     ->alignEnd()
-                    ->state(fn (Get $get): string => Helpers::formatCurrency(self::floatState($get, 'discount_amount'))),
+                    ->color('gray')
+                    ->visible(fn (Get $get): bool => self::previewBreakdown($get)->showDiscount())
+                    ->state(fn (Get $get): string => '−'.Helpers::formatCurrency(self::floatState($get, 'discount_amount'))),
+                TextEntry::make('summary_taxable_amount')
+                    ->label(__('app.fields.taxable_amount'))
+                    ->inlineLabel()
+                    ->alignEnd()
+                    ->visible(fn (Get $get): bool => self::previewBreakdown($get)->showTaxableAmount())
+                    ->state(fn (Get $get): string => Helpers::formatCurrency(self::previewBreakdown($get)->taxableAmount)),
                 TextEntry::make('summary_tax')
-                    ->label(fn (): string => TaxRate::label(Helpers::getTaxRate()))
+                    ->label(fn (Get $get): string => self::previewBreakdown($get)->taxLabel())
                     ->inlineLabel()
                     ->alignEnd()
+                    ->visible(fn (Get $get): bool => self::previewBreakdown($get)->showTax())
                     ->state(fn (Get $get): string => Helpers::formatCurrency(self::floatState($get, 'tax'))),
                 TextEntry::make('summary_total_amount')
-                    ->label(__('app.fields.total_amount'))
+                    ->label(__('app.fields.total'))
                     ->inlineLabel()
                     ->alignEnd()
                     ->weight(FontWeight::SemiBold)
                     ->extraEntryWrapperAttributes(['class' => 'gymie-payment-summary-settlement'])
                     ->state(fn (Get $get): string => Helpers::formatCurrency(self::floatState($get, 'total_amount'))),
                 TextEntry::make('summary_paid_amount')
-                    ->label(__('app.fields.paid_amount'))
+                    ->label(__('app.invoices.pdf.amount_paid'))
                     ->inlineLabel()
                     ->alignEnd()
-                    ->state(fn (Get $get): string => Helpers::formatCurrency(
-                        PaymentMethod::isOnline(self::stringState($get, 'payment_method'))
-                            ? 0.0
-                            : self::floatState($get, 'paid_amount')
-                    )),
+                    ->visible(fn (Get $get): bool => self::previewBreakdown($get)->showPaidAmount())
+                    ->state(fn (Get $get): string => Helpers::formatCurrency(self::previewBreakdown($get)->paidAmount)),
                 TextEntry::make('summary_due_amount')
-                    ->label(__('app.fields.due_amount'))
+                    ->label(__('app.fields.amount_due'))
                     ->inlineLabel()
                     ->alignEnd()
                     ->weight(FontWeight::Bold)
                     ->size(TextSize::Large)
                     ->color('primary')
+                    ->helperText(fn (Get $get): ?string => self::previewBreakdown($get)->isComplimentary()
+                        ? __('app.invoices.pdf.no_payment_required')
+                        : null)
                     ->extraEntryWrapperAttributes(['class' => 'gymie-payment-summary-settlement'])
                     ->state(fn (Get $get): string => Helpers::formatCurrency(self::floatState($get, 'due_amount'))),
             ]);

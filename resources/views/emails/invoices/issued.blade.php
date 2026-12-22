@@ -14,26 +14,59 @@
         </div>
     @endif
 
+    @php
+        $breakdown = \App\Support\Billing\InvoiceBreakdown::fromInvoice($invoice);
+    @endphp
+
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top: 18px; border-top: 1px solid #e5e7eb;">
-        @if ($invoice->tax_rate !== null || (float) $invoice->tax > 0)
+        <tr>
+            <td style="padding: 14px 0 0; font-size: 13px; color: #6b7280;">{{ __('app.fields.membership_fee') }}</td>
+            <td style="padding: 14px 0 0; font-size: 13px; color: #111827; font-weight: 700;" align="right">{{ $invoice->formatAmount($breakdown->membershipFee) }}</td>
+        </tr>
+        @if ($breakdown->showAdmissionFee())
             <tr>
-                <td style="padding: 14px 0 0; font-size: 13px; color: #6b7280;">{{ $invoice->taxLabel() }}</td>
-                <td style="padding: 14px 0 0; font-size: 13px; color: #111827; font-weight: 700;" align="right">{{ $invoice->formatAmount($invoice->tax) }}</td>
+                <td style="padding: 10px 0 0; font-size: 13px; color: #6b7280;">{{ __('app.fields.admission_fee') }}</td>
+                <td style="padding: 10px 0 0; font-size: 13px; color: #111827; font-weight: 700;" align="right">{{ $invoice->formatAmount($breakdown->admissionFee) }}</td>
+            </tr>
+        @endif
+        @if ($breakdown->showDiscount())
+            <tr>
+                <td style="padding: 10px 0 0; font-size: 13px; color: #6b7280;">{{ $breakdown->discountLabel() }}</td>
+                <td style="padding: 10px 0 0; font-size: 13px; color: #111827; font-weight: 700;" align="right">−{{ $invoice->formatAmount($breakdown->discountAmount) }}</td>
+            </tr>
+        @endif
+        @if ($breakdown->showTaxableAmount())
+            <tr>
+                <td style="padding: 10px 0 0; font-size: 13px; color: #6b7280;">{{ __('app.fields.taxable_amount') }}</td>
+                <td style="padding: 10px 0 0; font-size: 13px; color: #111827; font-weight: 700;" align="right">{{ $invoice->formatAmount($breakdown->taxableAmount) }}</td>
+            </tr>
+        @endif
+        @if ($breakdown->showTax())
+            <tr>
+                <td style="padding: 10px 0 0; font-size: 13px; color: #6b7280;">{{ $breakdown->taxLabel() }}</td>
+                <td style="padding: 10px 0 0; font-size: 13px; color: #111827; font-weight: 700;" align="right">{{ $invoice->formatAmount($breakdown->taxAmount) }}</td>
             </tr>
         @endif
         <tr>
             <td style="padding: 14px 0 0; font-size: 13px; color: #6b7280;">{{ __('app.fields.total') }}</td>
-            <td style="padding: 14px 0 0; font-size: 13px; color: #111827; font-weight: 700;" align="right">{{ $invoice->formatAmount($invoice->total_amount) }}</td>
+            <td style="padding: 14px 0 0; font-size: 13px; color: #111827; font-weight: 700;" align="right">{{ $invoice->formatAmount($breakdown->totalAmount) }}</td>
         </tr>
+        @if ($breakdown->showPaidAmount())
+            <tr>
+                <td style="padding: 10px 0 0; font-size: 13px; color: #6b7280;">{{ __('app.invoices.pdf.amount_paid') }}</td>
+                <td style="padding: 10px 0 0; font-size: 13px; color: #111827; font-weight: 700;" align="right">{{ $invoice->formatAmount($breakdown->paidAmount) }}</td>
+            </tr>
+        @endif
         <tr>
-            <td style="padding: 10px 0 0; font-size: 13px; color: #6b7280;">{{ __('app.fields.paid') }}</td>
-            <td style="padding: 10px 0 0; font-size: 13px; color: #111827; font-weight: 700;" align="right">{{ $invoice->formatAmount($invoice->paid_amount) }}</td>
+            <td style="padding: 10px 0 0; font-size: 13px; color: #6b7280;">{{ __('app.fields.amount_due') }}</td>
+            <td style="padding: 10px 0 0; font-size: 13px; color: #111827; font-weight: 800;" align="right">{{ $invoice->formatAmount($breakdown->dueAmount) }}</td>
         </tr>
-        <tr>
-            <td style="padding: 10px 0 0; font-size: 13px; color: #6b7280;">{{ __('app.fields.due') }}</td>
-            <td style="padding: 10px 0 0; font-size: 13px; color: #111827; font-weight: 800;" align="right">{{ $invoice->formatAmount($invoice->due_amount) }}</td>
-        </tr>
-        @if (filled($invoice->due_date))
+        @if ($breakdown->isComplimentary())
+            <tr>
+                <td colspan="2" style="padding: 6px 0 0; font-size: 12px; color: #6b7280;" align="right">{{ __('app.invoices.pdf.no_payment_required') }}</td>
+            </tr>
+        @endif
+        @if (filled($invoice->due_date) && ! $breakdown->isComplimentary())
             <tr>
                 <td style="padding: 10px 0 0; font-size: 13px; color: #6b7280;">{{ __('app.fields.due_date') }}</td>
                 <td style="padding: 10px 0 0; font-size: 13px; color: #111827; font-weight: 700;" align="right">{{ optional($invoice->due_date)->translatedFormat('d M Y') }}</td>

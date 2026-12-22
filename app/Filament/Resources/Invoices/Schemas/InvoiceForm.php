@@ -5,9 +5,9 @@ namespace App\Filament\Resources\Invoices\Schemas;
 use App\Helpers\Helpers;
 use App\Models\Invoice;
 use App\Support\Billing\Currency;
+use App\Support\Billing\InvoiceBreakdown;
 use App\Support\Billing\InvoiceCalculator;
 use App\Support\Billing\PaymentMethod;
-use App\Support\Billing\TaxRate;
 use App\Support\Data;
 use App\Support\Filament\DiscountSelect;
 use Filament\Forms\Components\DatePicker;
@@ -161,7 +161,7 @@ class InvoiceForm
                         ->extraAttributes(['class' => 'gymie-payment-summary'])
                         ->schema([
                             TextEntry::make('summary_fee')
-                                ->label(__('app.fields.fee'))
+                                ->label(__('app.fields.membership_fee'))
                                 ->state(fn (Get $get, ?Invoice $record): string => ($record ?? new Invoice)->formatAmount(Data::float($get('subscription_fee'))))
                                 ->alignEnd(),
                             TextEntry::make('summary_admission_fee')
@@ -169,19 +169,27 @@ class InvoiceForm
                                 ->state(fn (?Invoice $record): string => ($record ?? new Invoice)->formatAmount((float) ($record?->admission_fee ?? 0)))
                                 ->alignEnd()
                                 ->visible(fn (?Invoice $record): bool => (float) ($record?->admission_fee ?? 0) > 0),
-                            TextEntry::make('summary_tax')
-                                ->label(fn (?Invoice $record): string => $record?->taxLabel() ?? TaxRate::label(Helpers::getTaxRate()))
-                                ->state(fn (Get $get, ?Invoice $record): string => ($record ?? new Invoice)->formatAmount(Data::float($get('tax'))))
+                            TextEntry::make('summary_subtotal')
+                                ->label(__('app.invoices.pdf.subtotal'))
+                                ->state(fn (Get $get, ?Invoice $record): string => ($record ?? new Invoice)->formatAmount(self::previewBreakdown($get, $record)->subtotal))
                                 ->alignEnd()
-                                ->visible(fn (Get $get, ?Invoice $record): bool => $record?->tax_rate !== null || Data::float($get('tax')) > 0),
+                                ->visible(fn (Get $get, ?Invoice $record): bool => self::previewBreakdown($get, $record)->showSubtotal()),
                             TextEntry::make('summary_discount')
-                                ->label(fn (Get $get): string => Data::float($get('discount')) > 0
-                                    ? __('app.fields.discount_with_rate', ['rate' => Data::float($get('discount'))])
-                                    : __('app.fields.discount'))
+                                ->label(fn (Get $get, ?Invoice $record): string => self::previewBreakdown($get, $record)->discountLabel())
                                 ->state(fn (Get $get, ?Invoice $record): string => '−'.($record ?? new Invoice)->formatAmount(Data::float($get('discount_amount'))))
                                 ->alignEnd()
                                 ->color('gray')
                                 ->visible(fn (Get $get): bool => Data::float($get('discount_amount')) > 0),
+                            TextEntry::make('summary_taxable_amount')
+                                ->label(__('app.fields.taxable_amount'))
+                                ->state(fn (Get $get, ?Invoice $record): string => ($record ?? new Invoice)->formatAmount(self::previewBreakdown($get, $record)->taxableAmount))
+                                ->alignEnd()
+                                ->visible(fn (Get $get, ?Invoice $record): bool => self::previewBreakdown($get, $record)->showTaxableAmount()),
+                            TextEntry::make('summary_tax')
+                                ->label(fn (Get $get, ?Invoice $record): string => self::previewBreakdown($get, $record)->taxLabel())
+                                ->state(fn (Get $get, ?Invoice $record): string => ($record ?? new Invoice)->formatAmount(Data::float($get('tax'))))
+                                ->alignEnd()
+                                ->visible(fn (Get $get, ?Invoice $record): bool => self::previewBreakdown($get, $record)->showTax()),
                             TextEntry::make('summary_total')
                                 ->label(__('app.fields.total'))
                                 ->state(fn (Get $get, ?Invoice $record): string => ($record ?? new Invoice)->formatAmount(Data::float($get('total_amount'))))
@@ -192,6 +200,26 @@ class InvoiceForm
                         ]),
                 ]),
         ];
+    }
+
+    private static function previewBreakdown(Get $get, ?Invoice $record): InvoiceBreakdown
+    {
+        $invoice = $record ?? new Invoice;
+
+        return InvoiceBreakdown::fromPreview(
+            membershipFee: Data::float($get('subscription_fee')),
+            admissionFee: (float) ($record?->admission_fee ?? 0),
+            discountAmount: Data::float($get('discount_amount')),
+            discountRate: Data::float($get('discount')) ?: null,
+            taxRate: $record !== null ? ($record->tax_rate !== null ? (float) $record->tax_rate : null) : Helpers::getTaxRate(),
+            taxAmount: Data::float($get('tax')),
+            totalAmount: Data::float($get('total_amount')),
+            paidAmount: Data::float($get('paid_amount')),
+            dueAmount: Data::float($get('due_amount')),
+            currency: $invoice->currencyCode(),
+            calculationVersion: $invoice->calculationVersion(),
+            status: $record?->status?->value,
+        );
     }
 
     /**

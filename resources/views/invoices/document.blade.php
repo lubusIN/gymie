@@ -415,9 +415,10 @@
         default => 'badge-muted',
     };
 
-    $gross = max((float) ($invoice->subscription_fee ?? 0), 0);
-    $paidAmount = (float) ($invoice->paid_amount ?? 0);
-    $dueAmount = (float) ($invoice->due_amount ?? 0);
+    $breakdown ??= \App\Support\Billing\InvoiceBreakdown::fromInvoice($invoice);
+    $gross = $breakdown->membershipFee;
+    $paidAmount = $breakdown->paidAmount;
+    $dueAmount = $breakdown->dueAmount;
 
     $gymDomain = preg_replace('/\s+/', '', strtolower($gymName));
     $gymDomain = preg_replace('/[^a-z0-9]+/', '', (string) $gymDomain);
@@ -530,32 +531,48 @@
                         </td>
                         <td class="right item-amount"><span class="money">{{ $invoice->formatAmount($gross) }}</span></td>
                     </tr>
+                    @if ($breakdown->showAdmissionFee())
+                        <tr>
+                            <td>
+                                <p class="desc-title">{{ __('app.fields.admission_fee') }}</p>
+                            </td>
+                            <td class="right item-amount"><span class="money">{{ $invoice->formatAmount($breakdown->admissionFee) }}</span></td>
+                        </tr>
+                    @endif
                 </tbody>
             </table>
 
             <table class="totals" aria-label="Invoice totals">
                 <tbody>
-                    <tr>
-                        <td>{{ __('app.invoices.pdf.subtotal') }}</td>
-                        <td class="right strong"><span class="money">{{ $invoice->formatAmount($gross) }}</span></td>
-                    </tr>
-                    @if ((float) ($invoice->discount_amount ?? 0) > 0)
+                    @if ($breakdown->showSubtotal())
                         <tr>
-                            <td>{{ __('app.fields.discount') }}</td>
-                            <td class="right strong">-<span class="money">{{ $invoice->formatAmount($invoice->discount_amount) }}</span></td>
+                            <td>{{ __('app.invoices.pdf.subtotal') }}</td>
+                            <td class="right strong"><span class="money">{{ $invoice->formatAmount($breakdown->subtotal) }}</span></td>
                         </tr>
                     @endif
-                    @if ($invoice->tax_rate !== null || (float) $invoice->tax > 0)
+                    @if ($breakdown->showDiscount())
                         <tr>
-                            <td>{{ $invoice->taxLabel() }}</td>
-                            <td class="right strong"><span class="money">{{ $invoice->formatAmount($invoice->tax) }}</span></td>
+                            <td>{{ $breakdown->discountLabel() }}</td>
+                            <td class="right strong">−<span class="money">{{ $invoice->formatAmount($breakdown->discountAmount) }}</span></td>
+                        </tr>
+                    @endif
+                    @if ($breakdown->showTaxableAmount())
+                        <tr>
+                            <td>{{ __('app.fields.taxable_amount') }}</td>
+                            <td class="right strong"><span class="money">{{ $invoice->formatAmount($breakdown->taxableAmount) }}</span></td>
+                        </tr>
+                    @endif
+                    @if ($breakdown->showTax())
+                        <tr>
+                            <td>{{ $breakdown->taxLabel() }}</td>
+                            <td class="right strong"><span class="money">{{ $invoice->formatAmount($breakdown->taxAmount) }}</span></td>
                         </tr>
                     @endif
                     <tr>
                         <td>{{ __('app.fields.total') }}</td>
-                        <td class="right strong"><span class="money">{{ $invoice->formatAmount($invoice->total_amount) }}</span></td>
+                        <td class="right strong"><span class="money">{{ $invoice->formatAmount($breakdown->totalAmount) }}</span></td>
                     </tr>
-                    @if ($paidAmount > 0 && $dueAmount > 0)
+                    @if ($breakdown->showPaidAmount() && $dueAmount > 0)
                         <tr>
                             <td>{{ __('app.invoices.pdf.amount_paid') }}</td>
                             <td class="right strong"><span class="money">{{ $invoice->formatAmount($paidAmount) }}</span></td>
@@ -566,12 +583,25 @@
                     </tr>
                     <tr class="total-row">
                         <td>
-                            {{ $dueAmount <= 0 ? __('app.invoices.pdf.total_paid') : __('app.invoices.pdf.total_due') }}
+                            @if ($breakdown->isComplimentary())
+                                {{ __('app.fields.amount_due') }}
+                            @elseif ($dueAmount <= 0)
+                                {{ __('app.invoices.pdf.total_paid') }}
+                            @else
+                                {{ __('app.invoices.pdf.total_due') }}
+                            @endif
                         </td>
                         <td class="right amount">
-                            <span class="money">{{ $invoice->formatAmount($dueAmount <= 0 ? $paidAmount : $dueAmount) }}</span>
+                            <span class="money">{{ $invoice->formatAmount(($dueAmount <= 0 && ! $breakdown->isComplimentary()) ? $paidAmount : $dueAmount) }}</span>
                         </td>
                     </tr>
+                    @if ($breakdown->isComplimentary())
+                        <tr>
+                            <td colspan="2" class="right" style="font-size: 9pt; color: var(--muted); padding-top: 4pt;">
+                                {{ __('app.invoices.pdf.no_payment_required') }}
+                            </td>
+                        </tr>
+                    @endif
                 </tbody>
             </table>
 

@@ -4,6 +4,11 @@ namespace App\Support\Invoices;
 
 use App\Helpers\Helpers;
 use App\Models\Invoice;
+use App\Models\Member;
+use App\Models\Plan;
+use App\Models\Subscription;
+use App\Support\AppConfig;
+use App\Support\Billing\InvoiceBreakdown;
 use Illuminate\Support\Carbon;
 
 /**
@@ -69,7 +74,7 @@ final class InvoiceDocument
             $missing[] = __('app.invoices.missing.member');
         }
 
-        if ((float) ($invoice->total_amount ?? 0) <= 0) {
+        if ($invoice->total_amount === null || (float) $invoice->total_amount < 0) {
             $missing[] = __('app.invoices.missing.total_amount');
         }
 
@@ -91,9 +96,11 @@ final class InvoiceDocument
      *
      * @return array{
      *   invoice: Invoice,
-     *   member: \App\Models\Member|null,
-     *   subscription: \App\Models\Subscription|null,
-     *   plan: \App\Models\Plan|null,
+     *   breakdown: InvoiceBreakdown,
+     *   breakdown: InvoiceBreakdown,
+     *   member: Member|null,
+     *   subscription: Subscription|null,
+     *   plan: Plan|null,
      *   settings: array<string, mixed>,
      *   missing: list<string>,
      *   generated_at: string,
@@ -108,12 +115,13 @@ final class InvoiceDocument
 
         return [
             'invoice' => $invoice,
+            'breakdown' => InvoiceBreakdown::fromInvoice($invoice),
             'member' => $invoice->subscription?->member,
             'subscription' => $invoice->subscription,
             'plan' => $invoice->subscription?->plan,
             'settings' => $settings,
             'missing' => $missing,
-            'generated_at' => Carbon::now(\App\Support\AppConfig::timezone())->toDateTimeString(),
+            'generated_at' => Carbon::now(AppConfig::timezone())->toDateTimeString(),
             'logo_data_uri' => self::logoDataUriFromSettings($settings),
         ];
     }

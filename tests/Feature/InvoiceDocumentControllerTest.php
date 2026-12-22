@@ -149,13 +149,8 @@ it('downloads the invoice as a PDF when the user has permission', function (): v
 it('shows a friendly error state when the invoice is missing required data', function (): void {
     ['user' => $user, 'invoice' => $invoice] = makeInvoiceWithViewer();
 
-    $invoice->update([
-        'subscription_fee' => 0,
-        'discount_amount' => 0,
-        'tax' => 0,
-        'total_amount' => 0,
-        'due_amount' => 0,
-        'paid_amount' => 0,
+    DB::table('invoices')->where('id', $invoice->id)->update([
+        'number' => '',
     ]);
 
     $this

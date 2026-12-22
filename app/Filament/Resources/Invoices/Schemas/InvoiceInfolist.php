@@ -8,6 +8,10 @@ use App\Filament\Resources\Invoices\RelationManagers\InvoiceTransactionsRelation
 use App\Filament\Resources\Members\MemberResource;
 use App\Filament\Resources\Subscriptions\SubscriptionResource;
 use App\Models\Invoice;
+use App\Models\User;
+use App\Support\AppConfig;
+use App\Support\Billing\AdmissionFee;
+use App\Support\Billing\InvoiceBreakdown;
 use App\Support\Billing\InvoiceDisplay;
 use App\Support\Billing\PaymentMethod;
 use Filament\Infolists\Components\TextEntry;
@@ -118,6 +122,22 @@ class InvoiceInfolist
                     ->label(__('app.fields.discount_note'))
                     ->columnSpanFull()
                     ->visible(fn (Invoice $record): bool => filled($record->discount_note)),
+                TextEntry::make('admission_fee_adjustment')
+                    ->label(__('app.fields.admission_fee_adjustment'))
+                    ->columnSpanFull()
+                    ->visible(fn (Invoice $record): bool => AdmissionFee::canAdjust(auth()->user())
+                        && $record->admission_fee_adjusted_at !== null)
+                    ->state(function (Invoice $record): string {
+                        $actor = User::query()->find($record->admission_fee_adjusted_by)?->name ?? __('app.placeholders.system');
+
+                        return __('app.invoices.pdf.adjusted_from_to', [
+                            'configured' => $record->formatAmount($record->configured_admission_fee),
+                            'applied' => $record->formatAmount($record->admission_fee),
+                            'actor' => $actor,
+                            'date' => $record->admission_fee_adjusted_at?->timezone(AppConfig::timezone())->format('d M Y, h:i A') ?? __('app.placeholders.dash'),
+                            'reason' => (string) ($record->admission_fee_adjustment_reason ?? ''),
+                        ]);
+                    }),
             ]);
     }
 
@@ -144,22 +164,35 @@ class InvoiceInfolist
             ->extraAttributes(['class' => 'gymie-payment-summary'])
             ->schema([
                 TextEntry::make('subscription_fee')
-                    ->label(__('app.fields.fee'))
+                    ->label(__('app.fields.membership_fee'))
                     ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
                     ->alignEnd(),
-                TextEntry::make('tax')
-                    ->label(fn (Invoice $record): string => $record->taxLabel())
+                TextEntry::make('admission_fee')
+                    ->label(__('app.fields.admission_fee'))
                     ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
                     ->alignEnd()
-                    ->visible(fn (Invoice $record): bool => $record->tax_rate !== null || (float) $record->tax > 0),
+                    ->visible(fn (Invoice $record): bool => InvoiceBreakdown::fromInvoice($record)->showAdmissionFee()),
+                TextEntry::make('summary_subtotal')
+                    ->label(__('app.invoices.pdf.subtotal'))
+                    ->state(fn (Invoice $record): string => $record->formatAmount(InvoiceBreakdown::fromInvoice($record)->subtotal))
+                    ->alignEnd()
+                    ->visible(fn (Invoice $record): bool => InvoiceBreakdown::fromInvoice($record)->showSubtotal()),
                 TextEntry::make('discount_amount')
-                    ->label(fn (Invoice $record): string => $record->discount
-                        ? __('app.fields.discount_with_rate', ['rate' => $record->discount])
-                        : __('app.fields.discount'))
+                    ->label(fn (Invoice $record): string => InvoiceBreakdown::fromInvoice($record)->discountLabel())
                     ->formatStateUsing(fn ($state, Invoice $record): string => '−'.$record->formatAmount($state))
                     ->alignEnd()
                     ->color('gray')
-                    ->visible(fn (Invoice $record): bool => (float) $record->discount_amount > 0),
+                    ->visible(fn (Invoice $record): bool => InvoiceBreakdown::fromInvoice($record)->showDiscount()),
+                TextEntry::make('summary_taxable_amount')
+                    ->label(__('app.fields.taxable_amount'))
+                    ->state(fn (Invoice $record): string => $record->formatAmount(InvoiceBreakdown::fromInvoice($record)->taxableAmount))
+                    ->alignEnd()
+                    ->visible(fn (Invoice $record): bool => InvoiceBreakdown::fromInvoice($record)->showTaxableAmount()),
+                TextEntry::make('tax')
+                    ->label(fn (Invoice $record): string => InvoiceBreakdown::fromInvoice($record)->taxLabel())
+                    ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
+                    ->alignEnd()
+                    ->visible(fn (Invoice $record): bool => InvoiceBreakdown::fromInvoice($record)->showTax()),
                 TextEntry::make('total_amount')
                     ->label(__('app.fields.total'))
                     ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
@@ -168,10 +201,11 @@ class InvoiceInfolist
                     ->size(TextSize::Medium)
                     ->extraEntryWrapperAttributes(['class' => 'gymie-payment-summary-settlement']),
                 TextEntry::make('paid_amount')
-                    ->label(__('app.fields.paid'))
+                    ->label(__('app.invoices.pdf.amount_paid'))
                     ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
                     ->alignEnd()
                     ->weight(FontWeight::Medium)
+                    ->visible(fn (Invoice $record): bool => InvoiceBreakdown::fromInvoice($record)->showPaidAmount())
                     ->color(fn ($state): string => (float) $state > 0 ? 'success' : 'gray'),
                 TextEntry::make('due_amount')
                     ->label(__('app.fields.amount_due'))
@@ -179,6 +213,9 @@ class InvoiceInfolist
                     ->alignEnd()
                     ->weight(FontWeight::Bold)
                     ->size(TextSize::Large)
+                    ->helperText(fn (Invoice $record): ?string => InvoiceBreakdown::fromInvoice($record)->isComplimentary()
+                        ? __('app.invoices.pdf.no_payment_required')
+                        : null)
                     ->extraEntryWrapperAttributes(['class' => 'gymie-payment-summary-settlement'])
                     ->color(function ($state, Invoice $record): string {
                         if (in_array($record->status, [Status::Cancelled, Status::Refund], true)) {

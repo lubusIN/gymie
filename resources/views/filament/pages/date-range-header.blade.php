@@ -8,6 +8,7 @@ $subheading = $page->getSubheading();
 $period = (string) ($page->filters['period'] ?? '7days');
 $actions = $page->getCachedHeaderActions();
 $actionsAlignment = $page->getHeaderActionsAlignment();
+$actionsBeforeForm = (bool) ($actionsBeforeForm ?? false);
 
 $beforeActions = \Filament\Support\Facades\FilamentView::renderHook(
 \Filament\View\PanelsRenderHook::PAGE_HEADER_ACTIONS_BEFORE,
@@ -41,6 +42,12 @@ scopes: $page->getRenderHookScopes(),
     <div class="fi-header-actions-ctn flex-wrap" wire:init="ensureDefaultFilters">
         {{ $beforeActions }}
 
+        @if ($actionsBeforeForm && $actions)
+        <x-filament::actions
+            :actions="$actions"
+            :alignment="$actionsAlignment" />
+        @endif
+
         <div class="flex flex-wrap items-center justify-end gap-2">
             {{ $dateRangeForm }}
 
@@ -51,7 +58,7 @@ scopes: $page->getRenderHookScopes(),
             @endif
         </div>
 
-        @if ($actions)
+        @if (! $actionsBeforeForm && $actions)
         <x-filament::actions
             :actions="$actions"
             :alignment="$actionsAlignment" />

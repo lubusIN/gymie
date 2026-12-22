@@ -35,7 +35,9 @@ use Filament\Navigation\NavigationItem;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Filament\Support\Icons\Heroicon;
 use Filament\View\PanelsRenderHook;
+use Illuminate\Contracts\View\View;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -57,7 +59,7 @@ class AdminPanelProvider extends PanelProvider
     public function panel(Panel $panel): Panel
     {
         return $this->basePanel($panel)
-            ->navigation(fn(NavigationBuilder $builder) => $this->buildNavigation($builder));
+            ->navigation(fn (NavigationBuilder $builder) => $this->buildNavigation($builder));
     }
 
     /**
@@ -73,16 +75,17 @@ class AdminPanelProvider extends PanelProvider
             ->login()
             ->passwordReset()
             ->brandName('Gymie')
-            ->brandLogo(fn(): string | HtmlString => $this->isAuthenticationPage()
+            ->brandLogo(fn (): string|HtmlString => $this->isAuthenticationPage()
                 ? new HtmlString(view('filament.auth.logo')->render())
                 : '/images/logo.svg')
-            ->darkModeBrandLogo(fn(): ?string => $this->isAuthenticationPage() ? null : '/images/logo-dark-mode.svg')
-            ->brandLogoHeight(fn(): string => $this->isAuthenticationPage() ? '3rem' : '2.5rem')
+            ->darkModeBrandLogo(fn (): ?string => $this->isAuthenticationPage() ? null : '/images/logo-dark-mode.svg')
+            ->brandLogoHeight(fn (): string => $this->isAuthenticationPage() ? '3rem' : '2.5rem')
             ->favicon('/images/favicon.svg')
             ->unsavedChangesAlerts()
             ->colors($this->colors())
+            ->darkMode(false)
             ->defaultThemeMode(ThemeMode::Light)
-            ->sidebarWidth('12rem')
+            ->sidebarWidth('13.25rem')
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
             ->pages([
@@ -92,8 +95,8 @@ class AdminPanelProvider extends PanelProvider
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\\Filament\\Widgets')
             ->widgets([])
             ->plugins([FilamentShieldPlugin::make()
-                ->navigationIcon(fn(): null => null)
-                ->activeNavigationIcon(fn(): null => null)])
+                ->navigationIcon(fn (): null => null)
+                ->activeNavigationIcon(fn (): null => null)])
             ->middleware([
                 SetAppLocale::class,
                 EncryptCookies::class,
@@ -112,11 +115,27 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->databaseNotifications()
             ->globalSearchKeyBindings(['command+k', 'ctrl+k'])
+            ->globalSearchFieldKeyBindingSuffix()
+            ->renderHook(
+                PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
+                fn (): View => view('filament.topbar.breadcrumbs'),
+            )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_AFTER,
-                fn(): HtmlString => new HtmlString(
+                fn (): HtmlString => new HtmlString(
                     Blade::render('@livewire(\\App\\Filament\\Livewire\\LocaleSwitcher::class, [], key(\'locale-switcher\'))')
                 ),
+            )
+            ->renderHook(
+                PanelsRenderHook::SIDEBAR_FOOTER,
+                fn (): View|HtmlString => Settings::canAccess()
+                    ? view('filament.sidebar.settings-footer', [
+                        'active' => request()->routeIs(Settings::getNavigationItemActiveRoutePattern()),
+                        'icon' => Heroicon::OutlinedCog6Tooth,
+                        'label' => Settings::getNavigationLabel(),
+                        'url' => Settings::getUrl(),
+                    ])
+                    : new HtmlString(''),
             );
     }
 
@@ -134,7 +153,6 @@ class AdminPanelProvider extends PanelProvider
     protected function buildNavigation(NavigationBuilder $builder): NavigationBuilder
     {
         $administration = [
-            ...Settings::getNavigationItems(),
             ...UserResource::getNavigationItems(),
             ...StaffLeaveResource::getNavigationItems(),
             ...RoleResource::getNavigationItems(),
@@ -155,11 +173,30 @@ class AdminPanelProvider extends PanelProvider
             ...CommunicationDeliveryResource::getNavigationItems(),
         ];
 
+        $planNavigationItems = [];
+
+        if (PlanResource::canViewAny()) {
+            $planNavigationItems = array_map(
+                fn (NavigationItem $item): NavigationItem => $item
+                    ->label(__('app.ui.plans_and_services'))
+                    ->isActiveWhen(
+                        fn (): bool => request()->routeIs('filament.admin.resources.plans.*')
+                            || request()->routeIs('filament.admin.resources.services.*'),
+                    ),
+                PlanResource::getNavigationItems(),
+            );
+        } elseif (ServiceResource::canViewAny()) {
+            $planNavigationItems = [
+                NavigationItem::make(__('app.ui.plans_and_services'))
+                    ->url(ServiceResource::getUrl('index'))
+                    ->isActiveWhen(fn (): bool => request()->routeIs('filament.admin.resources.services.*')),
+            ];
+        }
+
         $memberships = [
             ...MemberResource::getNavigationItems(),
-            ...PlanResource::getNavigationItems(),
-            ...ServiceResource::getNavigationItems(),
             ...SubscriptionResource::getNavigationItems(),
+            ...$planNavigationItems,
         ];
 
         return $builder
@@ -193,8 +230,8 @@ class AdminPanelProvider extends PanelProvider
                 [
                     NavigationItem::make(__('app.navigation.dashboard'))
                         ->icon('heroicon-o-chart-bar')
-                        ->url(fn() => Dashboard::getUrl())
-                        ->activeWhen(fn() => request()->routeIs('filament.admin.pages.dashboard')),
+                        ->url(fn () => Dashboard::getUrl())
+                        ->activeWhen(fn () => request()->routeIs('filament.admin.pages.dashboard')),
                     ...AttendanceResource::getNavigationItems(),
                 ]
             );

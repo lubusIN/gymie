@@ -46,29 +46,33 @@ afterEach(function (): void {
     Carbon::setTestNow();
 });
 
-it('aligns modal headings by icon and stretches footer actions evenly', function (): void {
+it('aligns modal headings to start and footer actions to end without decorative modal icons', function (): void {
     $formAction = Action::make('form');
     $confirmationAction = Action::make('confirm')
-        ->requiresConfirmation();
+        ->requiresConfirmation()
+        ->modalIcon(null);
 
     expect($formAction->getModalAlignment())->toBe(Alignment::Start)
-        ->and($confirmationAction->getModalAlignment())->toBe(Alignment::Center)
-        ->and($formAction->getModalFooterActionsAlignment())->toBe(Alignment::Center)
-        ->and($confirmationAction->getModalFooterActionsAlignment())->toBe(Alignment::Center);
+        ->and($confirmationAction->getModalAlignment())->toBe(Alignment::Start)
+        ->and($formAction->getModalFooterActionsAlignment())->toBe(Alignment::End)
+        ->and($confirmationAction->getModalFooterActionsAlignment())->toBe(Alignment::End)
+        ->and(blank($formAction->getModalIcon()))->toBeTrue()
+        ->and(blank($confirmationAction->getModalIcon()))->toBeTrue();
 
     foreach ([CreateAction::make(), EditAction::make(), DeleteAction::make(), ViewAction::make()] as $resourceAction) {
-        expect($resourceAction->getModalFooterActionsAlignment())->toBe(Alignment::Center);
+        expect($resourceAction->getModalFooterActionsAlignment())->toBe(Alignment::End)
+            ->and(blank($resourceAction->getModalIcon()))->toBeTrue();
     }
 });
 
-it('keeps status row and confirmation modal icons aligned', function (
+it('keeps semantic status row icons without decorative confirmation modal icons', function (
     Status $status,
     Heroicon $icon,
 ): void {
     $action = StatusAction::make('change_status', $status);
 
     expect($action->getIcon())->toBe($icon)
-        ->and($action->getModalIcon())->toBe($icon);
+        ->and(blank($action->getModalIcon()))->toBeTrue();
 })->with([
     'active' => [
         Status::Active,
@@ -135,7 +139,7 @@ it('uses semantic icons for status row actions', function (
         ->assertTableActionVisible($action, $record)
         ->assertTableActionHasIcon($action, $icon, $record);
 
-    expect($component->instance()->getTable()->getAction($action)?->getModalIcon())->toBe($icon);
+    expect(blank($component->instance()->getTable()->getAction($action)?->getModalIcon()))->toBeTrue();
 })->with([
     'activate member' => [
         ListMembers::class,
@@ -244,6 +248,19 @@ it('uses semantic icons for status row actions', function (
         Heroicon::OutlinedXCircle,
     ],
 ]);
+
+it('keeps the mark as lost row icon without a confirmation modal icon', function (): void {
+    $enquiry = Enquiry::factory()->create(['status' => 'lead']);
+
+    $component = Livewire::test(ListEnquiries::class)
+        ->assertCanSeeTableRecords([$enquiry])
+        ->assertTableActionHasIcon('mark_as_lost', Heroicon::OutlinedXCircle, $enquiry);
+
+    $action = $component->instance()->getTable()->getAction('mark_as_lost');
+
+    expect(blank($action?->getModalIcon()))->toBeTrue()
+        ->and($action?->getModalAlignment())->toBe(Alignment::Start);
+});
 
 it('updates expense statuses from row actions', function (
     string $sourceStatus,

@@ -4,6 +4,7 @@
 @source '../../../../app/Filament/**/*';
 @source '../../../../app/Support/Filament/**/*';
 @source '../../../../resources/views/filament/**/*';
+@source '../../../../resources/js/filament/**/*';
 
 .fi-simple-main.gymie-setup-width {
     @apply my-0 max-w-[34rem] bg-transparent px-4 py-8 shadow-none ring-0 sm:px-4 sm:py-12 dark:bg-transparent;
@@ -73,19 +74,113 @@
     --setup-step-active: var(--primary-400);
 }
 
+.fi-header .fi-breadcrumbs {
+    @apply hidden;
+}
+
+.fi-page-header-main-ctn {
+    @apply pt-6;
+}
+
 .fi-topbar:has(> .fi-topbar-end > .fi-global-search-ctn) {
     @apply relative;
 
+    & > .fi-topbar-start {
+        @apply lg:me-0 lg:w-[calc(var(--sidebar-width,13.25rem)-1rem)] lg:shrink-0;
+    }
+
     & > .fi-topbar-end {
-        @apply min-w-0 flex-1 lg:flex-none;
+        @apply min-w-0 flex-1 items-center gap-x-4;
+    }
+
+    & .gymie-header-breadcrumbs {
+        @apply min-w-0 flex-1 pe-4;
+        padding-inline-start: max(2rem, calc((100vw - var(--gymie-sidebar-offset, 13.25rem) - 80rem) / 2 + 2rem));
+
+        & .fi-breadcrumbs {
+            @apply block min-w-0 max-w-full;
+        }
+
+        & .fi-breadcrumbs-list {
+            @apply flex-nowrap overflow-hidden;
+        }
+
+        & .fi-breadcrumbs-item {
+            @apply min-w-0 shrink-0;
+
+            &:last-child {
+                @apply shrink truncate;
+
+                & .fi-breadcrumbs-item-label {
+                    @apply font-medium text-[#1F2937] dark:text-gray-200;
+                }
+            }
+        }
+
+        & .fi-breadcrumbs-item-label {
+            @apply truncate;
+        }
     }
 
     & > .fi-topbar-end > .fi-global-search-ctn {
-        @apply me-auto min-w-0 max-w-md flex-1 lg:absolute lg:inset-x-0 lg:mx-auto lg:w-md;
+        @apply me-auto min-w-0 flex-1 sm:max-w-[17.5rem] lg:ms-auto lg:me-0 lg:w-[17.5rem] lg:flex-none;
     }
 
     & .fi-global-search-results-ctn {
-        @apply sm:inset-x-0 sm:w-full sm:max-w-none;
+        @apply sm:end-0 sm:w-full sm:max-w-md;
+    }
+}
+
+.fi-body {
+    @apply bg-[#F6F7F8] dark:bg-gray-950;
+}
+
+.fi-sidebar {
+    @apply border-e border-[#E4E7EC] bg-white lg:bg-white dark:border-white/10 dark:bg-gray-900 dark:lg:bg-gray-900;
+
+    & .fi-sidebar-nav {
+        @apply pt-2 pb-8;
+    }
+}
+
+@media (min-width: 64rem) {
+    .fi-body:not(.fi-body-has-top-navigation) .fi-topbar {
+        @apply relative shadow-none ring-0;
+
+        &::before {
+            content: '';
+            inset-inline-start: calc(var(--sidebar-width, 13.25rem) - 1px);
+            background-color: #E4E7EC;
+            @apply pointer-events-none absolute top-0 bottom-0 w-px;
+        }
+
+        &::after {
+            content: '';
+            inset-inline-start: calc(var(--sidebar-width, 13.25rem) - 1px);
+            background-color: #E4E7EC;
+            @apply pointer-events-none absolute end-0 bottom-0 h-px;
+        }
+    }
+
+    .dark .fi-body:not(.fi-body-has-top-navigation) .fi-topbar::before,
+    .dark .fi-body:not(.fi-body-has-top-navigation) .fi-topbar::after {
+        background-color: color-mix(in oklab, var(--color-white) 10%, transparent);
+    }
+
+    .fi-body-has-sidebar-collapsible-on-desktop:not(:has(.fi-sidebar-open)) .fi-topbar::before {
+        inset-inline-start: calc(var(--sidebar-collapsed-width, 4.5rem) - 1px);
+    }
+
+    .fi-body-has-sidebar-collapsible-on-desktop:not(:has(.fi-sidebar-open)) .fi-topbar::after {
+        inset-inline-start: calc(var(--sidebar-collapsed-width, 4.5rem) - 1px);
+    }
+
+    .fi-body-has-sidebar-fully-collapsible-on-desktop:not(:has(.fi-sidebar-open)) .fi-topbar::before {
+        display: none;
+    }
+
+    .fi-body-has-sidebar-fully-collapsible-on-desktop:not(:has(.fi-sidebar-open)) .fi-topbar::after {
+        inset-inline-start: 0px;
     }
 }
 
@@ -114,14 +209,14 @@
 }
 
 .fi-ta-header-toolbar:has([data-table-tabs]) {
-    @apply flex-col items-stretch sm:flex-row sm:items-center;
+    @apply flex-col items-stretch sm:flex-row sm:flex-nowrap sm:items-center;
 
     & > .fi-ta-actions {
-        @apply w-full min-w-0 flex-1 sm:w-auto;
+        @apply w-full min-w-0 flex-1 flex-nowrap sm:w-auto;
     }
 
     & > :nth-child(2) {
-        @apply ms-0 w-full justify-end sm:ms-auto sm:w-auto;
+        @apply ms-0 w-full justify-end sm:ms-auto sm:w-auto sm:shrink-0;
     }
 }
 
@@ -140,4 +235,284 @@
     & .gymie-payment-summary-settlement {
         @apply mt-2 border-t border-gray-200 pt-5 dark:border-white/10;
     }
+}
+
+.gymie-enquiry-tabs {
+    & > .fi-tabs {
+        @apply mx-0 w-full justify-start gap-x-6 rounded-none border-b border-gray-200 bg-transparent p-0 shadow-none ring-0 dark:border-white/10 dark:bg-transparent;
+    }
+
+    & .fi-tabs-item {
+        @apply -mb-px rounded-none border-0 border-b-2 border-transparent bg-transparent px-1 py-2.5 shadow-none ring-0 hover:bg-transparent focus-visible:bg-transparent dark:bg-transparent dark:hover:bg-transparent dark:focus-visible:bg-transparent;
+
+        &.fi-active {
+            @apply border-primary-600 bg-transparent shadow-none ring-0 dark:border-primary-400 dark:bg-transparent;
+        }
+    }
+}
+
+.gymie-attendance-history-table {
+    & .fi-ta-header-ctn {
+        @apply flex flex-wrap items-center justify-between border-b border-gray-200 px-4 py-3 sm:px-6 dark:border-white/10;
+    }
+
+    & .fi-ta-header {
+        @apply border-b-0 p-0 sm:px-0;
+    }
+
+    & .fi-ta-header-toolbar {
+        @apply ms-auto border-b-0 p-0 sm:px-0;
+    }
+
+    & .fi-ta-filter-indicators {
+        @apply mt-3 w-full border-t border-gray-200 px-0 pt-3 pb-0 dark:border-white/10;
+    }
+}
+
+html:has(.fi-sc-actions.fi-sticky) {
+    scroll-padding-bottom: 7.5rem;
+}
+
+@keyframes gymie-floating-actions-in {
+    from {
+        opacity: 0.92;
+        transform: translateY(0.5rem);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.fi-page .fi-sc-actions[x-data="filamentActionsSchemaComponent()"] {
+    height: auto;
+
+    & > .fi-ac {
+        transition: opacity 200ms ease-out, transform 200ms ease-out, box-shadow 200ms ease-out, background-color 200ms ease-out;
+
+        & .fi-btn {
+            min-width: 6.25rem;
+            @apply px-4;
+        }
+    }
+}
+
+.fi-page .fi-sc-actions.fi-sticky {
+    min-height: 4rem;
+
+    & > .fi-ac {
+        width: fit-content !important;
+        min-width: min(22.5rem, calc(100vw - 3rem));
+        max-width: calc(100vw - 3rem);
+        inset-inline-end: 1.5rem;
+
+        @apply fixed bottom-6 z-20 mx-0 rounded-xl bg-gray-50/90 px-4 py-3 shadow-md ring-1 ring-gray-950/10 backdrop-blur-sm dark:bg-gray-800/90 dark:ring-white/15;
+
+        animation: gymie-floating-actions-in 200ms ease-out;
+    }
+}
+
+@media (min-width: 48rem) {
+    .fi-page .fi-sc-actions.fi-sticky > .fi-ac {
+        inset-inline-end: 2rem;
+    }
+}
+
+@media (min-width: 64rem) {
+    .fi-body {
+        --gymie-sidebar-offset: var(--sidebar-width, 13.25rem);
+    }
+
+    .fi-body-has-sidebar-collapsible-on-desktop:not(:has(.fi-sidebar-open)) {
+        --gymie-sidebar-offset: var(--sidebar-collapsed-width, 4.5rem);
+
+        & .fi-topbar-start {
+            @apply lg:w-[calc(var(--sidebar-collapsed-width,4.5rem)-1rem)];
+        }
+    }
+
+    .fi-body-has-sidebar-fully-collapsible-on-desktop:not(:has(.fi-sidebar-open)) {
+        --gymie-sidebar-offset: 0px;
+
+        & .fi-topbar-start {
+            @apply lg:w-auto;
+        }
+    }
+
+    .fi-page .fi-sc-actions.fi-sticky > .fi-ac {
+        inset-inline-end: max(2.5rem, calc((100vw - var(--gymie-sidebar-offset) - 80rem) / 2 + 2.5rem));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .fi-page .fi-sc-actions[x-data="filamentActionsSchemaComponent()"] > .fi-ac,
+    .fi-page .fi-sc-actions.fi-sticky > .fi-ac {
+        animation: none;
+        transition: none;
+    }
+}
+
+.fi-wi-table:has(.gymie-memberships-widget-header) {
+    &,
+    & .fi-ta,
+    & .fi-ta-ctn,
+    & .fi-ta-main {
+        @apply flex h-full flex-col;
+    }
+
+    & .fi-ta-content-ctn {
+        @apply flex flex-1 flex-col;
+    }
+
+    & .fi-ta-main:has(.fi-ta-empty-state) > .fi-ta-content-ctn {
+        @apply hidden;
+    }
+
+    & .fi-ta-empty-state {
+        @apply flex flex-1 flex-col items-center justify-center border-t-0;
+    }
+
+    & .fi-ta-table > thead {
+        @apply hidden;
+    }
+
+    & .fi-ta-cell > .fi-ta-col-wrp {
+        @apply py-3;
+    }
+}
+
+.gymie-cashflow-tooltip {
+    @apply pointer-events-none absolute z-20 min-w-44 rounded-lg border border-gray-200 bg-white/95 px-3 py-2 text-xs shadow-md backdrop-blur-sm transition-opacity duration-150 dark:border-white/10 dark:bg-gray-900/95;
+}
+
+.gymie-cashflow-section {
+    @apply flex h-full flex-col;
+
+    & > .fi-section-content-ctn {
+        @apply flex flex-1 flex-col;
+    }
+
+    & > .fi-section-content-ctn > .fi-section-content {
+        @apply flex flex-1 flex-col;
+    }
+
+    & .fi-wi-chart-image {
+        @apply flex flex-1 flex-col;
+    }
+
+    & .fi-wi-chart-frame {
+        @apply w-full md:flex-1;
+    }
+}
+
+.gymie-popular-plans-section {
+    @apply flex h-full flex-col;
+
+    & > .fi-section-content-ctn {
+        @apply flex flex-1 flex-col;
+    }
+
+    & > .fi-section-content-ctn > .fi-section-content {
+        @apply flex flex-1 flex-col justify-center;
+    }
+
+    & > .fi-section-content-ctn > .fi-section-footer {
+        @apply border-t-0 p-0;
+    }
+}
+
+.fi-page:has(.gymie-settings-form) > .fi-page-header-main-ctn {
+    @apply mx-auto w-full max-w-[840px];
+}
+
+.gymie-settings-form {
+    @apply w-full pb-4;
+
+    & .fi-sc-tabs > .fi-sc-tabs-tab {
+        @apply w-full min-w-0;
+    }
+
+    & > .fi-sc-actions:not(.fi-sticky) > .fi-ac {
+        @apply w-full;
+    }
+}
+
+.gymie-settings-section-group {
+    @apply flex flex-col gap-3;
+
+    & > .fi-sc {
+        @apply gap-3;
+    }
+
+    & > .fi-sc > .fi-grid-col:first-child .fi-sc-text {
+        color: #1F2937;
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        font-weight: 500;
+    }
+}
+
+.gymie-settings-card {
+    & > .fi-section > .fi-section-content-ctn > .fi-section-content {
+        @apply gap-0 p-0;
+
+        & > .fi-grid-col {
+            @apply px-6 py-4;
+
+            &:not(:last-child) {
+                @apply border-b border-gray-200;
+            }
+        }
+    }
+
+    & .fi-fo-field-has-inline-label,
+    & .fi-in-entry-has-inline-label {
+        @apply sm:grid-cols-[45fr_55fr] sm:items-center sm:gap-x-6;
+
+        & .fi-fo-field-label-col {
+            @apply sm:content-center;
+        }
+
+        & .fi-fo-field-content-col,
+        & .fi-in-entry-content-col {
+            grid-column: auto;
+        }
+    }
+
+    & .fi-fo-field-label-col .fi-sc-text,
+    & .fi-fo-field-content-col .fi-sc-text,
+    & .fi-fo-field-content-col .fi-fo-field-wrp-hint {
+        @apply text-gray-500;
+        font-size: 0.8125rem;
+        line-height: 1.25rem;
+    }
+}
+
+.fi-page .gymie-settings-form .fi-sc-actions.fi-sticky > .fi-ac {
+    min-width: 0;
+    width: fit-content;
+}
+
+@media (min-width: 48rem) and (max-width: 63.999rem) {
+    .fi-page .gymie-settings-form .fi-sc-actions.fi-sticky > .fi-ac {
+        inset-inline-end: max(1.5rem, calc((100vw - 52.5rem) / 2));
+    }
+}
+
+@media (min-width: 64rem) {
+    .fi-page .gymie-settings-form .fi-sc-actions.fi-sticky > .fi-ac {
+        inset-inline-end: max(2rem, calc((100vw - var(--gymie-sidebar-offset) - 52.5rem) / 2));
+    }
+}
+
+.gymie-staff-top-row > .fi-grid {
+    @media (min-width: 48rem) {
+        grid-template-columns: 132px minmax(0, 1fr) !important;
+        gap: 1.5rem;
+    }
+}
+
+.fi-page:has(.gymie-staff-form) .fi-sc-actions.fi-sticky > .fi-ac {
+    min-width: 0;
 }

@@ -15,6 +15,7 @@ use Filament\Infolists\Components\Entry;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Lang;
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Spatie\Activitylog\Models\Activity;
 
@@ -26,7 +27,7 @@ class ActivityTimelineEntry extends Entry
      * Build the presentation-ready activity timeline for the current record.
      *
      * @return list<array{
-     *     description: string,
+     *     description: HtmlString,
      *     body: string|null,
      *     icon: string,
      *     color: string,
@@ -43,13 +44,18 @@ class ActivityTimelineEntry extends Entry
             return [];
         }
 
-        return $record->activitiesAsSubject()
+        $activities = $record->activitiesAsSubject()
             ->with('causer')
             ->inLog($logName)
             ->latest('id')
             ->limit(50)
-            ->get()
-            ->reverse()
+            ->get();
+
+        if (! ($record instanceof Enquiry || $record instanceof Member)) {
+            $activities = $activities->reverse();
+        }
+
+        return $activities
             ->values()
             ->map(fn (Activity $activity): array => $this->present($activity))
             ->all();
@@ -59,7 +65,7 @@ class ActivityTimelineEntry extends Entry
      * Transform one stored activity into a timeline item.
      *
      * @return array{
-     *     description: string,
+     *     description: HtmlString,
      *     body: string|null,
      *     icon: string,
      *     color: string,
@@ -67,7 +73,7 @@ class ActivityTimelineEntry extends Entry
      *     timestamp: string
      * }
      */
-    private function present(Activity $activity): array
+    private function present(Activity $activity, bool $highlight = true): array
     {
         $event = (string) $activity->event;
         $properties = $activity->properties->all();
@@ -75,7 +81,7 @@ class ActivityTimelineEntry extends Entry
         $occurredAt = $activity->created_at?->timezone(AppConfig::timezone());
 
         return [
-            'description' => $this->description($event, (string) $actor, $properties),
+            'description' => $this->description($event, (string) $actor, $properties, $highlight),
             'body' => $this->body($event, $properties),
             'icon' => $this->icon($event),
             'color' => $this->color($event),
@@ -89,82 +95,86 @@ class ActivityTimelineEntry extends Entry
      *
      * @param  array<string, mixed>  $properties
      */
-    private function description(string $event, string $actor, array $properties): string
+    private function description(string $event, string $actor, array $properties, bool $highlight = true): HtmlString
     {
-        return match ($event) {
-            EnquiryActivityType::LeadCreated->value => __('app.activity.events.lead_created', compact('actor')),
+        $actorHtml = $this->highlight($actor, $highlight);
+
+        $sentence = match ($event) {
+            EnquiryActivityType::LeadCreated->value => __('app.activity.events.lead_created', ['actor' => $actorHtml]),
             EnquiryActivityType::LeadOwnerChanged->value => __('app.activity.events.lead_owner_changed', [
-                'actor' => $actor,
-                'old' => $this->valueOrFallback($properties['old'] ?? null, __('app.activity.unassigned')),
-                'new' => $this->valueOrFallback($properties['new'] ?? null, __('app.activity.unassigned')),
+                'actor' => $actorHtml,
+                'old' => $this->highlight($this->valueOrFallback($properties['old'] ?? null, __('app.activity.unassigned')), $highlight),
+                'new' => $this->highlight($this->valueOrFallback($properties['new'] ?? null, __('app.activity.unassigned')), $highlight),
             ]),
             EnquiryActivityType::LeadSourceChanged->value => __('app.activity.events.lead_source_changed', [
-                'actor' => $actor,
-                'old' => $this->optionLabel('source', $properties['old'] ?? null),
-                'new' => $this->optionLabel('source', $properties['new'] ?? null),
+                'actor' => $actorHtml,
+                'old' => $this->highlight($this->optionLabel('source', $properties['old'] ?? null), $highlight),
+                'new' => $this->highlight($this->optionLabel('source', $properties['new'] ?? null), $highlight),
             ]),
             EnquiryActivityType::FollowUpScheduled->value => __('app.activity.events.follow_up_scheduled', [
-                'actor' => $actor,
-                'method' => $this->optionLabel('follow_up_method', $properties['method'] ?? null),
-                'date' => $this->dateLabel($properties['schedule_date'] ?? null),
+                'actor' => $actorHtml,
+                'method' => e($this->followUpMethodPhrase($properties['method'] ?? null)),
+                'date' => $this->highlight($this->dateLabel($properties['schedule_date'] ?? null), $highlight),
             ]),
-            EnquiryActivityType::FollowUpCompleted->value => __('app.activity.events.follow_up_completed', compact('actor')),
-            EnquiryActivityType::NoteAdded->value => __('app.activity.events.note_added', compact('actor')),
+            EnquiryActivityType::FollowUpCompleted->value => __('app.activity.events.follow_up_completed', ['actor' => $actorHtml]),
+            EnquiryActivityType::NoteAdded->value => __('app.activity.events.note_added', ['actor' => $actorHtml]),
             EnquiryActivityType::ConvertedToMember->value => __('app.activity.events.converted_to_member', [
-                'actor' => $actor,
-                'member' => $this->valueOrFallback($properties['member'] ?? null),
+                'actor' => $actorHtml,
+                'member' => $this->highlight($this->valueOrFallback($properties['member'] ?? null), $highlight),
             ]),
-            EnquiryActivityType::MarkedLost->value => __('app.activity.events.marked_lost', compact('actor')),
-            MemberActivityType::MemberCreated->value => __('app.activity.events.member_created', compact('actor')),
+            EnquiryActivityType::MarkedLost->value => __('app.activity.events.marked_lost', ['actor' => $actorHtml]),
+            MemberActivityType::MemberCreated->value => __('app.activity.events.member_created', ['actor' => $actorHtml]),
             MemberActivityType::MemberUpdated->value => __('app.activity.events.member_updated', [
-                'actor' => $actor,
-                'fields' => $this->fieldList($properties['fields'] ?? []),
+                'actor' => $actorHtml,
+                'fields' => $this->highlight($this->fieldList($properties['fields'] ?? []), $highlight),
             ]),
             MemberActivityType::MemberStatusChanged->value => __('app.activity.events.member_status_changed', [
-                'actor' => $actor,
-                'old' => $this->statusLabel($properties['old'] ?? null),
-                'new' => $this->statusLabel($properties['new'] ?? null),
+                'actor' => $actorHtml,
+                'old' => $this->highlight($this->statusLabel($properties['old'] ?? null), $highlight),
+                'new' => $this->highlight($this->statusLabel($properties['new'] ?? null), $highlight),
             ]),
             MemberActivityType::SubscriptionCreated->value => __('app.activity.events.subscription_created', [
-                'actor' => $actor,
-                'plan' => $this->valueOrFallback($properties['plan'] ?? null),
+                'actor' => $actorHtml,
+                'plan' => $this->highlight($this->valueOrFallback($properties['plan'] ?? null), $highlight),
             ]),
             MemberActivityType::SubscriptionRenewed->value => __('app.activity.events.subscription_renewed', [
-                'actor' => $actor,
-                'plan' => $this->valueOrFallback($properties['plan'] ?? null),
+                'actor' => $actorHtml,
+                'plan' => $this->highlight($this->valueOrFallback($properties['plan'] ?? null), $highlight),
             ]),
             MemberActivityType::SubscriptionStatusChanged->value => __('app.activity.events.subscription_status_changed', [
-                'actor' => $actor,
-                'plan' => $this->valueOrFallback($properties['plan'] ?? null),
-                'old' => $this->statusLabel($properties['old'] ?? null),
-                'new' => $this->statusLabel($properties['new'] ?? null),
+                'actor' => $actorHtml,
+                'plan' => $this->highlight($this->valueOrFallback($properties['plan'] ?? null), $highlight),
+                'old' => $this->highlight($this->statusLabel($properties['old'] ?? null), $highlight),
+                'new' => $this->highlight($this->statusLabel($properties['new'] ?? null), $highlight),
             ]),
             SubscriptionActivityType::InvoiceCreated->value => __('app.activity.events.invoice_created', [
-                'actor' => $actor,
-                'invoice' => $this->valueOrFallback($properties['invoice'] ?? null),
-                'amount' => $this->currencyLabel($properties['amount'] ?? null),
+                'actor' => $actorHtml,
+                'invoice' => $this->highlight($this->valueOrFallback($properties['invoice'] ?? null), $highlight),
+                'amount' => $this->highlight($this->currencyLabel($properties['amount'] ?? null), $highlight),
             ]),
-            SubscriptionActivityType::InvoiceStatusChanged->value => $this->invoiceStatusChangedDescription($actor, $properties),
+            SubscriptionActivityType::InvoiceStatusChanged->value => $this->invoiceStatusChangedDescription($actorHtml, $properties, $highlight),
             SubscriptionActivityType::PaymentRecorded->value => __('app.activity.events.payment_recorded', [
-                'actor' => $actor,
-                'amount' => $this->currencyLabel($properties['amount'] ?? null),
-                'invoice' => $this->valueOrFallback($properties['invoice'] ?? null),
+                'actor' => $actorHtml,
+                'amount' => $this->highlight($this->currencyLabel($properties['amount'] ?? null), $highlight),
+                'invoice' => $this->highlight($this->valueOrFallback($properties['invoice'] ?? null), $highlight),
             ]),
             SubscriptionActivityType::PaymentReminderQueued->value => __('app.activity.events.payment_reminder_queued', [
-                'actor' => $actor,
-                'amount' => $this->currencyLabel($properties['amount'] ?? null),
-                'invoice' => $this->valueOrFallback($properties['invoice'] ?? null),
+                'actor' => $actorHtml,
+                'amount' => $this->highlight($this->currencyLabel($properties['amount'] ?? null), $highlight),
+                'invoice' => $this->highlight($this->valueOrFallback($properties['invoice'] ?? null), $highlight),
             ]),
             SubscriptionActivityType::RefundRecorded->value => __('app.activity.events.refund_recorded', [
-                'actor' => $actor,
-                'amount' => $this->currencyLabel($properties['amount'] ?? null),
-                'invoice' => $this->valueOrFallback($properties['invoice'] ?? null),
+                'actor' => $actorHtml,
+                'amount' => $this->highlight($this->currencyLabel($properties['amount'] ?? null), $highlight),
+                'invoice' => $this->highlight($this->valueOrFallback($properties['invoice'] ?? null), $highlight),
             ]),
             default => __('app.activity.events.updated', [
-                'actor' => $actor,
-                'event' => Str::headline($event),
+                'actor' => $actorHtml,
+                'event' => $this->highlight(Str::headline($event), $highlight),
             ]),
         };
+
+        return new HtmlString($sentence);
     }
 
     /**
@@ -192,12 +202,12 @@ class ActivityTimelineEntry extends Entry
      *
      * @param  array<string, mixed>  $properties
      */
-    private function invoiceStatusChangedDescription(string $actor, array $properties): string
+    private function invoiceStatusChangedDescription(string $actorHtml, array $properties, bool $highlight = true): string
     {
         $replacements = [
-            'actor' => $actor,
-            'invoice' => $this->valueOrFallback($properties['invoice'] ?? null),
-            'new' => $this->statusLabel($properties['new'] ?? null),
+            'actor' => $actorHtml,
+            'invoice' => $this->highlight($this->valueOrFallback($properties['invoice'] ?? null), $highlight),
+            'new' => $this->highlight($this->statusLabel($properties['new'] ?? null), $highlight),
         ];
 
         if (blank($properties['old'] ?? null)) {
@@ -206,18 +216,44 @@ class ActivityTimelineEntry extends Entry
 
         return __('app.activity.events.invoice_status_changed', [
             ...$replacements,
-            'old' => $this->statusLabel($properties['old']),
+            'old' => $this->highlight($this->statusLabel($properties['old']), $highlight),
         ]);
+    }
+
+    private function highlight(string $value, bool $highlight = true): string
+    {
+        if (! $highlight) {
+            return e($value);
+        }
+
+        return '<span class="font-medium text-gray-950 dark:text-white">'.e($value).'</span>';
+    }
+
+    private function followUpMethodPhrase(mixed $method): string
+    {
+        if (blank($method)) {
+            return 'a';
+        }
+
+        return match ((string) $method) {
+            'call' => 'a call',
+            'email' => 'an email',
+            'in_person' => 'an in-person',
+            'whatsapp' => 'a WhatsApp',
+            'other' => 'a',
+            default => (in_array(Str::lower(Str::substr((string) $method, 0, 1)), ['a', 'e', 'i', 'o', 'u'], true) ? 'an ' : 'a ')
+                .Str::lower($this->optionLabel('follow_up_method', $method)),
+        };
     }
 
     private function icon(string $event): string
     {
         return match ($event) {
             EnquiryActivityType::LeadCreated->value,
-            MemberActivityType::MemberCreated->value => 'heroicon-o-user-plus',
+            MemberActivityType::MemberCreated->value => 'heroicon-o-users',
             EnquiryActivityType::LeadOwnerChanged->value => 'heroicon-o-user-circle',
             EnquiryActivityType::LeadSourceChanged->value => 'heroicon-o-megaphone',
-            EnquiryActivityType::FollowUpScheduled->value => 'heroicon-o-calendar-days',
+            EnquiryActivityType::FollowUpScheduled->value => 'heroicon-o-calendar',
             EnquiryActivityType::FollowUpCompleted->value => 'heroicon-o-check-circle',
             EnquiryActivityType::NoteAdded->value => 'heroicon-o-chat-bubble-left-ellipsis',
             EnquiryActivityType::ConvertedToMember->value => 'heroicon-o-arrows-right-left',

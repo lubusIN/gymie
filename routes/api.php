@@ -49,6 +49,7 @@ Route::prefix('v1')
                 Route::get('/permissions', [PermissionsController::class, 'index']);
 
                 Route::apiResource('users', UsersController::class);
+                Route::post('/users/{user}', [UsersController::class, 'update']);
                 Route::post('/users/{user}/restore', [UsersController::class, 'restore']);
                 Route::delete('/users/{user}/force', [UsersController::class, 'forceDelete']);
 

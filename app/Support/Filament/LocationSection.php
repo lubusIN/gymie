@@ -26,13 +26,37 @@ final class LocationSection
             ->options(Helpers::getCountries());
     }
 
+    public static function state(bool $searchable = false): Select
+    {
+        return Select::make('state')
+            ->label(__('app.fields.state'))
+            ->placeholder(__('app.placeholders.select_state'))
+            ->options(fn (Get $get): array => Helpers::getStates($get->string('country', isNullable: true)))
+            ->searchable($searchable)
+            ->live();
+    }
+
+    public static function city(bool $searchable = false): Select
+    {
+        return Select::make('city')
+            ->label(__('app.fields.city'))
+            ->placeholder(__('app.placeholders.select_city'))
+            ->options(fn (Get $get): array => Helpers::getCities($get->string('state', isNullable: true)))
+            ->searchable($searchable)
+            ->live();
+    }
+
     /**
      * Build the shared location fields while preserving resource-specific layout and validation.
+     *
+     * @param  int|array<string, int>  $fieldGroupColumns
      */
     public static function make(
         bool $pincodeRequired = false,
+        bool $addressRequired = true,
+        bool $countryRequired = true,
         int $sectionColumns = 1,
-        int $fieldGroupColumns = 4,
+        int|array $fieldGroupColumns = 4,
         ?int $addressRows = null,
         bool $countryPreloaded = false,
         bool $regionSearchable = false,
@@ -42,7 +66,7 @@ final class LocationSection
             ->schema([
                 Textarea::make('address')
                     ->label(__('app.fields.address'))
-                    ->required()
+                    ->required($addressRequired)
                     ->rows($addressRows)
                     ->placeholder(__('app.placeholders.address_example')),
                 Group::make()
@@ -50,24 +74,14 @@ final class LocationSection
                     ->schema([
                         self::country()
                             ->preload($countryPreloaded)
-                            ->required()
+                            ->required($countryRequired)
                             ->live()
                             ->afterStateUpdated(function (Set $set): void {
                                 $set('state', null);
                                 $set('city', null);
                             }),
-                        Select::make('state')
-                            ->label(__('app.fields.state'))
-                            ->placeholder(__('app.placeholders.select_state'))
-                            ->options(fn (Get $get): array => Helpers::getStates($get->string('country', isNullable: true)))
-                            ->searchable($regionSearchable)
-                            ->live(),
-                        Select::make('city')
-                            ->label(__('app.fields.city'))
-                            ->placeholder(__('app.placeholders.select_city'))
-                            ->options(fn (Get $get): array => Helpers::getCities($get->string('state', isNullable: true)))
-                            ->searchable($regionSearchable)
-                            ->live(),
+                        self::state($regionSearchable),
+                        self::city($regionSearchable),
                         TextInput::make('pincode')
                             ->label(__('app.fields.pincode'))
                             ->required($pincodeRequired)

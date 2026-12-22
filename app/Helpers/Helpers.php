@@ -259,6 +259,24 @@ class Helpers
     }
 
     /**
+     * Preview the next sequential identifier without mutating persisted settings.
+     *
+     * @param  class-string  $modelClass  The fully qualified class name of the Eloquent model to query.
+     * @param  string|null  $dateString  A date string used to determine the financial year span.
+     * @param  string|null  $modalColumn  The model column to search for the last value (e.g. 'number' or 'code').
+     * @return string The previewed identifier, prefixed and suffixed as configured.
+     */
+    public static function previewLastNumber(string $type, string $modelClass, ?string $dateString = null, ?string $modalColumn = 'number'): string
+    {
+        return app(SequenceRepository::class)->preview(
+            type: $type,
+            modelClass: $modelClass,
+            dateString: $dateString,
+            modelColumn: $modalColumn,
+        );
+    }
+
+    /**
      * Generate the next sequential identifier for a given type and model.
      *
      * @param  string  $type  The type identifier used to fetch the corresponding settings.

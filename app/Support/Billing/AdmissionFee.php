@@ -35,10 +35,15 @@ final class AdmissionFee
         }
 
         $hasQualifyingEnrolment = $member->subscriptions()
+            ->withTrashed()
             ->where(function ($query): void {
                 $query->whereHas('invoices', function ($invoiceQuery): void {
-                    $invoiceQuery->whereNotIn('status', [Status::Cancelled->value, Status::Refund->value]);
-                })->orWhereDoesntHave('invoices');
+                    $invoiceQuery->withTrashed()
+                        ->where('status', '!=', Status::Cancelled->value);
+                })->orWhere(function ($noInvoiceQuery): void {
+                    $noInvoiceQuery->whereNull('deleted_at')
+                        ->whereDoesntHave('invoices');
+                });
             })
             ->exists();
 

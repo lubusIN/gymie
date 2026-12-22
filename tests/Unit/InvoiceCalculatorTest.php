@@ -53,6 +53,16 @@ it('never returns negative totals or dues', function (): void {
     expect($summary['due'])->toBe(0.0);
 });
 
+it('rejects negative totals in ledger reconciliation', function (): void {
+    expect(fn () => InvoiceCalculator::ledger(
+        totalAmount: -10.0,
+        paymentsTotal: 0.0,
+        refundsTotal: 0.0,
+        currentStatus: 'issued',
+        isPastDue: false,
+    ))->toThrow(InvalidArgumentException::class);
+});
+
 it('reconciles invoice ledger balances and statuses', function (
     float $total,
     float $payments,

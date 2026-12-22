@@ -302,6 +302,13 @@ class Invoice extends Model
         $fee = (float) ($attributes['subscription_fee'] ?? 0);
         $admissionFee = (float) ($attributes['admission_fee'] ?? 0);
         $discount = (float) ($attributes['discount_amount'] ?? 0);
+
+        if ($fee < 0 || $admissionFee < 0 || $discount < 0) {
+            throw ValidationException::withMessages([
+                'subscription_fee' => __('app.validation.payment_amount_precision'),
+            ]);
+        }
+
         if ((! $this->exists && $this->discount_amount === null) || ($this->exists && $this->isDirty('discount') && ! $this->isDirty('discount_amount'))) {
             $discount = InvoiceCalculator::percentageDiscount($fee, (float) $this->discount, $this->moneyPrecision());
         }

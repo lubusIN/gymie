@@ -18,6 +18,7 @@ use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
@@ -392,4 +393,65 @@ it('rejects unauthorized admission fee waivers, missing reasons, and clears stal
     expect((float) $form->get("mountedActions.0.data.invoices.{$invKey}.admission_fee"))->toBe(0.0)
         ->and($form->get("mountedActions.0.data.invoices.{$invKey}.admission_fee_adjustment_reason"))->toBeNull()
         ->and((float) $form->get("mountedActions.0.data.invoices.{$invKey}.total_amount"))->toBe(2360.0);
+});
+
+it('does not re-enable admission fee after refund or soft-deletion of a qualifying subscription and protects internal audit fields in API', function (): void {
+    Helpers::setTestSettingsOverride([
+        'general' => ['currency' => 'INR', 'timezone' => 'UTC'],
+        'charges' => ['taxes' => 18, 'admission_fee' => 500],
+    ]);
+
+    $service = Service::factory()->create();
+    $plan = Plan::factory()->create(['service_id' => $service->id, 'amount' => 2000, 'days' => 30]);
+
+    // Refunded qualifying enrolment still consumes eligibility.
+    $refundedMember = Member::factory()->create(['status' => Status::Active]);
+    $refundedSub = Subscription::factory()->create(['member_id' => $refundedMember->id, 'plan_id' => $plan->id]);
+    Invoice::factory()->create(['subscription_id' => $refundedSub->id, 'status' => Status::Refund->value]);
+    expect(AdmissionFee::isMemberEligible($refundedMember))->toBeFalse();
+
+    // Soft-deleted qualifying subscription still consumes eligibility.
+    $deletedSubMember = Member::factory()->create(['status' => Status::Active]);
+    $deletedSub = Subscription::factory()->create(['member_id' => $deletedSubMember->id, 'plan_id' => $plan->id]);
+    Invoice::factory()->create(['subscription_id' => $deletedSub->id, 'status' => Status::Paid->value]);
+    $deletedSub->delete();
+    expect(AdmissionFee::isMemberEligible($deletedSubMember))->toBeFalse();
+
+    // Negative subscription_fee is rejected rather than settled as a $0 Paid invoice.
+    expect(fn () => Invoice::create([
+        'subscription_id' => $refundedSub->id,
+        'date' => now()->toDateString(),
+        'due_date' => now()->addDays(7)->toDateString(),
+        'payment_method' => 'cash',
+        'subscription_fee' => -100,
+        'status' => 'issued',
+    ]))->toThrow(ValidationException::class);
+
+    // Internal adjustment metadata is omitted for users without Adjust:AdmissionFee.
+    $eligibleMember = Member::factory()->create(['status' => Status::Active]);
+    $created = $this->postJson('/api/v1/subscriptions', [
+        'member_id' => $eligibleMember->id,
+        'plan_id' => $plan->id,
+        'start_date' => now()->toDateString(),
+        'invoice' => [
+            'payment_method' => 'cash',
+            'admission_fee' => 250,
+            'admission_fee_adjustment_reason' => 'Internal staff promo',
+        ],
+    ])->assertCreated();
+
+    $invoiceId = $created->json('data.invoices.0.id');
+
+    $viewer = User::factory()->create();
+    Permission::findOrCreate('View:Invoice', 'web');
+    $viewer->givePermissionTo('View:Invoice');
+    $this->actingAs($viewer);
+    Sanctum::actingAs($viewer);
+
+    $this->getJson("/api/v1/invoices/{$invoiceId}")
+        ->assertOk()
+        ->assertJsonMissingPath('data.configured_admission_fee')
+        ->assertJsonMissingPath('data.admission_fee_adjustment_reason')
+        ->assertJsonMissingPath('data.calculation_version')
+        ->assertJsonPath('data.admission_fee', 250);
 });

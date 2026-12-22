@@ -88,6 +88,10 @@ final class InvoiceCalculator
         ?string $currentStatus,
         bool $isPastDue,
     ): array {
+        if ($totalAmount < 0) {
+            throw new \InvalidArgumentException('Invoice total cannot be negative.');
+        }
+
         $totalAmount = max($totalAmount, 0.0);
         $paymentsTotal = max($paymentsTotal, 0.0);
         $refundsTotal = min(max($refundsTotal, 0.0), $paymentsTotal);
@@ -100,7 +104,7 @@ final class InvoiceCalculator
         } elseif ($refundsTotal > 0) {
             $status = Status::Refund->value;
             $dueAmount = 0.0;
-        } elseif ($totalAmount <= 0) {
+        } elseif ($totalAmount === 0.0) {
             $paidAmount = 0.0;
             $dueAmount = 0.0;
             $status = Status::Paid->value;

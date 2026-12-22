@@ -7,6 +7,7 @@ use App\Enums\Status;
 use App\Helpers\Helpers;
 use App\Models\Concerns\CascadesSoftDeletes;
 use App\Observers\MemberCommunicationObserver;
+use App\Support\AppConfig;
 use Carbon\CarbonInterface;
 use Database\Factories\MemberFactory;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
@@ -15,9 +16,11 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Activitylog\Models\Activity;
 
 /**
@@ -127,6 +130,37 @@ class Member extends Model
     public function subscriptions(): HasMany
     {
         return $this->hasMany(Subscription::class);
+    }
+
+    /**
+     * Get the currently valid subscriptions for the member on the workspace date.
+     *
+     * @return HasMany<Subscription, $this>
+     */
+    public function currentSubscriptions(): HasMany
+    {
+        $today = Carbon::today(AppConfig::timezone());
+
+        return $this->hasMany(Subscription::class)
+            ->currentAt($today)
+            ->with('plan:id,code,name')
+            ->orderByDesc('end_date')
+            ->orderByDesc('id');
+    }
+
+    /**
+     * Get the invoices associated with the member's subscriptions.
+     *
+     * @return HasManyThrough<Invoice, Subscription, $this>
+     */
+    public function invoices(): HasManyThrough
+    {
+        return $this->hasManyThrough(Invoice::class, Subscription::class);
+    }
+
+    public function getFilamentAvatarUrl(): ?string
+    {
+        return $this->photo ? Storage::disk('public')->url((string) $this->photo) : null;
     }
 
     /**

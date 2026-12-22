@@ -33,7 +33,6 @@ class EnquiryFactory extends Factory
             'contact' => $location['contact'],
             'date' => $this->faker->dateTimeBetween($today->copy()->subMonths(3), $today, $today->getTimezone())->format('Y-m-d'),
             'gender' => $this->faker->randomElement(['male', 'female', 'other']),
-            'dob' => $this->faker->dateTimeBetween($today->copy()->subYears(65), $today->copy()->subYears(18), $today->getTimezone())->format('Y-m-d'),
             'status' => 'lead',
             'lost_reason' => null,
             'converted_at' => null,

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Requests\Api\V1\FollowUpStoreRequest;
 use App\Http\Requests\Api\V1\FollowUpUpdateRequest;
 use App\Http\Resources\V1\FollowUpResource;
+use App\Models\Enquiry;
 use App\Models\FollowUp;
 use App\Services\Api\QueryFilters;
 use App\Support\Data;
@@ -45,7 +46,16 @@ class FollowUpsController extends ApiController
         $data = $request->validated();
         $data['user_id'] = Data::int($this->currentUser($request)->getAuthIdentifier());
 
-        $followUp = FollowUp::create($data);
+        if (($data['status'] ?? 'pending') === 'pending') {
+            $enquiry = Enquiry::query()->findOrFail($data['enquiry_id']);
+            $followUp = $enquiry->scheduleFollowUp($data['method'], $data['schedule_date'], $data['user_id']);
+
+            if (array_key_exists('outcome', $data)) {
+                $followUp->update(['outcome' => $data['outcome']]);
+            }
+        } else {
+            $followUp = FollowUp::create($data);
+        }
 
         return new FollowUpResource($followUp->refresh());
     }

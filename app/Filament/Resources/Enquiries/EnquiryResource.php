@@ -40,6 +40,13 @@ class EnquiryResource extends Resource
         return static::getPluralModelLabel();
     }
 
+    public static function canEdit(Model $record): bool
+    {
+        return $record instanceof Enquiry
+            && ! $record->isConverted()
+            && parent::canEdit($record);
+    }
+
     public static function getGloballySearchableAttributes(): array
     {
         return [

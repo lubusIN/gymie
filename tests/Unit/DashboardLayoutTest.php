@@ -1,11 +1,14 @@
 <?php
 
 use App\Filament\Pages\Dashboard;
+use App\Filament\Widgets\Analytics\CashflowTrendChartWidget;
 use App\Filament\Widgets\Analytics\ExpenseCategoriesDoughnutChartWidget;
 use App\Filament\Widgets\Analytics\FinancialMetricsWidget;
+use App\Filament\Widgets\Analytics\FollowUpsOverviewTableWidget;
 use App\Filament\Widgets\Analytics\MembershipMetricsWidget;
 use App\Filament\Widgets\Analytics\MembershipOverviewSubscriptionsTableWidget;
 use App\Filament\Widgets\Analytics\RecentTransactionsTableWidget;
+use App\Filament\Widgets\Analytics\TopMembershipPlansWidget;
 use App\Filament\Widgets\AttendanceOverviewWidget;
 use Filament\Schemas\Components\Livewire;
 
@@ -58,12 +61,12 @@ function collectLivewireComponentsFromSchema(mixed $component): array
     return $components;
 }
 
-it('renders the dashboard grid as 4 columns on md', function (): void {
+it('renders the dashboard grid as 10 columns on md', function (): void {
     $dashboard = new Dashboard;
 
     expect($dashboard->getColumns())->toBe([
         'default' => 1,
-        'md' => 4,
+        'md' => 10,
     ]);
 });
 
@@ -86,6 +89,7 @@ it('keeps attendance overview out of the main dashboard', function (): void {
     $components = collectLivewireComponentsFromSchema($widgetsComponent);
 
     expect($components)->not->toContain(AttendanceOverviewWidget::class);
+    expect($components)->not->toContain(RecentTransactionsTableWidget::class);
 });
 
 it('positions spending overview next to financial at md', function (): void {
@@ -94,25 +98,46 @@ it('positions spending overview next to financial at md', function (): void {
 
     expect($financial->getColumnSpan())->toBe([
         'default' => 1,
-        'md' => 2,
+        'md' => 5,
     ]);
 
     expect($spending->getColumnSpan())->toBe([
         'default' => 1,
-        'md' => 2,
+        'md' => 5,
     ]);
 
     expect(ExpenseCategoriesDoughnutChartWidget::getSort())->toBeGreaterThan(FinancialMetricsWidget::getSort());
 });
 
-it('keeps membership and recent transactions full width on md', function (): void {
+it('positions follow-ups next to memberships and popular plans next to cash flow at md', function (): void {
     $membership = new MembershipMetricsWidget;
+    $membershipTable = new MembershipOverviewSubscriptionsTableWidget;
+    $followUpsTable = new FollowUpsOverviewTableWidget;
+    $cashflow = new CashflowTrendChartWidget;
+    $popularPlans = new TopMembershipPlansWidget;
     $recentTransactions = new RecentTransactionsTableWidget;
 
-    expect($membership->getColumnSpan())->toBe('full');
-
-    expect($recentTransactions->getColumnSpan())->toBe([
-        'default' => 1,
-        'md' => 2,
-    ]);
+    expect($membership->getColumnSpan())->toBe('full')
+        ->and($membershipTable->getColumnSpan())->toBe([
+            'default' => 1,
+            'md' => 5,
+        ])
+        ->and($followUpsTable->getColumnSpan())->toBe([
+            'default' => 1,
+            'md' => 5,
+        ])
+        ->and($cashflow->getColumnSpan())->toBe([
+            'default' => 1,
+            'md' => 6,
+        ])
+        ->and($popularPlans->getColumnSpan())->toBe([
+            'default' => 1,
+            'md' => 4,
+        ])
+        ->and(FollowUpsOverviewTableWidget::getSort())->toBeGreaterThan(MembershipOverviewSubscriptionsTableWidget::getSort())
+        ->and(TopMembershipPlansWidget::getSort())->toBeGreaterThan(CashflowTrendChartWidget::getSort())
+        ->and($recentTransactions->getColumnSpan())->toBe([
+            'default' => 1,
+            'md' => 2,
+        ]);
 });

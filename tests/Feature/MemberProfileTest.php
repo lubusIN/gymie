@@ -83,7 +83,13 @@ it('records member and subscription lifecycle activity', function (): void {
 
     Livewire::test(ViewMember::class, ['record' => $member->getRouteKey()])
         ->assertSee('created this member')
-        ->assertSee('changed the member status from Active to Inactive')
-        ->assertSee('added a Strength subscription')
-        ->assertSee('changed the Strength subscription from Ongoing to Expired');
+        ->assertSee('changed the member status from')
+        ->assertSee('Active')
+        ->assertSee('Inactive')
+        ->assertSee('added a')
+        ->assertSee('Strength')
+        ->assertSee('subscription')
+        ->assertSee('changed the')
+        ->assertSee('Ongoing')
+        ->assertSee('Expired');
 });

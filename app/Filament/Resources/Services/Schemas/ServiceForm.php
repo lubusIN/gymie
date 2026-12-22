@@ -18,12 +18,13 @@ class ServiceForm
             ->components([
                 TextInput::make('name')
                     ->label(__('app.fields.name'))
-                    ->placeholder(__('app.placeholders.service_name'))
+                    ->placeholder(__('app.placeholders.service_name_example'))
                     ->required(),
                 Textarea::make('description')
-                    ->placeholder(__('app.placeholders.service_description'))
                     ->label(__('app.fields.description'))
-                    ->required(),
+                    ->placeholder(__('app.placeholders.service_description'))
+                    ->rows(3)
+                    ->nullable(),
             ]);
     }
 }

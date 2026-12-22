@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
-use Illuminate\Foundation\Auth\User as AuthUser;
 use App\Models\Enquiry;
 use Illuminate\Auth\Access\HandlesAuthorization;
+use Illuminate\Foundation\Auth\User as AuthUser;
 
 class EnquiryPolicy
 {
     use HandlesAuthorization;
-    
+
     public function viewAny(AuthUser $authUser): bool
     {
         return $authUser->can('ViewAny:Enquiry');
@@ -29,7 +29,7 @@ class EnquiryPolicy
 
     public function update(AuthUser $authUser, Enquiry $enquiry): bool
     {
-        return $authUser->can('Update:Enquiry');
+        return $authUser->can('Update:Enquiry') && ! $enquiry->isConverted();
     }
 
     public function delete(AuthUser $authUser, Enquiry $enquiry): bool
@@ -66,5 +66,4 @@ class EnquiryPolicy
     {
         return $authUser->can('Reorder:Enquiry');
     }
-
 }

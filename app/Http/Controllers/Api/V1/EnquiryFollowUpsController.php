@@ -37,16 +37,22 @@ class EnquiryFollowUpsController extends ApiController
     public function store(EnquiryFollowUpStoreRequest $request, Enquiry $enquiry): FollowUpResource
     {
         $this->requirePermission($request, 'Update:Enquiry');
+        $this->requirePermission($request, 'Create:FollowUp');
 
         $data = $request->validated();
 
-        $followUp = $enquiry->followUps()->create([
-            'user_id' => Data::int($this->currentUser($request)->getAuthIdentifier()),
-            'schedule_date' => $data['schedule_date'],
-            'method' => $data['method'],
-            'outcome' => $data['outcome'] ?? null,
-            'status' => $data['status'] ?? 'pending',
-        ]);
+        $followUp = $enquiry->scheduleFollowUp(
+            $data['method'],
+            $data['schedule_date'],
+            Data::int($this->currentUser($request)->getAuthIdentifier()),
+        );
+
+        if (isset($data['outcome']) || ($data['status'] ?? null) === 'done') {
+            $followUp->update(array_filter([
+                'outcome' => $data['outcome'] ?? null,
+                'status' => $data['status'] ?? null,
+            ], fn (mixed $value): bool => $value !== null));
+        }
 
         return new FollowUpResource($followUp->refresh());
     }

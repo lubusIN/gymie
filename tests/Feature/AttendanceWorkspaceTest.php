@@ -155,26 +155,41 @@ it('requires a current membership', function (): void {
     expect(Attendance::query()->exists())->toBeFalse();
 });
 
-it('records member visits from the attendance workspace', function (): void {
-    $member = Member::factory()->create(['status' => Status::Active]);
-    Subscription::factory()->for($member)->create([
-        'start_date' => '2026-09-01',
-        'end_date' => '2026-09-30',
-        'status' => Status::Ongoing,
-    ]);
+it('records member visits from the attendance workspace using the server timestamp', function (): void {
+    Helpers::setTestSettingsOverride(['general' => ['timezone' => 'Asia/Kolkata']]);
 
-    Livewire::test(ListAttendances::class)
-        ->callAction('check_in', [
-            'member_id' => $member->id,
-            'checked_in_at' => '2026-09-28 08:00:00',
-        ])
-        ->assertHasNoActionErrors()
-        ->assertNotified(__('app.notifications.member_checked_in'))
-        ->assertActionNotMounted('check_in');
+    try {
+        $this->travelTo(Carbon::parse('2026-09-28 08:00:00', 'UTC'));
 
-    $attendance = Attendance::query()->whereBelongsTo($member)->firstOrFail();
+        $member = Member::factory()->create(['status' => Status::Active]);
+        Subscription::factory()->for($member)->create([
+            'start_date' => '2026-09-01',
+            'end_date' => '2026-09-30',
+            'status' => Status::Ongoing,
+        ]);
 
-    expect($attendance->checked_in_at->format('Y-m-d H:i:s'))->toBe('2026-09-28 08:00:00');
+        Livewire::test(ListAttendances::class)
+            ->mountAction('check_in')
+            ->assertSchemaComponentDoesNotExist('checked_in_at')
+            ->assertSchemaComponentExists('checked_in_at_display')
+            ->assertSchemaComponentStateSet('checked_in_at_display', '28 Sep 2026, 01:30 PM');
+
+        Livewire::test(ListAttendances::class)
+            ->callAction('check_in', [
+                'member_id' => $member->id,
+                'checked_in_at' => '2026-09-10 01:00:00',
+            ])
+            ->assertHasNoActionErrors()
+            ->assertNotified(__('app.notifications.member_checked_in'))
+            ->assertActionNotMounted('check_in');
+
+        $attendance = Attendance::query()->whereBelongsTo($member)->firstOrFail();
+
+        expect($attendance->checked_in_at->format('Y-m-d H:i:s'))->toBe('2026-09-28 08:00:00');
+    } finally {
+        $this->travelBack();
+        Helpers::setTestSettingsOverride(null);
+    }
 });
 
 it('warns on repeated check-ins and accepts another visit after local midnight', function (): void {
@@ -195,7 +210,6 @@ it('warns on repeated check-ins and accepts another visit after local midnight',
         foreach ([0, 1] as $_) {
             $page->callAction('check_in', [
                 'member_id' => $member->id,
-                'checked_in_at' => '2026-09-29 23:58:00',
             ])
                 ->assertNotified(Notification::make()
                     ->warning()
@@ -208,7 +222,6 @@ it('warns on repeated check-ins and accepts another visit after local midnight',
         $this->travelTo(Carbon::parse('2026-09-30 00:01:00', 'Asia/Kolkata'));
         $page->callAction('check_in', [
             'member_id' => $member->id,
-            'checked_in_at' => '2026-09-30 00:00:00',
         ])
             ->assertNotified(__('app.notifications.member_checked_in'))
             ->assertActionNotMounted('check_in');
@@ -217,7 +230,7 @@ it('warns on repeated check-ins and accepts another visit after local midnight',
             fn (Attendance $visit): array => [$visit->visited_on->toDateString(), $visit->checked_in_at->toDateTimeString()],
         )->all())->toBe([
             ['2026-09-29', '2026-09-29 18:24:00'],
-            ['2026-09-30', '2026-09-29 18:30:00'],
+            ['2026-09-30', '2026-09-29 18:31:00'],
         ]);
     } finally {
         $this->travelBack();
@@ -264,7 +277,7 @@ it('notifies staff about an unexpected failure and allows the modal to be reopen
     $this->mock(AttendanceService::class, fn ($mock) => $mock->shouldReceive('checkIn')->once()->andThrow($failure));
 
     Livewire::test(ListAttendances::class)
-        ->callAction('check_in', ['member_id' => $member->id, 'checked_in_at' => '2026-09-28 08:00:00'])
+        ->callAction('check_in', ['member_id' => $member->id])
         ->assertNotified('Could not record check-in')
         ->assertActionNotMounted('check_in')
         ->mountAction('check_in')
@@ -317,7 +330,6 @@ it('rejects a manual check-in for an expired membership', function (): void {
     Livewire::test(ListAttendances::class)
         ->callAction('check_in', [
             'member_id' => $member->getKey(),
-            'checked_in_at' => '2026-09-29 08:30:00',
         ])
         ->assertNotified();
 
@@ -372,9 +384,9 @@ it('filters members who need attendance follow-up', function (): void {
     $neverVisitedMember = Member::factory()->create();
 
     Livewire::test(ListMembers::class)
-        ->filterTable('attendance_recency', '14')
-        ->assertCanSeeTableRecords([$inactiveMember, $neverVisitedMember])
-        ->assertCanNotSeeTableRecords([$recentMember]);
+        ->filterTable('attendance_recency', '15')
+        ->assertCanSeeTableRecords([$inactiveMember])
+        ->assertCanNotSeeTableRecords([$recentMember, $neverVisitedMember]);
 
     Livewire::test(ListMembers::class)
         ->filterTable('attendance_recency', 'never')

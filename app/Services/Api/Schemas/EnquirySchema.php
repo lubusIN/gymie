@@ -51,8 +51,8 @@ final class EnquirySchema
         return [
             'user_id' => ['prohibited', 'integer'],
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255'],
-            'contact' => ['required', 'string', 'max:20'],
+            'email' => ['required_without:contact', 'nullable', 'string', 'email', 'max:255'],
+            'contact' => ['required_without:email', 'nullable', 'string', 'max:20', 'regex:/^\+?[0-9\s\-\(\)]+$/'],
             'date' => ['nullable', 'date'],
             'gender' => ['nullable', 'string', Rule::in(['male', 'female', 'other'])],
             'dob' => ['nullable', 'date'],
@@ -82,8 +82,8 @@ final class EnquirySchema
         return [
             'user_id' => ['sometimes', 'integer', new ModelExists(User::class)],
             'name' => ['sometimes', 'string', 'max:255'],
-            'email' => ['sometimes', 'string', 'email', 'max:255'],
-            'contact' => ['sometimes', 'string', 'max:20'],
+            'email' => ['sometimes', 'nullable', 'string', 'email', 'max:255'],
+            'contact' => ['sometimes', 'nullable', 'string', 'max:20', 'regex:/^\+?[0-9\s\-\(\)]+$/'],
             'date' => ['sometimes', 'nullable', 'date'],
             'gender' => ['sometimes', 'nullable', 'string', Rule::in(['male', 'female', 'other'])],
             'dob' => ['sometimes', 'nullable', 'date'],
@@ -112,9 +112,9 @@ final class EnquirySchema
     {
         return [
             'id' => (int) $enquiry->id,
-            'user_id' => (int) $enquiry->user_id,
+            'user_id' => $enquiry->user_id === null ? null : (int) $enquiry->user_id,
             'name' => (string) $enquiry->name,
-            'email' => (string) $enquiry->email,
+            'email' => $enquiry->email === null ? null : (string) $enquiry->email,
             'contact' => $enquiry->contact ? (string) $enquiry->contact : null,
             'date' => $enquiry->date?->toDateString(),
             'gender' => $enquiry->gender ? (string) $enquiry->gender : null,

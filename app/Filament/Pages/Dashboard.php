@@ -6,10 +6,13 @@ use App\Filament\Widgets\Analytics\CashflowTrendChartWidget;
 use App\Filament\Widgets\Analytics\ExpenseCategoriesDoughnutChartWidget;
 use App\Filament\Widgets\Analytics\FailedCommunicationDeliveriesTableWidget;
 use App\Filament\Widgets\Analytics\FinancialMetricsWidget;
+use App\Filament\Widgets\Analytics\FollowUpsOverviewTableWidget;
 use App\Filament\Widgets\Analytics\MembershipMetricsWidget;
 use App\Filament\Widgets\Analytics\MembershipOverviewSubscriptionsTableWidget;
-use App\Filament\Widgets\Analytics\RecentTransactionsTableWidget;
+use App\Filament\Widgets\Analytics\TopMembershipPlansWidget;
+use App\Support\Filament\DashboardQuickActions;
 use App\Support\Filament\HasDateRangeFilters;
+use Filament\Actions\ActionGroup;
 use Filament\Pages\Dashboard\Concerns\HasFilters;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Grid;
@@ -58,6 +61,14 @@ class Dashboard extends \Filament\Pages\Dashboard
         return view('filament.pages.dashboard-header');
     }
 
+    /** @return array<ActionGroup> */
+    protected function getHeaderActions(): array
+    {
+        $quickActions = DashboardQuickActions::make();
+
+        return $quickActions !== null ? [$quickActions] : [];
+    }
+
     /**
      * Dashboard header form schema (date range controls).
      *
@@ -76,7 +87,7 @@ class Dashboard extends \Filament\Pages\Dashboard
     {
         return [
             'default' => 1,
-            'md' => 4,
+            'md' => 10,
         ];
     }
 
@@ -102,22 +113,23 @@ class Dashboard extends \Filament\Pages\Dashboard
                     ExpenseCategoriesDoughnutChartWidget::class,
                 ]),
             ),
-            Grid::make($columns)->schema([
-                ...$this->getWidgetsSchemaComponents([
+            Grid::make($columns)->schema(
+                $this->getWidgetsSchemaComponents([
                     MembershipOverviewSubscriptionsTableWidget::class,
-                    RecentTransactionsTableWidget::class,
+                    FollowUpsOverviewTableWidget::class,
                 ]),
-            ]),
+            ),
+            Grid::make($columns)->schema(
+                $this->getWidgetsSchemaComponents([
+                    CashflowTrendChartWidget::class,
+                    TopMembershipPlansWidget::class,
+                ]),
+            ),
             Grid::make($columns)->schema([
                 ...$this->getWidgetsSchemaComponents([
                     FailedCommunicationDeliveriesTableWidget::class,
                 ]),
             ]),
-            Grid::make($columns)->schema(
-                $this->getWidgetsSchemaComponents([
-                    CashflowTrendChartWidget::class,
-                ]),
-            ),
         ]);
     }
 

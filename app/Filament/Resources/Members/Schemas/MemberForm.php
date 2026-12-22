@@ -18,7 +18,6 @@ use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
-use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Schemas\Schema;
 use Livewire\Component;
 
@@ -54,15 +53,15 @@ class MemberForm
                                 TextInput::make('code')
                                     ->placeholder(__('app.placeholders.member_code'))
                                     ->label(__('app.fields.member_code'))
-                                    ->required()
+                                    ->required(fn (?Member $record): bool => $record !== null)
                                     ->readOnly()
                                     ->disabled()
-                                    ->dehydrated()
-                                    ->default(fn (Get $get) => Helpers::generateLastNumber(
+                                    ->dehydrated(fn (?Member $record): bool => $record !== null)
+                                    ->default(fn (Get $get) => Helpers::previewLastNumber(
                                         'member',
                                         Member::class,
                                         null,
-                                        'code'
+                                        'code',
                                     )),
                                 TextInput::make('name')
                                     ->label(__('app.fields.name'))
@@ -152,20 +151,23 @@ class MemberForm
                 LocationSection::make(
                     pincodeRequired: true,
                 ),
-                Section::make(__('app.titles.subscription_and_invoice'))
+                Repeater::make('subscriptions')
+                    ->relationship('subscriptions')
+                    ->itemLabel('')
+                    ->hiddenLabel()
                     ->visibleOn('create')
+                    ->columnSpanFull()
+                    ->minItems(1)
+                    ->defaultItems(1)
+                    ->maxItems(1)
+                    ->addable(false)
+                    ->deletable(false)
+                    ->extraAttributes(['class' => 'rmv_rept-space'])
                     ->schema([
-                        Repeater::make('subscriptions')
-                            ->relationship('subscriptions')
-                            ->itemLabel('')
-                            ->hiddenLabel()
+                        Section::make(__('app.titles.subscription_details'))
                             ->columnSpanFull()
-                            ->maxItems(1)
-                            ->deletable(false)
-                            ->extraAttributes(['class' => 'rmv_rept-space'])
-                            ->columns(3)
-                            ->schema(fn (HasSchemas&Component $livewire): array => SubscriptionForm::configure(Schema::make($livewire))
-                                ->getComponents(withActions: false)),
+                            ->schema(SubscriptionForm::subscriptionDetailsFields(includeMember: false)),
+                        SubscriptionForm::invoiceSection(),
                     ]),
             ]);
     }

@@ -5,8 +5,10 @@ namespace App\Models;
 use App\Enums\EnquiryActivityType;
 use App\Enums\Status;
 use App\Observers\FollowUpCommunicationObserver;
+use App\Support\AppConfig;
 use Database\Factories\FollowUpFactory;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -75,6 +77,116 @@ class FollowUp extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Resolve the operational display label and semantic color for the follow-up.
+     *
+     * @return array{label: string, color: string}
+     */
+    public function displayStatus(): array
+    {
+        if ($this->status === Status::Done) {
+            return [
+                'label' => __('app.follow_up_status.completed'),
+                'color' => 'success',
+            ];
+        }
+
+        if ($this->status === Status::Pending && $this->schedule_date !== null) {
+            $today = today(AppConfig::timezone());
+
+            if ($this->schedule_date->isBefore($today)) {
+                return [
+                    'label' => __('app.follow_up_status.overdue'),
+                    'color' => 'danger',
+                ];
+            }
+
+            if ($this->schedule_date->isSameDay($today)) {
+                return [
+                    'label' => __('app.follow_up_status.due_today'),
+                    'color' => 'warning',
+                ];
+            }
+
+            return [
+                'label' => __('app.follow_up_status.upcoming'),
+                'color' => 'info',
+            ];
+        }
+
+        return [
+            'label' => $this->status?->getLabel() ?? '—',
+            'color' => $this->status?->getColor() ?? 'gray',
+        ];
+    }
+
+    /**
+     * Scope follow-ups included in the operational tabs.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeOperational(Builder $query): Builder
+    {
+        return $query->whereIn('status', [Status::Pending->value, Status::Done->value]);
+    }
+
+    /**
+     * Scope pending follow-ups scheduled before the current workspace date.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeOverdue(Builder $query, ?string $today = null): Builder
+    {
+        $today ??= today(AppConfig::timezone())->toDateString();
+
+        return $query
+            ->where('status', Status::Pending->value)
+            ->whereDate('schedule_date', '<', $today);
+    }
+
+    /**
+     * Scope pending follow-ups scheduled on the current workspace date.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeDueToday(Builder $query, ?string $today = null): Builder
+    {
+        $today ??= today(AppConfig::timezone())->toDateString();
+
+        return $query
+            ->where('status', Status::Pending->value)
+            ->whereDate('schedule_date', $today);
+    }
+
+    /**
+     * Scope pending follow-ups scheduled after the current workspace date.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeUpcoming(Builder $query, ?string $today = null): Builder
+    {
+        $today ??= today(AppConfig::timezone())->toDateString();
+
+        return $query
+            ->where('status', Status::Pending->value)
+            ->whereDate('schedule_date', '>', $today);
+    }
+
+    /**
+     * Scope completed follow-ups.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeCompleted(Builder $query): Builder
+    {
+        return $query->where('status', Status::Done->value);
     }
 
     /**

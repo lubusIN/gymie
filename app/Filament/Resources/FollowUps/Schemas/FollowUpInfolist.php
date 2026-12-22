@@ -2,13 +2,14 @@
 
 namespace App\Filament\Resources\FollowUps\Schemas;
 
+use App\Enums\Status;
 use App\Models\FollowUp;
 use Filament\Infolists\Components\TextEntry;
-use Filament\Schemas\Components\Fieldset;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
-use Illuminate\Support\Facades\Blade;
-use Illuminate\Support\HtmlString;
+use Illuminate\Support\Facades\Lang;
+use Illuminate\Support\Str;
 
 class FollowUpInfolist
 {
@@ -20,52 +21,58 @@ class FollowUpInfolist
         return $schema
             ->columns(1)
             ->schema([
-                Fieldset::make('')
-                    ->label(function (FollowUp $record): HtmlString {
-                        $status = $record->status;
-
-                        if ($status === null) {
-                            return new HtmlString('');
-                        }
-
-                        $html = Blade::render(
-                            '<x-filament::badge class="inline-flex ml-2" :color="$color">
-                                {{ $label }}
-                            </x-filament::badge>',
-                            [
-                                'color' => $status->getColor(),
-                                'label' => $status->getLabel(),
-                            ]
-                        );
-
-                        return new HtmlString($html);
-                    })
+                Grid::make(['default' => 1, 'sm' => 2])
                     ->schema([
                         TextEntry::make('enquiry.name')
                             ->label(__('app.resources.enquiries.singular'))
                             ->weight(FontWeight::Bold)
                             ->color('success')
-                            ->url(fn ($record): string => route('filament.admin.resources.enquiries.view', $record->enquiry_id)),
+                            ->placeholder('—')
+                            ->url(fn (FollowUp $record): ?string => $record->enquiry !== null
+                                && (auth()->user()?->can('view', $record->enquiry) ?? false)
+                                ? route('filament.admin.resources.enquiries.view', $record->enquiry_id)
+                                : null),
                         TextEntry::make('user.name')
                             ->label(__('app.fields.handled_by'))
                             ->weight(FontWeight::Bold)
                             ->color('success')
-                            ->placeholder(__('app.placeholders.na'))
+                            ->state(fn (FollowUp $record): ?string => $record->status === Status::Done
+                                ? $record->user?->name
+                                : null)
+                            ->placeholder('—')
                             ->url(
-                                fn ($record) => $record->user_id
+                                fn (FollowUp $record): ?string => $record->status === Status::Done
+                                    && $record->user !== null
+                                    && (auth()->user()?->can('view', $record->user) ?? false)
                                     ? route('filament.admin.resources.users.view', $record->user_id)
                                     : null
                             ),
                         TextEntry::make('method')
-                            ->label(__('app.fields.method')),
+                            ->label(__('app.fields.method'))
+                            ->formatStateUsing(fn (?string $state): string => self::methodLabel($state)),
                         TextEntry::make('schedule_date')
                             ->label(__('app.fields.schedule_date'))
-                            ->date('d-m-Y'),
+                            ->date('d-m-Y')
+                            ->placeholder('—'),
                         TextEntry::make('outcome')
                             ->label(__('app.fields.outcome'))
-                            ->placeholder(__('app.placeholders.na'))
+                            ->state(fn (FollowUp $record): ?string => $record->status === Status::Done && filled($record->outcome)
+                                ? (string) $record->outcome
+                                : null)
+                            ->placeholder('—')
                             ->columnSpanFull(),
-                    ])->columns(2),
+                    ]),
             ]);
+    }
+
+    private static function methodLabel(?string $state): string
+    {
+        if (blank($state)) {
+            return '—';
+        }
+
+        $key = 'app.options.follow_up_method.'.$state;
+
+        return Lang::has($key) ? __($key) : Str::headline($state);
     }
 }

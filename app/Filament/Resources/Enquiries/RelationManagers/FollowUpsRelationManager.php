@@ -2,25 +2,29 @@
 
 namespace App\Filament\Resources\Enquiries\RelationManagers;
 
+use App\Enums\Status;
 use App\Filament\Resources\FollowUps\Schemas\FollowUpForm;
 use App\Filament\Resources\FollowUps\Tables\FollowUpTable;
-use BackedEnum;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\CreateAction;
-use Filament\Actions\DeleteBulkAction;
+use App\Models\FollowUp;
+use App\Support\Filament\TableUi;
+use Filament\Actions\ActionGroup;
+use Filament\Actions\DeleteAction;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
-use Filament\Support\Enums\Width;
+use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Lang;
+use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
+use Livewire\Attributes\On;
+use Livewire\Component;
 
 class FollowUpsRelationManager extends RelationManager
 {
     protected static string $relationship = 'followUps';
 
     protected static ?string $title = null;
-
-    protected static string|BackedEnum|null $icon = 'heroicon-o-calendar-days';
 
     public static function getTitle(Model $ownerRecord, string $pageClass): string
     {
@@ -30,6 +34,12 @@ class FollowUpsRelationManager extends RelationManager
     public function isReadOnly(): bool
     {
         return false;
+    }
+
+    #[On('enquiry-follow-ups-changed')]
+    public function refreshEnquiryFollowUps(): void
+    {
+        $this->resetTable();
     }
 
     /**
@@ -46,30 +56,61 @@ class FollowUpsRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
-            ->columns(FollowUpTable::getColumns())
-            ->headerActions([
-                CreateAction::make()
-                    ->modalHeading(__('app.actions.new_follow_up'))
-                    ->modalWidth(Width::Small)
-                    ->createAnother(false)
-                    ->mutateDataUsing(fn (array $data): array => [
-                        ...$data,
-                        'user_id' => $this->getOwnerRecord()->user_id,
-                    ]),
+            ->heading(null)
+            ->columns([
+                TextColumn::make('schedule_date')
+                    ->label(__('app.fields.schedule_date'))
+                    ->state(fn (FollowUp $record): HtmlString => TableUi::formatFollowUpDate($record->schedule_date, showUrgency: false))
+                    ->tooltip(fn (FollowUp $record): ?string => $record->schedule_date?->format('d M Y'))
+                    ->toggleable(false),
+                TextColumn::make('method')
+                    ->label(__('app.fields.method'))
+                    ->formatStateUsing(function (?string $state): string {
+                        if (blank($state)) {
+                            return __('app.placeholders.na');
+                        }
+
+                        $key = 'app.options.follow_up_method.'.$state;
+
+                        return Lang::has($key) ? __($key) : Str::headline($state);
+                    })
+                    ->toggleable(false),
+                TextColumn::make('user.name')
+                    ->label(__('app.fields.handled_by'))
+                    ->placeholder(__('app.placeholders.na'))
+                    ->toggleable(false),
+                TextColumn::make('status')
+                    ->label(__('app.fields.status'))
+                    ->badge()
+                    ->state(fn (FollowUp $record): string => $record->displayStatus()['label'])
+                    ->color(fn (FollowUp $record): string => $record->displayStatus()['color'])
+                    ->toggleable(false),
             ])
-            ->emptyStateIcon('heroicon-o-arrow-path-rounded-square')
-            ->emptyStateHeading(__('app.empty.no_records', [
-                'records' => __('app.resources.follow_ups.plural'),
-            ]))
-            ->emptyStateDescription(__('app.empty.create_to_get_started', [
-                'resource' => __('app.resources.follow_ups.singular'),
-            ]))
-            ->filters(FollowUpTable::getTableFilters())
-            ->recordActions(FollowUpTable::getTableActions())
-            ->toolbarActions([
-                BulkActionGroup::make([
-                    DeleteBulkAction::make(),
+            ->defaultSort('id', 'desc')
+            ->paginated([10])
+            ->columnManager(false)
+            ->headerActions([])
+            ->filters([])
+            ->recordAction('view')
+            ->recordActions([
+                FollowUpTable::viewAction()->extraAttributes(['class' => 'hidden'], merge: true),
+                ActionGroup::make([
+                    ActionGroup::make([
+                        FollowUpTable::markAsDoneAction(dispatchRefresh: true),
+                    ])
+                        ->dropdown(false)
+                        ->visible(fn (FollowUp $record): bool => $record->status === Status::Pending),
+                    ActionGroup::make([
+                        FollowUpTable::editAction(),
+                        DeleteAction::make()
+                            ->color('danger')
+                            ->after(fn (Component $livewire) => $livewire->dispatch('enquiry-follow-ups-changed')),
+                    ])->dropdown(false),
                 ]),
-            ]);
+            ])
+            ->toolbarActions([])
+            ->emptyStateIcon('heroicon-o-calendar')
+            ->emptyStateHeading(__('app.empty.no_follow_ups'))
+            ->emptyStateDescription(__('app.empty.no_follow_ups_description'));
     }
 }

@@ -12,10 +12,22 @@ use App\Support\Filament\TableUi;
 use Filament\Actions\CreateAction;
 use Filament\Actions\ExportAction;
 use Filament\Actions\ImportAction;
+use Livewire\Attributes\On;
 
 class ListMembers extends ListRecordsWithTableTabs
 {
     protected static string $resource = MemberResource::class;
+
+    #[On('members-changed')]
+    public function resetCachedTabs(): void
+    {
+        unset($this->cachedTabs);
+    }
+
+    public function getDefaultActiveTab(): string|int|null
+    {
+        return 'all';
+    }
 
     protected function getHeaderActions(): array
     {
@@ -26,7 +38,8 @@ class ListMembers extends ListRecordsWithTableTabs
                 ->icon('heroicon-o-arrow-up-tray')
                 ->color('gray')
                 ->maxRows(5000)
-                ->authorize('Import:Member'),
+                ->authorize('Import:Member')
+                ->after(fn () => $this->resetCachedTabs()),
             ExportAction::make()
                 ->exporter(MemberExporter::class)
                 ->label(__('app.actions.export'))
@@ -36,7 +49,8 @@ class ListMembers extends ListRecordsWithTableTabs
                 ->authorize('Export:Member')
                 ->columnMappingColumns(3),
             CreateAction::make()
-                ->hidden(! Member::exists()),
+                ->hidden(! Member::exists())
+                ->after(fn () => $this->resetCachedTabs()),
         ];
     }
 

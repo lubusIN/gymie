@@ -17,7 +17,6 @@ use App\Support\Filament\HasDateRangeFilters;
 use chillerlan\QRCode\QRCode;
 use DomainException;
 use Filament\Actions\Action;
-use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
@@ -119,27 +118,16 @@ class ListAttendances extends ListRecordsWithTableTabs
                         ->required(),
                     TextEntry::make('membership_status')
                         ->label(__('app.fields.membership_status'))
-                        ->state(fn (Get $get): string => $this->membershipSummary(
-                            $get('member_id'),
-                            $get('checked_in_at'),
-                        ))
+                        ->state(fn (Get $get): string => $this->membershipSummary($get('member_id')))
                         ->badge()
-                        ->color(fn (Get $get): string => $this->membershipStatusColor(
-                            $get('member_id'),
-                            $get('checked_in_at'),
-                        ))
+                        ->color(fn (Get $get): string => $this->membershipStatusColor($get('member_id')))
                         ->icon('heroicon-o-ticket'),
-                    DateTimePicker::make('checked_in_at')
+                    TextEntry::make('checked_in_at_display')
                         ->label(__('app.fields.checked_in_at'))
-                        ->seconds(false)
-                        ->timezone(AppConfig::timezone())
-                        ->maxDate(now()->timezone(AppConfig::timezone()))
-                        ->live()
-                        ->required(),
+                        ->state(fn (): string => now()->timezone(AppConfig::timezone())->format('d M Y, h:i A')),
                 ])
                 ->fillForm(fn (array $arguments): array => [
                     'member_id' => $arguments['member_id'] ?? null,
-                    'checked_in_at' => now(),
                 ])
                 ->modalHeading(__('app.actions.check_in_member'))
                 ->modalSubmitActionLabel(__('app.actions.check_in'))
@@ -153,7 +141,7 @@ class ListAttendances extends ListRecordsWithTableTabs
                         $service->checkIn(
                             $member,
                             $user,
-                            Carbon::parse($data['checked_in_at'], config('app.timezone')),
+                            now(),
                         );
                     } catch (AttendanceAlreadyRecorded $exception) {
                         AttendanceCheckInNotification::duplicate((string) $member->name, $exception);
@@ -211,13 +199,13 @@ class ListAttendances extends ListRecordsWithTableTabs
         return true;
     }
 
-    private function membershipSummary(mixed $memberId, mixed $checkedInAt): string
+    private function membershipSummary(mixed $memberId): string
     {
         if (! is_numeric($memberId)) {
             return __('app.placeholders.select_member');
         }
 
-        $subscription = $this->selectedSubscription($memberId, $checkedInAt);
+        $subscription = $this->selectedSubscription($memberId);
 
         if ($subscription === null) {
             return __('app.attendance.no_current_membership');
@@ -268,26 +256,24 @@ class ListAttendances extends ListRecordsWithTableTabs
             : "{$member->code} · {$member->name}";
     }
 
-    private function membershipStatusColor(mixed $memberId, mixed $checkedInAt): string
+    private function membershipStatusColor(mixed $memberId): string
     {
         if (! is_numeric($memberId)) {
             return 'gray';
         }
 
-        return $this->selectedSubscription($memberId, $checkedInAt) === null
+        return $this->selectedSubscription($memberId) === null
             ? 'danger'
             : 'success';
     }
 
-    private function selectedSubscription(mixed $memberId, mixed $checkedInAt): ?Subscription
+    private function selectedSubscription(mixed $memberId): ?Subscription
     {
         if (! is_numeric($memberId)) {
             return null;
         }
 
-        $date = filled($checkedInAt)
-            ? Carbon::parse((string) $checkedInAt, config('app.timezone'))->timezone(AppConfig::timezone())
-            : Carbon::now(AppConfig::timezone());
+        $date = Carbon::now(AppConfig::timezone());
 
         $cacheKey = (int) $memberId.'|'.$date->toDateString();
 

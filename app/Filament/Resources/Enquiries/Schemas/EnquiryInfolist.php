@@ -6,11 +6,10 @@ use App\Enums\Status;
 use App\Filament\Infolists\Components\ActivityTimelineEntry;
 use App\Filament\Resources\Enquiries\Pages\ViewEnquiry;
 use App\Filament\Resources\Enquiries\RelationManagers\FollowUpsRelationManager;
-use App\Filament\Resources\Members\MemberResource;
 use App\Models\Enquiry;
-use App\Support\AppConfig;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Livewire as LivewireComponent;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
@@ -33,34 +32,30 @@ class EnquiryInfolist
                 Tabs::make(__('app.resources.enquiries.singular'))
                     ->key('enquiry_sections')
                     ->contained(false)
+                    ->extraAttributes(['class' => 'gymie-enquiry-tabs'])
                     ->persistTabInQueryString()
                     ->tabs([
-                        Tab::make(__('app.ui.details'))
+                        Tab::make('details')
+                            ->label(__('app.ui.details'))
                             ->key('details_tab')
-                            ->icon('heroicon-o-identification')
                             ->schema([
-                                Grid::make([
-                                    'default' => 1,
-                                    'xl' => 3,
-                                ])->schema([
-                                    self::leadInformationSection()->columnSpan(2),
-                                    self::leadStatusSection(),
+                                Grid::make(['default' => 1, 'xl' => 12])->schema([
+                                    Group::make()
+                                        ->columnSpan(['default' => 1, 'xl' => 7])
+                                        ->schema([
+                                            self::contactDetailsSection(),
+                                        ]),
+                                    Group::make()
+                                        ->columnSpan(['default' => 1, 'xl' => 5])
+                                        ->schema([
+                                            self::leadDetailsSection(),
+                                            self::preferencesSection(),
+                                        ]),
                                 ]),
                             ]),
-                        Tab::make(__('app.activity.title'))
-                            ->key('activity_tab')
-                            ->icon('heroicon-o-clock')
-                            ->schema([
-                                Section::make(__('app.activity.title'))
-                                    ->columns(1)
-                                    ->schema([
-                                        ActivityTimelineEntry::make('activity_timeline')
-                                            ->hiddenLabel(),
-                                    ]),
-                            ]),
-                        Tab::make(__('app.resources.follow_ups.plural'))
+                        Tab::make('follow_ups')
+                            ->label(fn (Enquiry $record): string => __('app.ui.follow_ups_tab', ['count' => $record->followUps()->count()]))
                             ->key('follow_ups_tab')
-                            ->icon('heroicon-o-calendar-days')
                             ->visible(fn (Enquiry $record): bool => FollowUpsRelationManager::canViewForRecord(
                                 $record,
                                 ViewEnquiry::class,
@@ -74,114 +69,108 @@ class EnquiryInfolist
                                     ],
                                 )->key('follow_ups_relation_manager'),
                             ]),
+                        Tab::make('activity')
+                            ->label(__('app.activity.title'))
+                            ->key('activity_tab')
+                            ->schema([
+                                Section::make()
+                                    ->columns(1)
+                                    ->schema([
+                                        ActivityTimelineEntry::make('activity_timeline')
+                                            ->hiddenLabel(),
+                                    ]),
+                            ]),
                     ]),
             ]);
     }
 
     /**
-     * Build the primary lead details section.
+     * Build the contact details and location fields section.
      */
-    private static function leadInformationSection(): Section
+    private static function contactDetailsSection(): Section
     {
-        return Section::make(__('app.ui.lead_information'))
-            ->columns(3)
+        return Section::make(__('app.ui.contact_details'))
             ->schema([
-                TextEntry::make('name')
-                    ->label(__('app.fields.name')),
-                TextEntry::make('email')
-                    ->label(__('app.fields.email'))
-                    ->copyable()
-                    ->placeholder(__('app.placeholders.na')),
-                TextEntry::make('contact')
-                    ->label(__('app.fields.contact'))
-                    ->copyable()
-                    ->placeholder(__('app.placeholders.na')),
-                TextEntry::make('gender')
-                    ->label(__('app.fields.gender'))
-                    ->formatStateUsing(fn (?string $state): string => self::optionLabel('gender', $state)),
-                TextEntry::make('dob')
-                    ->label(__('app.fields.dob'))
-                    ->date()
-                    ->placeholder(__('app.placeholders.na')),
-                TextEntry::make('interested_in')
-                    ->label(__('app.fields.interested_in'))
-                    ->placeholder(__('app.placeholders.na')),
-                TextEntry::make('source')
-                    ->label(__('app.fields.source'))
-                    ->formatStateUsing(fn (?string $state): string => self::optionLabel('source', $state)),
-                TextEntry::make('goal')
-                    ->label(__('app.fields.goal'))
-                    ->formatStateUsing(fn (?string $state): string => self::optionLabel('goal', $state)),
-                TextEntry::make('country')
-                    ->label(__('app.fields.country'))
-                    ->placeholder(__('app.placeholders.na')),
-                TextEntry::make('state')
-                    ->label(__('app.fields.state'))
-                    ->placeholder(__('app.placeholders.na')),
-                TextEntry::make('city')
-                    ->label(__('app.fields.city'))
-                    ->placeholder(__('app.placeholders.na')),
-                TextEntry::make('pincode')
-                    ->label(__('app.fields.pincode'))
-                    ->placeholder(__('app.placeholders.na')),
+                Grid::make(['default' => 1, 'sm' => 3])->schema([
+                    TextEntry::make('contact')
+                        ->label(__('app.fields.phone'))
+                        ->copyable()
+                        ->placeholder(__('app.placeholders.na')),
+                    TextEntry::make('email')
+                        ->label(__('app.fields.email'))
+                        ->copyable()
+                        ->extraAttributes(['class' => 'min-w-0 break-words'])
+                        ->placeholder(__('app.placeholders.na')),
+                    TextEntry::make('gender')
+                        ->label(__('app.fields.gender'))
+                        ->formatStateUsing(fn (?string $state): string => self::optionLabel('gender', $state)),
+                ]),
                 TextEntry::make('address')
                     ->label(__('app.fields.address'))
+                    ->extraAttributes(['class' => 'min-w-0 break-words'])
+                    ->extraEntryWrapperAttributes(['class' => 'border-t border-gray-200 pt-4 dark:border-white/10'])
                     ->placeholder(__('app.placeholders.na'))
                     ->columnSpanFull(),
+                Grid::make(['default' => 1, 'sm' => 2])->schema([
+                    TextEntry::make('country')
+                        ->label(__('app.fields.country'))
+                        ->placeholder(__('app.placeholders.na')),
+                    TextEntry::make('state')
+                        ->label(__('app.fields.state'))
+                        ->placeholder(__('app.placeholders.na')),
+                    TextEntry::make('city')
+                        ->label(__('app.fields.city'))
+                        ->placeholder(__('app.placeholders.na')),
+                    TextEntry::make('pincode')
+                        ->label(__('app.fields.pincode'))
+                        ->placeholder(__('app.placeholders.na')),
+                ]),
             ]);
     }
 
     /**
-     * Build the lead status section.
+     * Build the lead ownership and source section.
      */
-    private static function leadStatusSection(): Section
+    private static function leadDetailsSection(): Section
     {
-        return Section::make(__('app.ui.lead_status'))
-            ->columns(1)
+        return Section::make(__('app.ui.lead_details'))
+            ->columns(['default' => 1, 'sm' => 2])
             ->schema([
-                TextEntry::make('date')
-                    ->label(__('app.fields.date'))
-                    ->inlineLabel()
-                    ->date()
-                    ->placeholder(__('app.placeholders.na')),
                 TextEntry::make('user.name')
                     ->label(__('app.fields.lead_owner'))
-                    ->inlineLabel()
-                    ->weight(FontWeight::Bold)
-                    ->color('success')
+                    ->weight(FontWeight::Medium)
                     ->placeholder(__('app.activity.unassigned'))
                     ->url(fn (Enquiry $record): ?string => $record->user_id
                         ? route('filament.admin.resources.users.view', $record->user_id)
                         : null),
-                TextEntry::make('nextFollowUp.schedule_date')
-                    ->label(__('app.fields.next_follow_up'))
-                    ->inlineLabel()
-                    ->date()
-                    ->placeholder(__('app.placeholders.na')),
-                TextEntry::make('start_by')
-                    ->label(__('app.fields.preferred_start_date'))
-                    ->inlineLabel()
-                    ->date()
-                    ->placeholder(__('app.placeholders.na')),
+                TextEntry::make('source')
+                    ->label(__('app.fields.source'))
+                    ->formatStateUsing(fn (?string $state): string => self::optionLabel('source', $state)),
                 TextEntry::make('lost_reason')
                     ->label(__('app.fields.lost_reason'))
-                    ->inlineLabel()
                     ->visible(fn (Enquiry $record): bool => $record->status === Status::Lost)
                     ->columnSpanFull(),
-                TextEntry::make('converted_at')
-                    ->label(__('app.fields.converted_at'))
-                    ->inlineLabel()
-                    ->dateTime('d M Y, h:i A', AppConfig::timezone())
-                    ->visible(fn (Enquiry $record): bool => $record->status === Status::Member),
-                TextEntry::make('member.name')
-                    ->label(__('app.fields.member'))
-                    ->inlineLabel()
-                    ->weight(FontWeight::Bold)
-                    ->color('success')
-                    ->url(fn (Enquiry $record): ?string => $record->member
-                        ? MemberResource::getUrl('view', ['record' => $record->member])
-                        : null)
-                    ->visible(fn (Enquiry $record): bool => $record->member !== null),
+            ]);
+    }
+
+    private static function preferencesSection(): Section
+    {
+        return Section::make(__('app.ui.preferences'))
+            ->columns(['default' => 1, 'sm' => 2])
+            ->schema([
+                TextEntry::make('interested_in')
+                    ->label(__('app.fields.interested_in'))
+                    ->badge()
+                    ->color('gray')
+                    ->placeholder(__('app.placeholders.na'))
+                    ->columnSpanFull(),
+                TextEntry::make('goal')
+                    ->label(__('app.fields.goal'))
+                    ->formatStateUsing(fn (?string $state): string => self::optionLabel('goal', $state)),
+                TextEntry::make('start_by')
+                    ->label(__('app.fields.preferred_start_date'))
+                    ->date()
+                    ->placeholder(__('app.placeholders.na')),
             ]);
     }
 

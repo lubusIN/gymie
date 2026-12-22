@@ -7,12 +7,15 @@ use App\Enums\Status;
 use App\Filament\Resources\FollowUps\Schemas\FollowUpForm;
 use App\Filament\Resources\Members\MemberResource;
 use App\Models\Enquiry;
+use App\Models\FollowUp;
 use App\Models\Member;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
+use Filament\Support\Enums\Alignment;
 use Filament\Support\Enums\Width;
 use Illuminate\Validation\ValidationException;
+use Livewire\Component;
 
 final class EnquiryPipelineActions
 {
@@ -24,7 +27,8 @@ final class EnquiryPipelineActions
             EnquiryActivityType::LogName,
             EnquiryActivityType::NoteAdded->value,
             __('app.placeholders.activity_note'),
-        );
+        )
+            ->visible(fn (Enquiry $record): bool => ! $record->isConverted());
     }
 
     public static function scheduleFollowUp(): Action
@@ -32,17 +36,18 @@ final class EnquiryPipelineActions
         return Action::make('schedule_follow_up')
             ->label(__('app.actions.schedule_follow_up'))
             ->icon('heroicon-o-calendar-days')
-            ->color('warning')
-            ->authorize('update')
+            ->color('primary')
+            ->authorize(fn (Enquiry $record): bool => (auth()->user()?->can('update', $record) ?? false)
+                && (auth()->user()?->can('create', FollowUp::class) ?? false))
+            ->modalHeading(__('app.actions.schedule_follow_up'))
+            ->modalDescription(fn (Enquiry $record): string => __('app.descriptions.schedule_follow_up', ['name' => $record->name]))
+            ->modalSubmitActionLabel(__('app.actions.schedule'))
             ->modalWidth(Width::Small)
             ->schema(FollowUpForm::scheduleFields())
-            ->action(function (array $data, Enquiry $record): void {
-                $record->followUps()->create([
-                    'user_id' => $record->user_id,
-                    'method' => $data['method'],
-                    'schedule_date' => $data['schedule_date'],
-                    'status' => Status::Pending,
-                ]);
+            ->action(function (array $data, Enquiry $record, Component $livewire): void {
+                $record->scheduleFollowUp($data['method'], $data['schedule_date']);
+
+                $livewire->dispatch('enquiry-follow-ups-changed');
 
                 Notification::make()
                     ->title(__('app.notifications.follow_up_scheduled'))
@@ -50,7 +55,7 @@ final class EnquiryPipelineActions
                     ->send();
             })
             ->visible(fn (Enquiry $record): bool => self::isOpen($record)
-                && $record->status !== Status::FollowUpScheduled);
+                && ! $record->followUps()->where('status', Status::Pending->value)->exists());
     }
 
     public static function convertToMember(): Action
@@ -72,13 +77,17 @@ final class EnquiryPipelineActions
     {
         return StatusAction::make('mark_as_lost', Status::Lost)
             ->label(__('app.actions.mark_as_lost'))
-            ->color('danger')
+            ->color('warning')
+            ->modalIcon(null)
+            ->modalAlignment(Alignment::Start)
             ->authorize('update')
-            ->requiresConfirmation()
+            ->modalHeading(__('app.actions.mark_as_lost'))
+            ->modalDescription(fn (Enquiry $record): string => __('app.descriptions.mark_as_lost', ['name' => $record->name]))
+            ->modalSubmitActionLabel(__('app.actions.mark_as_lost'))
             ->modalWidth(Width::Small)
             ->schema([
                 Textarea::make('lost_reason')
-                    ->label(__('app.fields.lost_reason'))
+                    ->label(__('app.fields.reason'))
                     ->placeholder(__('app.placeholders.lost_reason'))
                     ->required()
                     ->maxLength(1000),

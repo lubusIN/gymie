@@ -2,94 +2,99 @@
 
 namespace App\Filament\Resources\Plans\Schemas;
 
-use App\Enums\Status;
 use App\Filament\Resources\Services\Schemas\ServiceForm;
 use App\Helpers\Helpers;
 use App\Models\Service;
 use App\Support\Data;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
-use Filament\Schemas\Components\Fieldset;
-use Filament\Schemas\Components\Utilities\Get;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
-use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\HtmlString;
 
 class PlanForm
 {
     /**
      * Configure the plan form schema.
      */
-    public static function configure(Schema $schema): Schema
+    public static function configure(Schema $schema, ?Service $fixedService = null): Schema
     {
+        $serviceField = $fixedService instanceof Service
+            ? [
+                Hidden::make('service_id')
+                    ->default($fixedService->id)
+                    ->dehydrated(),
+                TextEntry::make('service_display')
+                    ->label(__('app.fields.service'))
+                    ->state($fixedService->name)
+                    ->columnSpanFull(),
+            ]
+            : [
+                Select::make('service_id')
+                    ->label(__('app.fields.service'))
+                    ->relationship(name: 'service', titleAttribute: 'name')
+                    ->searchable()
+                    ->preload()
+                    ->placeholder(__('app.placeholders.select_service'))
+                    ->required()
+                    ->createOptionModalHeading(__('app.actions.new', ['resource' => __('app.resources.services.singular')]))
+                    ->createOptionForm(fn (Schema $schema): Schema => ServiceForm::configure($schema))
+                    ->createOptionAction(fn (Action $action): Action => $action
+                        ->authorize(fn (): bool => Gate::allows('create', Service::class))
+                        ->modalWidth(Width::Small))
+                    ->createOptionUsing(function (array $data): int {
+                        Gate::authorize('create', Service::class);
+
+                        return Data::int(Service::query()->create($data)->getKey());
+                    })
+                    ->columnSpanFull(),
+            ];
+
         return $schema
             ->columns(1)
             ->components([
-                Fieldset::make()
-                    ->label(function (Get $get): HtmlString {
-                        $rawStatus = $get('status');
-                        $status = Status::tryFrom(Data::string($rawStatus, Status::Active->value)) ?? Status::Active;
-                        $html = Blade::render(
-                            '<x-filament::badge class="inline-flex ml-2" :color="$color">
-                                {{ $label }}
-                            </x-filament::badge>',
-                            [
-                                'color' => $status->getColor(),
-                                'label' => $status->getLabel(),
-                            ]
-                        );
-
-                        return new HtmlString($html);
-                    })
+                Grid::make(['default' => 1, 'sm' => 6])
                     ->schema([
                         TextInput::make('name')
                             ->label(__('app.fields.name'))
-                            ->placeholder(__('app.placeholders.plan_name'))
+                            ->placeholder(__('app.placeholders.plan_name_example'))
                             ->unique(ignoreRecord: true)
                             ->required()
-                            ->columnSpanFull(),
+                            ->columnSpan(['default' => 1, 'sm' => 4]),
                         TextInput::make('code')
-                            ->placeholder(__('app.placeholders.plan_code'))
                             ->label(__('app.fields.code'))
+                            ->placeholder(__('app.placeholders.plan_code_example'))
                             ->unique(ignoreRecord: true)
-                            ->required(),
-                        Select::make('service_id')
-                            ->label(__('app.fields.service'))
-                            ->relationship(name: 'service', titleAttribute: 'name')
-                            ->placeholder(__('app.placeholders.select_service'))
                             ->required()
-                            ->createOptionModalHeading(__('app.actions.new', ['resource' => __('app.resources.services.singular')]))
-                            ->createOptionForm(fn (Schema $schema): Schema => ServiceForm::configure($schema))
-                            ->createOptionAction(fn (Action $action): Action => $action
-                                ->authorize(fn (): bool => Gate::allows('create', Service::class))
-                                ->modalWidth(Width::Small))
-                            ->createOptionUsing(function (array $data): int {
-                                Gate::authorize('create', Service::class);
-
-                                return Data::int(Service::query()->create($data)->getKey());
-                            })
-                            ->columnSpan(2),
+                            ->columnSpan(['default' => 1, 'sm' => 2]),
+                        ...$serviceField,
                         TextInput::make('days')
-                            ->required()
+                            ->label(__('app.fields.duration'))
                             ->placeholder(__('app.placeholders.plan_days'))
                             ->numeric()
-                            ->label(__('app.fields.days'))
-                            ->columnSpan(1),
+                            ->minValue(1)
+                            ->suffix(__('app.units.days'))
+                            ->required()
+                            ->columnSpan(['default' => 1, 'sm' => 3]),
                         TextInput::make('amount')
+                            ->label(__('app.fields.price'))
                             ->placeholder(__('app.placeholders.plan_amount'))
                             ->numeric()
+                            ->minValue(0)
                             ->prefix(Helpers::getCurrencySymbol())
-                            ->label(__('app.fields.amount'))
                             ->required()
-                            ->columnSpan(2),
-                        TextInput::make('description')
-                            ->placeholder(__('app.placeholders.plan_description'))
+                            ->columnSpan(['default' => 1, 'sm' => 3]),
+                        Textarea::make('description')
                             ->label(__('app.fields.description'))
+                            ->placeholder(__('app.placeholders.plan_description'))
+                            ->rows(2)
                             ->columnSpanFull(),
-                    ])->columns(3),
+                    ]),
             ]);
     }
 }

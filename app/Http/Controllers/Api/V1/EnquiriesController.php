@@ -56,12 +56,7 @@ class EnquiriesController extends ApiController
             $enquiry = Enquiry::create($data);
 
             if (is_array($followUp)) {
-                $enquiry->followUps()->create([
-                    'user_id' => $data['user_id'],
-                    'schedule_date' => $followUp['schedule_date'],
-                    'method' => $followUp['method'],
-                    'status' => 'pending',
-                ]);
+                $enquiry->scheduleFollowUp($followUp['method'], $followUp['schedule_date'], $data['user_id']);
             }
 
             return $enquiry;

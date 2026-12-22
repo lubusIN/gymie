@@ -431,6 +431,56 @@ class AnalyticsService
     }
 
     /**
+     * Popular membership plans ranked by currently active subscriptions.
+     *
+     * Uses the workspace business date (`start_date <= today <= end_date` and
+     * `Ongoing` / `Expiring` status) for both the plan ranking and total active count.
+     *
+     * @return array{
+     *     total_active_subscriptions: int,
+     *     plans: Collection<int, array{plan_id: int, name: string, amount: float, count: int}>
+     * }
+     */
+    public function popularPlans(int $limit = 5, ?CarbonImmutable $today = null): array
+    {
+        $today ??= CarbonImmutable::today(AppConfig::timezone());
+        $todayString = $today->toDateString();
+
+        $baseQuery = Subscription::query()
+            ->join('plans', 'plans.id', '=', 'subscriptions.plan_id')
+            ->whereNull('plans.deleted_at')
+            ->whereDate('subscriptions.start_date', '<=', $todayString)
+            ->whereDate('subscriptions.end_date', '>=', $todayString)
+            ->whereIn('subscriptions.status', [
+                Status::Ongoing->value,
+                Status::Expiring->value,
+            ]);
+
+        $totalActiveSubscriptions = (clone $baseQuery)->count();
+
+        /** @var Collection<int, object{plan_id: int, name: string, amount: string|float|int|null, subscriptions_count: int|string}> $rows */
+        $rows = (clone $baseQuery)
+            ->select('plans.id as plan_id', 'plans.name', 'plans.amount')
+            ->selectRaw('COUNT(subscriptions.id) as subscriptions_count')
+            ->groupBy('plans.id', 'plans.name', 'plans.amount')
+            ->orderByDesc('subscriptions_count')
+            ->orderByDesc('plans.amount')
+            ->orderBy('plans.name')
+            ->limit($limit)
+            ->get();
+
+        return [
+            'total_active_subscriptions' => $totalActiveSubscriptions,
+            'plans' => $rows->map(static fn (object $row): array => [
+                'plan_id' => (int) $row->plan_id,
+                'name' => (string) $row->name,
+                'amount' => (float) ($row->amount ?? 0),
+                'count' => (int) $row->subscriptions_count,
+            ]),
+        ];
+    }
+
+    /**
      * Expense totals by category for the given range.
      *
      * Note: Table widgets that use array records require a unique `key` entry.
@@ -477,6 +527,21 @@ class AnalyticsService
 
         if ($otherTotal <= 0) {
             return $top;
+        }
+
+        $existingOtherIndex = $top->search(
+            static fn (array $row): bool => strtolower($row['category']) === 'other'
+        );
+
+        if ($existingOtherIndex !== false) {
+            $existing = $top->get($existingOtherIndex);
+
+            $top->put($existingOtherIndex, [
+                'category' => 'Other',
+                'total' => round((float) ($existing['total'] ?? 0) + $otherTotal, 2),
+            ]);
+
+            return $top->values();
         }
 
         return $top->push([

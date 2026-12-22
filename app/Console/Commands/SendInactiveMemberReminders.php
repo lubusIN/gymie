@@ -113,7 +113,7 @@ class SendInactiveMemberReminders extends Command
                                 'member_code' => $member->code,
                                 'inactive_days' => $reminder['inactive_days'],
                                 'last_visit_date' => $lastVisitedOn
-                                    ? Carbon::parse((string) $lastVisitedOn)->format('M j, Y')
+                                    ? Carbon::parse((string) $lastVisitedOn, AppConfig::timezone())->format('d M Y')
                                     : '',
                             ],
                             related: $member,

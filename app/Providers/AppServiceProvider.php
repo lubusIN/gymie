@@ -26,15 +26,16 @@ use App\Services\LocalGymContext;
 use App\Support\Data;
 use Dedoc\Scramble\Scramble;
 use Dedoc\Scramble\Support\Generator\SecurityScheme;
-use Illuminate\Cache\RateLimiting\Limit;
-use Illuminate\Http\Request;
-use Illuminate\Routing\Route;
-use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Facades\URL;
-use Illuminate\Support\ServiceProvider;
 use Filament\Notifications\Livewire\Notifications;
 use Filament\Support\Enums\Alignment;
 use Filament\Support\Enums\VerticalAlignment;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Route;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -63,6 +64,18 @@ class AppServiceProvider extends ServiceProvider
         $this->configureRateLimiting();
         $this->configureScrambleApiDocs();
         $this->configureStaffActivityLogging();
+        $this->configureQueueSettingsLifecycle();
+    }
+
+    private function configureQueueSettingsLifecycle(): void
+    {
+        Queue::before(function (): void {
+            $repository = app(SettingsRepository::class);
+
+            if ($repository instanceof JsonSettingsRepository) {
+                $repository->flushCache();
+            }
+        });
     }
 
     /** Register one safe audit observer for core business records. */

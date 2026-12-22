@@ -2,6 +2,9 @@
 
 namespace App\Filament\Widgets\Analytics;
 
+use App\Enums\Status;
+use App\Filament\Resources\Members\MemberResource;
+use App\Filament\Resources\Subscriptions\SubscriptionResource;
 use App\Services\Analytics\AnalyticsService;
 use App\Support\Analytics\AnalyticsDateRange;
 use App\Support\Filament\MetricTrend;
@@ -26,57 +29,6 @@ class MembershipMetricsWidget extends StatsOverviewWidget
     protected int|array|null $columns = 4;
 
     /**
-     * Build an inline delta label for KPI cards.
-     *
-     * @return array{label: string, icon: string|null, class: string}
-     */
-    private function deltaInline(int $current, int $previous): array
-    {
-        if ($previous <= 0) {
-            if ($current <= 0) {
-                return [
-                    'label' => '0%',
-                    'icon' => 'heroicon-o-minus',
-                    'class' => 'text-gray-500',
-                ];
-            }
-
-            return [
-                'label' => "+{$current}",
-                'icon' => 'heroicon-o-arrow-trending-up',
-                'class' => 'text-success-600 dark:text-success-400',
-            ];
-        }
-
-        $pct = (($current - $previous) / $previous) * 100;
-        $pct = round($pct, 1);
-
-        if ($pct === 0.0) {
-            return [
-                'label' => '0%',
-                'icon' => 'heroicon-o-minus',
-                'class' => 'text-gray-500',
-            ];
-        }
-
-        if ($pct > 0) {
-            return [
-                'label' => "+{$pct}%",
-                'icon' => 'heroicon-o-arrow-trending-up',
-                'class' => 'text-success-600 dark:text-success-400',
-            ];
-        }
-
-        $pct = abs($pct);
-
-        return [
-            'label' => "-{$pct}%",
-            'icon' => 'heroicon-o-arrow-trending-down',
-            'class' => 'text-danger-600 dark:text-danger-400',
-        ];
-    }
-
-    /**
      * @return array<int, Stat>
      */
     protected function getStats(): array
@@ -86,41 +38,105 @@ class MembershipMetricsWidget extends StatsOverviewWidget
         $metrics = $service->membershipMetrics($range);
 
         $previous = $service->membershipMetrics($range->previous());
+        $countFormatter = static fn (float $change): string => ($change > 0 ? '+' : '').(int) round($change);
 
-        $activeDelta = $this->deltaInline($metrics['active_members'], $previous['active_members']);
-        $signupDelta = $this->deltaInline($metrics['new_signups'], $previous['new_signups']);
-        $renewalDelta = $this->deltaInline($metrics['renewals'], $previous['renewals']);
-        $expiredDelta = $this->deltaInline($metrics['expired_not_renewed'], $previous['expired_not_renewed']);
+        $activeDelta = MetricTrend::delta(
+            $metrics['active_members'],
+            $previous['active_members'],
+            MetricTrend::HIGHER_IS_BETTER,
+            $countFormatter,
+        );
+        $signupDelta = MetricTrend::delta(
+            $metrics['new_signups'],
+            $previous['new_signups'],
+            MetricTrend::HIGHER_IS_BETTER,
+            $countFormatter,
+        );
+        $renewalDelta = MetricTrend::delta(
+            $metrics['renewals'],
+            $previous['renewals'],
+            MetricTrend::HIGHER_IS_BETTER,
+            $countFormatter,
+        );
+        $expiredDelta = MetricTrend::delta(
+            $metrics['expired_not_renewed'],
+            $previous['expired_not_renewed'],
+            MetricTrend::LOWER_IS_BETTER,
+            $countFormatter,
+        );
+
+        $startDate = $range->start->toDateString();
+        $endDate = $range->end->toDateString();
+        $canViewMembers = MemberResource::canViewAny();
+        $canViewSubscriptions = SubscriptionResource::canViewAny();
+
+        $cardAttributes = ['class' => 'cursor-pointer transition hover:ring-primary-500/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40'];
+
+        $activeComparison = __('app.widgets.vs_previous_period', ['count' => (string) $previous['active_members']]);
+        $signupComparison = __('app.widgets.vs_previous_period', ['count' => (string) $previous['new_signups']]);
+        $renewalComparison = __('app.widgets.vs_previous_period', ['count' => (string) $previous['renewals']]);
+        $expiredComparison = __('app.widgets.vs_previous_period', ['count' => (string) $previous['expired_not_renewed']]);
 
         return [
             Stat::make(
                 __('app.widgets.active_members'),
-                MetricTrend::inlineValue((string) $metrics['active_members'], $activeDelta),
+                MetricTrend::inlineValue((string) $metrics['active_members'], $activeDelta, $activeComparison),
             )
                 ->icon('heroicon-o-user-group')
-                ->description(__('app.widgets.vs_previous_period', ['count' => (string) $previous['active_members']]))
-                ->descriptionColor('gray'),
+                ->description($activeComparison)
+                ->descriptionColor('gray')
+                ->url($canViewMembers ? MemberResource::getUrl('index', ['tab' => Status::Active->value]) : null)
+                ->extraAttributes($canViewMembers ? $cardAttributes : []),
             Stat::make(
                 __('app.widgets.new_members'),
-                MetricTrend::inlineValue((string) $metrics['new_signups'], $signupDelta),
+                MetricTrend::inlineValue((string) $metrics['new_signups'], $signupDelta, $signupComparison),
             )
                 ->icon('heroicon-o-user-plus')
-                ->description(__('app.widgets.vs_previous_period', ['count' => (string) $previous['new_signups']]))
-                ->descriptionColor('gray'),
+                ->description($signupComparison)
+                ->descriptionColor('gray')
+                ->url($canViewMembers ? MemberResource::getUrl('index', [
+                    'filters' => [
+                        'date' => [
+                            'date_from' => $startDate,
+                            'date_to' => $endDate,
+                        ],
+                    ],
+                ]) : null)
+                ->extraAttributes($canViewMembers ? $cardAttributes : []),
             Stat::make(
                 __('app.widgets.renewals'),
-                MetricTrend::inlineValue((string) $metrics['renewals'], $renewalDelta),
+                MetricTrend::inlineValue((string) $metrics['renewals'], $renewalDelta, $renewalComparison),
             )
                 ->icon('heroicon-o-arrow-path')
-                ->description(__('app.widgets.vs_previous_period', ['count' => (string) $previous['renewals']]))
-                ->descriptionColor('gray'),
+                ->description($renewalComparison)
+                ->descriptionColor('gray')
+                ->url($canViewSubscriptions ? SubscriptionResource::getUrl('index', [
+                    'filters' => [
+                        'is_renewal' => ['value' => true],
+                        'start_date' => [
+                            'start_from' => $startDate,
+                            'start_to' => $endDate,
+                        ],
+                    ],
+                ]) : null)
+                ->extraAttributes($canViewSubscriptions ? $cardAttributes : []),
             Stat::make(
                 __('app.widgets.expired_not_renewed'),
-                MetricTrend::inlineValue((string) $metrics['expired_not_renewed'], $expiredDelta),
+                MetricTrend::inlineValue((string) $metrics['expired_not_renewed'], $expiredDelta, $expiredComparison),
             )
                 ->icon('heroicon-o-x-circle')
-                ->description(__('app.widgets.vs_previous_period', ['count' => (string) $previous['expired_not_renewed']]))
-                ->descriptionColor('gray'),
+                ->description($expiredComparison)
+                ->descriptionColor('gray')
+                ->url($canViewSubscriptions ? SubscriptionResource::getUrl('index', [
+                    'tab' => Status::Expired->value,
+                    'filters' => [
+                        'end_date' => [
+                            'end_from' => $startDate,
+                            'end_to' => $endDate,
+                        ],
+                    ],
+                ]) : null)
+                ->extraAttributes($canViewSubscriptions ? $cardAttributes : []),
         ];
     }
 }

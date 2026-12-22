@@ -2,6 +2,8 @@
 
 use App\Enums\EnquiryActivityType;
 use App\Enums\Status;
+use App\Filament\Resources\Enquiries\Pages\CreateEnquiry;
+use App\Filament\Resources\Enquiries\Pages\EditEnquiry;
 use App\Filament\Resources\Enquiries\Pages\ListEnquiries;
 use App\Filament\Resources\Enquiries\Pages\ViewEnquiry;
 use App\Filament\Resources\Enquiries\RelationManagers\FollowUpsRelationManager;
@@ -11,8 +13,10 @@ use App\Models\FollowUp;
 use App\Models\Member;
 use App\Models\Plan;
 use App\Models\User;
+use App\Support\Filament\EnquiryPipelineActions;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
@@ -52,13 +56,237 @@ it('creates enquiries in the lead stage', function (): void {
     expect($activity->causer?->is(auth()->user()))->toBeTrue();
 });
 
+it('accepts phone-only and email-only enquiries but rejects missing contact details', function (): void {
+    $this->postJson('/api/v1/enquiries', ['name' => 'Phone prospect', 'contact' => '+91 9000000111'])
+        ->assertSuccessful()
+        ->assertJsonPath('data.email', null);
+
+    $this->postJson('/api/v1/enquiries', ['name' => 'Email prospect', 'email' => 'email@example.com'])
+        ->assertSuccessful()
+        ->assertJsonPath('data.contact', null);
+
+    $this->postJson('/api/v1/enquiries', ['name' => 'No contact'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['email', 'contact']);
+
+    $this->assertDatabaseHas('enquiries', ['name' => 'Phone prospect', 'gender' => null, 'source' => null]);
+});
+
+it('creates a minimal enquiry without a follow-up through the form', function (): void {
+    Livewire::test(CreateEnquiry::class)
+        ->assertFormFieldDoesNotExist('dob')
+        ->fillForm(['name' => 'Minimal prospect', 'contact' => '+91 9000000111', 'email' => null])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $enquiry = Enquiry::query()->where('name', 'Minimal prospect')->sole();
+
+    expect($enquiry->followUps()->count())->toBe(0)
+        ->and($enquiry->gender)->toBeNull()
+        ->and($enquiry->dob)->toBeNull()
+        ->and($enquiry->source)->toBeNull()
+        ->and($enquiry->address)->toBeNull();
+});
+
+it('requires a name, phone, and lead owner in the enquiry form', function (): void {
+    Livewire::test(CreateEnquiry::class)
+        ->fillForm([
+            'name' => null,
+            'contact' => null,
+            'email' => 'prospect@example.com',
+            'user_id' => null,
+        ])
+        ->call('create')
+        ->assertHasFormErrors([
+            'name' => 'required',
+            'contact' => 'required',
+            'user_id' => 'required',
+        ]);
+
+    $this->assertDatabaseCount('enquiries', 0);
+});
+
+it('saves optional enquiry location details without inventing a country or state', function (): void {
+    Livewire::test(CreateEnquiry::class)
+        ->fillForm([
+            'name' => 'Local prospect',
+            'contact' => '+91 9000000999',
+            'email' => 'local@example.com',
+            'address' => 'Main Street',
+            'pincode' => '400001',
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $enquiry = Enquiry::query()->where('email', 'local@example.com')->sole();
+
+    expect($enquiry->address)->toBe('Main Street')
+        ->and($enquiry->pincode)->toBe('400001')
+        ->and($enquiry->country)->toBeNull()
+        ->and($enquiry->state)->toBeNull();
+});
+
+it('creates a scheduled follow-up only when requested on the enquiry form', function (): void {
+    $date = today()->addDays(2)->toDateString();
+
+    Livewire::test(CreateEnquiry::class)
+        ->fillForm([
+            'name' => 'Scheduled prospect',
+            'contact' => '+91 9000000222',
+            'email' => null,
+            'follow_up_date' => $date,
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $enquiry = Enquiry::query()->where('name', 'Scheduled prospect')->sole();
+
+    expect($enquiry->followUps()->sole()->schedule_date?->toDateString())->toBe($date)
+        ->and($enquiry->followUps()->sole()->method)->toBe('call')
+        ->and($enquiry->refresh()->status)->toBe(Status::FollowUpScheduled);
+});
+
+it('preserves existing address details while editing an enquiry', function (): void {
+    $enquiry = Enquiry::factory()->create([
+        'country' => 'India',
+        'state' => 'Maharashtra',
+        'city' => 'Mumbai',
+        'address' => 'Main Street',
+        'pincode' => '400001',
+    ]);
+
+    Livewire::test(EditEnquiry::class, ['record' => $enquiry->getRouteKey()])
+        ->fillForm(['name' => 'Updated prospect'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($enquiry->refresh()->name)->toBe('Updated prospect')
+        ->and($enquiry->country)->toBe('India')
+        ->and($enquiry->state)->toBe('Maharashtra')
+        ->and($enquiry->city)->toBe('Mumbai')
+        ->and($enquiry->address)->toBe('Main Street')
+        ->and($enquiry->pincode)->toBe('400001');
+});
+
+it('clears dependent location fields when an enquiry country changes', function (): void {
+    $enquiry = Enquiry::factory()->create([
+        'country' => 'India',
+        'state' => 'Maharashtra',
+        'city' => 'Mumbai',
+    ]);
+
+    Livewire::test(EditEnquiry::class, ['record' => $enquiry->getRouteKey()])
+        ->set('data.country', 'United States')
+        ->assertSet('data.state', null)
+        ->assertSet('data.city', null);
+});
+
+it('clears an enquiry city when its state changes', function (): void {
+    $enquiry = Enquiry::factory()->create([
+        'country' => 'India',
+        'state' => 'Maharashtra',
+        'city' => 'Mumbai',
+    ]);
+
+    Livewire::test(EditEnquiry::class, ['record' => $enquiry->getRouteKey()])
+        ->set('data.state', 'Gujarat')
+        ->assertSet('data.city', null);
+});
+
+it('keeps a valid contact method when an enquiry is updated through the API', function (): void {
+    $enquiry = Enquiry::factory()->create(['email' => null, 'contact' => '+91 9000000333']);
+
+    $this->patchJson("/api/v1/enquiries/{$enquiry->id}", ['contact' => null])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('email');
+
+    $this->patchJson("/api/v1/enquiries/{$enquiry->id}", ['email' => 'new@example.com', 'contact' => null])
+        ->assertSuccessful();
+
+    expect($enquiry->refresh()->email)->toBe('new@example.com')
+        ->and($enquiry->contact)->toBeNull();
+});
+
+it('preserves existing follow-ups when editing enquiry details', function (): void {
+    $enquiry = Enquiry::factory()->create([
+        'status' => Status::Lead,
+        'country' => null,
+        'state' => null,
+        'city' => null,
+    ]);
+    $followUp = $enquiry->scheduleFollowUp('call', today()->addDay()->toDateString());
+
+    Livewire::test(EditEnquiry::class, ['record' => $enquiry->getRouteKey()])
+        ->fillForm(['name' => 'Updated prospect'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($enquiry->refresh()->name)->toBe('Updated prospect')
+        ->and($enquiry->followUps()->count())->toBe(1)
+        ->and($enquiry->followUps()->sole()->is($followUp))->toBeTrue();
+});
+
+it('schedules a follow-up from the edit form only when a date is provided', function (): void {
+    $enquiry = Enquiry::factory()->create([
+        'status' => Status::Lead,
+        'country' => null,
+        'state' => null,
+        'city' => null,
+    ]);
+    $scheduledDate = today()->addDays(2)->toDateString();
+
+    Livewire::test(EditEnquiry::class, ['record' => $enquiry->getRouteKey()])
+        ->assertFormFieldDoesNotExist('dob')
+        ->fillForm(['follow_up_date' => $scheduledDate])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($enquiry->followUps()->sole()->schedule_date?->toDateString())->toBe($scheduledDate)
+        ->and($enquiry->followUps()->sole()->method)->toBe('call');
+});
+
+it('prefills a legacy birth date when converting an enquiry to a member', function (): void {
+    $enquiry = Enquiry::factory()->create([
+        'dob' => '1990-01-15',
+        'country' => null,
+        'state' => null,
+        'city' => null,
+    ]);
+
+    Livewire::withQueryParams(['enquiry_id' => $enquiry->id])
+        ->test(CreateMember::class)
+        ->assertSet('data.dob', '1990-01-15 00:00:00');
+});
+
+it('prefills a partial enquiry but still requires missing member registration details', function (): void {
+    $enquiry = Enquiry::factory()->create([
+        'email' => null,
+        'contact' => '+91 9000000444',
+        'gender' => null,
+        'dob' => null,
+        'address' => null,
+        'country' => null,
+    ]);
+
+    Livewire::withQueryParams(['enquiry_id' => $enquiry->id])
+        ->test(CreateMember::class)
+        ->assertSet('data.name', $enquiry->name)
+        ->assertSet('data.contact', '+91 9000000444')
+        ->call('create')
+        ->assertHasFormErrors(['email' => 'required']);
+
+    expect($enquiry->refresh()->member)->toBeNull()
+        ->and($enquiry->status)->toBe(Status::Lead);
+});
+
 it('renders the available pipeline actions on the enquiry view', function (): void {
-    $enquiry = Enquiry::factory()->create(['status' => Status::Lead]);
+    $enquiry = Enquiry::factory()->create(['status' => Status::Lead, 'dob' => '1990-01-15']);
 
     Livewire::test(ViewEnquiry::class, ['record' => $enquiry->getRouteKey()])
         ->assertActionVisible('add_note')
         ->assertActionVisible('convert_to_member')
-        ->assertActionVisible('mark_as_lost');
+        ->assertActionVisible('mark_as_lost')
+        ->assertDontSee(__('app.fields.dob'));
 });
 
 it('organizes enquiry details, activity, and follow-ups into tabs', function (): void {
@@ -97,26 +325,80 @@ it('shows enquiry follow-ups through the relation manager', function (): void {
     ])->assertCanSeeTableRecords([$followUp]);
 });
 
-it('creates enquiry follow-ups through the relation manager', function (): void {
+it('refreshes the enquiry follow-ups relation manager without a standalone create header action', function (): void {
     $owner = User::factory()->create();
     $enquiry = Enquiry::factory()->for($owner)->create(['status' => Status::Lead]);
     $scheduledDate = today()->addDay()->toDateString();
 
-    Livewire::test(FollowUpsRelationManager::class, [
+    $component = Livewire::test(FollowUpsRelationManager::class, [
         'ownerRecord' => $enquiry,
         'pageClass' => ViewEnquiry::class,
-    ])
-        ->callTableAction('create', data: [
-            'method' => 'call',
-            'schedule_date' => $scheduledDate,
-        ])
-        ->assertHasNoTableActionErrors();
+    ]);
+
+    expect($component->instance()->getTable()->getAction('create'))->toBeNull();
+
+    $enquiry->scheduleFollowUp('call', $scheduledDate);
+    $component->dispatch('enquiry-follow-ups-changed');
 
     $followUp = $enquiry->followUps()->sole();
 
     expect($followUp->user_id)->toBe($owner->id)
         ->and($followUp->schedule_date?->toDateString())->toBe($scheduledDate)
         ->and($followUp->status)->toBe(Status::Pending);
+
+    $component->assertCanSeeTableRecords([$followUp]);
+});
+
+it('rejects a second outstanding follow-up and preserves the first', function (): void {
+    $enquiry = Enquiry::factory()->create(['status' => Status::Lead]);
+    $first = $enquiry->scheduleFollowUp('call', today()->addDay()->toDateString());
+
+    $this->postJson("/api/v1/enquiries/{$enquiry->id}/follow-ups", [
+        'method' => 'email',
+        'schedule_date' => today()->addDays(2)->toDateString(),
+    ])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('schedule_date');
+
+    expect($enquiry->followUps()->count())->toBe(1)
+        ->and($enquiry->followUps()->sole()->is($first))->toBeTrue();
+});
+
+it('cancels pending follow-ups without deleting history when an enquiry is lost', function (): void {
+    $enquiry = Enquiry::factory()->create(['status' => Status::Lead]);
+    $followUp = $enquiry->scheduleFollowUp('call', today()->addDay()->toDateString());
+
+    $this->patchJson("/api/v1/enquiries/{$enquiry->id}", [
+        'status' => Status::Lost->value,
+        'lost_reason' => 'Not interested',
+    ])->assertSuccessful();
+
+    expect($followUp->refresh()->status)->toBe(Status::Cancelled)
+        ->and($enquiry->refresh()->nextFollowUp)->toBeNull()
+        ->and($enquiry->followUps()->count())->toBe(1);
+});
+
+it('filters outstanding follow-ups relative to the workspace day', function (): void {
+    config()->set('app.timezone', 'Asia/Kolkata');
+    $this->travelTo(Carbon::parse('2026-12-09 19:00:00', 'UTC'));
+
+    $yesterday = Enquiry::factory()->create(['status' => Status::Lead]);
+    $today = Enquiry::factory()->create(['status' => Status::Lead]);
+    $future = Enquiry::factory()->create(['status' => Status::Lead]);
+
+    $yesterday->scheduleFollowUp('call', '2026-12-09');
+    $today->scheduleFollowUp('call', '2026-12-10');
+    $future->scheduleFollowUp('call', '2026-12-11');
+
+    Livewire::test(ListEnquiries::class)
+        ->filterTable('follow_up_timing', ['period' => 'overdue'])
+        ->assertCanSeeTableRecords([$yesterday])
+        ->assertCanNotSeeTableRecords([$today, $future]);
+
+    Livewire::test(ListEnquiries::class)
+        ->filterTable('follow_up_timing', ['period' => 'today'])
+        ->assertCanSeeTableRecords([$today])
+        ->assertCanNotSeeTableRecords([$yesterday, $future]);
 });
 
 it('keeps the enquiry pipeline aligned with pending follow-ups', function (): void {
@@ -157,6 +439,7 @@ it('schedules the next follow-up from the enquiry table', function (): void {
             'method' => 'call',
             'schedule_date' => $scheduledDate,
         ])
+        ->assertDispatched('enquiry-follow-ups-changed')
         ->assertNotified();
 
     $followUp = $enquiry->followUps()->sole();
@@ -174,6 +457,25 @@ it('schedules the next follow-up from the enquiry table', function (): void {
 
     Livewire::test(ListEnquiries::class)
         ->assertTableActionHidden('schedule_follow_up', $enquiry);
+});
+
+it('schedules a follow-up from the enquiry detail page', function (): void {
+    $enquiry = Enquiry::factory()->create(['status' => Status::Lead]);
+    $scheduledDate = today()->addDay()->toDateString();
+
+    expect(EnquiryPipelineActions::scheduleFollowUp()->getEvent())->toBeNull();
+
+    Livewire::test(ViewEnquiry::class, ['record' => $enquiry->getRouteKey()])
+        ->assertActionVisible('schedule_follow_up')
+        ->callAction('schedule_follow_up', [
+            'method' => 'call',
+            'schedule_date' => $scheduledDate,
+        ])
+        ->assertHasNoActionErrors()
+        ->assertDispatched('enquiry-follow-ups-changed')
+        ->assertNotified();
+
+    expect($enquiry->followUps()->sole()->schedule_date?->toDateString())->toBe($scheduledDate);
 });
 
 it('requires and records a reason when an enquiry is lost', function (): void {
@@ -281,7 +583,7 @@ it('adds an escaped note to the enquiry activity timeline', function (): void {
 });
 
 it('converts an enquiry through the member creation flow', function (): void {
-    $enquiry = Enquiry::factory()->create(['status' => Status::Lead]);
+    $enquiry = Enquiry::factory()->create(['status' => Status::Lead, 'dob' => '1990-01-15']);
     $plan = Plan::factory()->create(['status' => Status::Active]);
 
     $component = Livewire::withQueryParams(['enquiry_id' => $enquiry->id])
@@ -317,7 +619,7 @@ it('converts an enquiry through the member creation flow', function (): void {
 });
 
 it('rolls back the member, subscription, and invoice when conversion cannot finish', function (): void {
-    $enquiry = Enquiry::factory()->create(['status' => Status::Lead]);
+    $enquiry = Enquiry::factory()->create(['status' => Status::Lead, 'dob' => '1990-01-15']);
     $plan = Plan::factory()->create(['status' => Status::Active]);
     Event::listen('eloquent.updating: '.Enquiry::class, function (Enquiry $enquiry): void {
         if ($enquiry->status === Status::Member) {

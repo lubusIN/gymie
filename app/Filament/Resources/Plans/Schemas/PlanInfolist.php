@@ -3,12 +3,9 @@
 namespace App\Filament\Resources\Plans\Schemas;
 
 use App\Helpers\Helpers;
-use App\Models\Plan;
 use Filament\Infolists\Components\TextEntry;
-use Filament\Schemas\Components\Fieldset;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Schema;
-use Illuminate\Support\Facades\Blade;
-use Illuminate\Support\HtmlString;
 
 class PlanInfolist
 {
@@ -20,44 +17,27 @@ class PlanInfolist
         return $schema
             ->columns(1)
             ->components([
-                Fieldset::make('')
-                    ->label(function (Plan $record): HtmlString {
-                        $status = $record->status;
-
-                        if ($status === null) {
-                            return new HtmlString('');
-                        }
-
-                        $html = Blade::render(
-                            '<x-filament::badge class="inline-flex ml-2" :color="$color">
-                                {{ $label }}
-                            </x-filament::badge>',
-                            [
-                                'color' => $status->getColor(),
-                                'label' => $status->getLabel(),
-                            ]
-                        );
-
-                        return new HtmlString($html);
-                    })
+                Grid::make(['default' => 1, 'sm' => 2])
                     ->schema([
                         TextEntry::make('code')
-                            ->label(__('app.fields.code'))
-                            ->columnSpan(1),
-                        TextEntry::make('name')
-                            ->label(__('app.fields.name'))
-                            ->columnSpan(2),
+                            ->label(__('app.fields.code')),
                         TextEntry::make('service.name')
-                            ->label(__('app.fields.service')),
+                            ->label(__('app.fields.service'))
+                            ->placeholder('—'),
                         TextEntry::make('days')
-                            ->label(__('app.fields.days')),
+                            ->label(__('app.fields.duration'))
+                            ->formatStateUsing(fn ($state): ?string => filled($state)
+                                ? trans_choice('app.staff_leave.days', (int) $state, ['count' => (int) $state])
+                                : null)
+                            ->placeholder('—'),
                         TextEntry::make('amount')
-                            ->label(__('app.fields.amount'))
+                            ->label(__('app.fields.price'))
                             ->money(Helpers::getCurrencyCode()),
                         TextEntry::make('description')
                             ->label(__('app.fields.description'))
+                            ->placeholder('—')
                             ->columnSpanFull(),
-                    ])->columns(3),
+                    ]),
             ]);
     }
 }

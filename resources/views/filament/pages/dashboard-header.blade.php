@@ -1,4 +1,5 @@
 @include('filament.pages.date-range-header', [
     'page' => $this,
     'dateRangeForm' => $this->form,
+    'actionsBeforeForm' => true,
 ])

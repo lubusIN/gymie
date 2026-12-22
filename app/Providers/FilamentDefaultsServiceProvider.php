@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Filament\Pages\ListRecordsWithTableTabs;
+use App\Filament\Widgets\Analytics\FollowUpsOverviewTableWidget;
+use App\Filament\Widgets\Analytics\MembershipOverviewSubscriptionsTableWidget;
 use App\Helpers\Helpers;
 use App\Support\Data;
 use App\Support\Filament\RevalidateFormErrors;
@@ -12,7 +14,10 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteAction;
+use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreAction;
+use Filament\Actions\RestoreBulkAction;
+use Filament\Actions\View\ActionsIconAlias;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
@@ -20,11 +25,14 @@ use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Pages\BasePage;
+use Filament\Resources\Pages\CreateRecord;
 use Filament\Support\Assets\Css;
 use Filament\Support\Assets\Js;
 use Filament\Support\Enums\Alignment;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Facades\FilamentAsset;
+use Filament\Support\Facades\FilamentIcon;
 use Filament\Support\Facades\FilamentView;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -55,9 +63,12 @@ final class FilamentDefaultsServiceProvider extends ServiceProvider
 
         FilamentAsset::register([
             Js::make('form-validation', resource_path('js/filament/form-validation.js')),
+            Js::make('cashflow-chart', resource_path('js/filament/cashflow-chart.js')),
+            Js::make('header-breadcrumbs', resource_path('js/filament/header-breadcrumbs.js')),
         ], 'filament/gymie');
 
         $this->configureActions();
+        $this->configurePages();
         $this->configureFormsAndTables();
         $this->configureInfolists();
         $this->configureDeletionPrevention();
@@ -66,41 +77,73 @@ final class FilamentDefaultsServiceProvider extends ServiceProvider
 
     private function configureActions(): void
     {
+        FilamentIcon::register([
+            ActionsIconAlias::MODAL_CONFIRMATION => '',
+        ]);
+
         Action::configureUsing(function (Action $action): void {
             $action
-                ->modalAlignment(
-                    fn (): Alignment => $action->getModalIcon() === null
-                        ? Alignment::Start
-                        : Alignment::Center,
-                )
-                ->modalFooterActionsAlignment(Alignment::Center);
+                ->modalIcon(null)
+                ->modalAlignment(Alignment::Start)
+                ->modalFooterActionsAlignment(Alignment::End);
         });
 
         CreateAction::configureUsing(function (CreateAction $action): void {
             $action
                 ->label(fn (): string => __('app.actions.new_label'))
-                ->icon(Heroicon::OutlinedPlus);
+                ->icon(Heroicon::OutlinedPlus)
+                ->createAnother(false)
+                ->modalSubmitActionLabel(fn (): string => __('filament-actions::create.single.modal.actions.create.label'))
+                ->modalCancelActionLabel(fn (): string => __('app.actions.cancel'));
         });
 
         EditAction::configureUsing(function (EditAction $action): void {
-            $action->icon(Heroicon::OutlinedPencilSquare);
+            $action
+                ->icon(Heroicon::OutlinedPencilSquare)
+                ->modalSubmitActionLabel(fn (): string => __('app.actions.save_changes'))
+                ->modalCancelActionLabel(fn (): string => __('app.actions.cancel'));
         });
 
         DeleteAction::configureUsing(function (DeleteAction $action): void {
-            $action->icon(Heroicon::OutlinedTrash);
+            $action
+                ->icon(Heroicon::OutlinedTrash)
+                ->modalIcon(null);
         });
 
         ForceDeleteAction::configureUsing(function (ForceDeleteAction $action): void {
-            $action->icon(Heroicon::OutlinedTrash);
+            $action
+                ->icon(Heroicon::OutlinedTrash)
+                ->modalIcon(null);
         });
 
         RestoreAction::configureUsing(function (RestoreAction $action): void {
-            $action->icon(Heroicon::OutlinedArrowUturnLeft);
+            $action
+                ->icon(Heroicon::OutlinedArrowUturnLeft)
+                ->modalIcon(null);
+        });
+
+        DeleteBulkAction::configureUsing(function (DeleteBulkAction $action): void {
+            $action->modalIcon(null);
+        });
+
+        ForceDeleteBulkAction::configureUsing(function (ForceDeleteBulkAction $action): void {
+            $action->modalIcon(null);
+        });
+
+        RestoreBulkAction::configureUsing(function (RestoreBulkAction $action): void {
+            $action->modalIcon(null);
         });
 
         ViewAction::configureUsing(function (ViewAction $action): void {
             $action->icon(Heroicon::OutlinedEye);
         });
+    }
+
+    private function configurePages(): void
+    {
+        BasePage::stickyFormActions();
+        BasePage::alignFormActionsEnd();
+        CreateRecord::disableCreateAnother();
     }
 
     private function configureFormsAndTables(): void
@@ -118,7 +161,23 @@ final class FilamentDefaultsServiceProvider extends ServiceProvider
         Table::configureUsing(function (Table $table): void {
             $table
                 ->defaultSort('id', 'desc')
-                ->filtersLayout(FiltersLayout::Modal);
+                ->filtersLayout(FiltersLayout::Modal)
+                ->searchPlaceholder(__('app.placeholders.search'))
+                ->filtersTriggerAction(fn (Action $action): Action => $action
+                    ->button()
+                    ->label(__('app.actions.filter'))
+                    ->icon(Heroicon::OutlinedFunnel)
+                    ->color('gray')
+                    ->extraAttributes(function (Action $action): array {
+                        $hasActiveFilters = $action->getTable()->getActiveFiltersCount() > 0;
+
+                        return $hasActiveFilters ? [] : ['class' => '[&_.fi-btn-badge-ctn]:hidden'];
+                    }, merge: true))
+                ->columnManagerTriggerAction(fn (Action $action): Action => $action
+                    ->button()
+                    ->label(__('app.actions.columns'))
+                    ->icon(Heroicon::OutlinedViewColumns)
+                    ->color('gray'));
         });
 
         Select::configureUsing(function (Select $select): void {
@@ -179,6 +238,24 @@ final class FilamentDefaultsServiceProvider extends ServiceProvider
                 return view('filament.tables.status-tabs', compact('page'));
             },
         );
+
+        FilamentView::registerRenderHook(
+            TablesRenderHook::CONTENT_AFTER,
+            function (LivewireManager $livewireManager): View|HtmlString {
+                $component = $livewireManager->current();
+
+                if (! $component instanceof MembershipOverviewSubscriptionsTableWidget
+                    && ! $component instanceof FollowUpsOverviewTableWidget) {
+                    return new HtmlString('');
+                }
+
+                return $component->tableFooter() ?? new HtmlString('');
+            },
+            scopes: [
+                MembershipOverviewSubscriptionsTableWidget::class,
+                FollowUpsOverviewTableWidget::class,
+            ],
+        );
     }
 
     /** Prevent deletion of records that still have configured related data. */
@@ -193,15 +270,12 @@ final class FilamentDefaultsServiceProvider extends ServiceProvider
                         return $action;
                     }
 
-                    $action->modalIcon('heroicon-o-trash');
-
                     foreach ($map[$record::class] ?? [] as $relation) {
                         if (! $record->{$relation}()->exists()) {
                             continue;
                         }
 
                         $action
-                            ->modalIcon('heroicon-o-x-mark')
                             ->modalHeading(__('app.deletion_prevention.cannot_delete_title', [
                                 'module' => class_basename($record),
                             ]))
@@ -227,8 +301,6 @@ final class FilamentDefaultsServiceProvider extends ServiceProvider
                             continue;
                         }
 
-                        $action->modalIcon('heroicon-o-trash');
-
                         foreach ($map[$record::class] ?? [] as $relation) {
                             if (! $record->{$relation}()->exists()) {
                                 continue;
@@ -236,7 +308,6 @@ final class FilamentDefaultsServiceProvider extends ServiceProvider
 
                             $moduleName = Str::pluralStudly(class_basename($record));
                             $action
-                                ->modalIcon('heroicon-o-x-mark')
                                 ->modalHeading(__('app.deletion_prevention.cannot_delete_title', [
                                     'module' => $moduleName,
                                 ]))

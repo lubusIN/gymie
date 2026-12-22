@@ -14,8 +14,6 @@ class CreateMember extends CreateRecord
 {
     protected static string $resource = MemberResource::class;
 
-    protected static bool $canCreateAnother = false;
-
     protected ?bool $hasDatabaseTransactions = true;
 
     #[Locked]

@@ -229,19 +229,56 @@ class Enquiry extends Model
         $this->getConnection()->transaction(function () use ($attributes): void {
             $enquiry = static::query()->lockForUpdate()->findOrFail($this->getKey());
 
-            if (($enquiry->status === Status::Member || $enquiry->member()->withTrashed()->exists()) && isset($attributes['status'])) {
-                throw ValidationException::withMessages(['status' => __('app.notifications.enquiry_already_converted')]);
+            if ($enquiry->isConverted()) {
+                $errorKey = isset($attributes['status']) ? 'status' : 'enquiry';
+
+                throw ValidationException::withMessages([$errorKey => __('app.notifications.enquiry_already_converted')]);
             }
 
             $enquiry->update($attributes);
+            if ($enquiry->status === Status::Lost) {
+                $enquiry->followUps()->where('status', Status::Pending->value)->update(['status' => Status::Cancelled->value]);
+            }
             $this->refresh();
         }, 3);
+    }
+
+    public function isConverted(): bool
+    {
+        return $this->status === Status::Member
+            || $this->member()->withTrashed()->exists();
     }
 
     public function canConvertToMember(): bool
     {
         return in_array($this->status, [Status::Lead, Status::FollowUpScheduled], true)
-            && ! $this->member()->withTrashed()->exists();
+            && ! $this->isConverted();
+    }
+
+    /** Schedule one outstanding follow-up while holding the enquiry lock. */
+    public function scheduleFollowUp(string $method, string $date, ?int $userId = null): FollowUp
+    {
+        return $this->getConnection()->transaction(function () use ($method, $date, $userId): FollowUp {
+            $enquiry = static::query()->lockForUpdate()->findOrFail($this->getKey());
+
+            if (! in_array($enquiry->status, [Status::Lead, Status::FollowUpScheduled], true)
+                || $enquiry->followUps()->where('status', Status::Pending->value)->exists()) {
+                throw ValidationException::withMessages([
+                    'schedule_date' => __('app.validation.enquiry_follow_up_unavailable'),
+                ]);
+            }
+
+            $followUp = $enquiry->followUps()->create([
+                'user_id' => $userId ?? $enquiry->user_id,
+                'method' => $method,
+                'schedule_date' => $date,
+                'status' => Status::Pending,
+            ]);
+
+            $this->refresh();
+
+            return $followUp;
+        }, 3);
     }
 
     /**
@@ -264,6 +301,8 @@ class Enquiry extends Model
                 'lost_reason' => null,
                 'converted_at' => now(),
             ]);
+
+            $enquiry->followUps()->where('status', Status::Pending->value)->update(['status' => Status::Cancelled->value]);
 
             $this->refresh();
         });

@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Validation\ValidationException;
 
 /**
  * @property int $id
@@ -231,6 +232,15 @@ class Invoice extends Model
         Helpers::updateLastNumber('invoice', $this->number, $this->date);
 
         if ($this->exists) {
+            $originalSubscriptionId = $this->getRawOriginal('subscription_id');
+            if ($this->isDirty('subscription_id')
+                && $originalSubscriptionId !== null
+                && (int) $this->getAttribute('subscription_id') !== (int) $originalSubscriptionId) {
+                throw ValidationException::withMessages([
+                    'subscription_id' => __('app.validation.invoice_subscription_immutable'),
+                ]);
+            }
+
             foreach (['tax', 'tax_rate', 'currency', 'total_amount', 'paid_amount', 'due_amount'] as $field) {
                 $this->setAttribute($field, $this->getRawOriginal($field));
             }

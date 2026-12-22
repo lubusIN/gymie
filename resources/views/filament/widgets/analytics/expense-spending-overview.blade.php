@@ -1,10 +1,17 @@
 @php
 /** @var string $heading */
 /** @var string $totalExpense */
+/** @var string|null $url */
 /** @var \Illuminate\Support\Collection<int, array{label: string, total: float, color: string, flex: float}> $segments */
 @endphp
 
 <x-filament-widgets::widget>
+    @if (filled($url ?? null))
+        <a
+            href="{{ $url }}"
+            class="block h-full cursor-pointer rounded-xl transition hover:ring-1 hover:ring-primary-500/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/40"
+        >
+    @endif
     <x-filament::section :heading="$heading" class="fi-wi-chart h-full">
         <div class="grid gap-4">
             <div class="text-3xl font-semibold tracking-tight text-gray-950 dark:text-white">
@@ -18,7 +25,10 @@
                             {{ __('app.widgets.no_expenses_in_period') }}
                         </div>
                     @else
-                        <div class="flex h-full w-full gap-[1px]">
+                        <div
+                            class="flex h-full w-full gap-[1px]"
+                            role="img"
+                            aria-label="{{ $heading }}: {{ $totalExpense }}">
                             @foreach ($segments as $segment)
                                 <div
                                     class="h-full"
@@ -52,4 +62,7 @@
             </div>
         </div>
     </x-filament::section>
+    @if (filled($url ?? null))
+        </a>
+    @endif
 </x-filament-widgets::widget>

@@ -2,6 +2,8 @@
 
 namespace App\Filament\Widgets\Analytics;
 
+use App\Enums\Status;
+use App\Filament\Resources\Expenses\ExpenseResource;
 use App\Helpers\Helpers;
 use App\Models\Expense;
 use App\Services\Analytics\AnalyticsService;
@@ -40,7 +42,7 @@ class ExpenseCategoriesDoughnutChartWidget extends Widget
      */
     protected int|string|array $columnSpan = [
         'default' => 1,
-        'md' => 2,
+        'md' => 5,
     ];
 
     /**
@@ -78,12 +80,12 @@ class ExpenseCategoriesDoughnutChartWidget extends Widget
         $primary = FilamentColor::getColor('primary');
 
         return [
-            $this->colorShade($primary, 600, '#042f2e'),
-            $this->colorShade($primary, 500, '#084543'),
-            $this->colorShade($primary, 400, '#0e5c5a'),
-            $this->colorShade($primary, 300, '#157573'),
-            $this->colorShade($primary, 200, '#1c908d'),
-            $this->colorShade($primary, 100, '#24adaa'),
+            $this->colorShade($primary, 800, '#042f2e'),
+            $this->colorShade($primary, 700, '#084543'),
+            $this->colorShade($primary, 600, '#0e5c5a'),
+            $this->colorShade($primary, 500, '#157573'),
+            $this->colorShade($primary, 400, '#1c908d'),
+            $this->colorShade($primary, 300, '#24adaa'),
         ];
     }
 
@@ -133,6 +135,17 @@ class ExpenseCategoriesDoughnutChartWidget extends Widget
             'heading' => __('app.widgets.total_expense'),
             'totalExpense' => Helpers::formatCurrency($expenses),
             'segments' => $segments,
+            'url' => ExpenseResource::canViewAny()
+                ? ExpenseResource::getUrl('index', [
+                    'tab' => Status::Paid->value,
+                    'filters' => [
+                        'expense_date' => [
+                            'expense_from' => $range->start->toDateString(),
+                            'expense_until' => $range->end->toDateString(),
+                        ],
+                    ],
+                ])
+                : null,
         ];
     }
 }

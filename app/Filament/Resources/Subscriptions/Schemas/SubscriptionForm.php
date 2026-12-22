@@ -8,174 +8,242 @@ use App\Helpers\Helpers;
 use App\Models\Invoice;
 use App\Models\Member;
 use App\Models\Plan;
+use App\Models\Subscription;
 use App\Support\Billing\PaymentMethod;
-use App\Support\Billing\TaxRate;
 use App\Support\Data;
 use App\Support\Filament\DiscountSelect;
+use Filament\Actions\CreateAction;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
-use Filament\Schemas\Components\Fieldset;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Schemas\Components\Component;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
-use Illuminate\Validation\Rule;
+use Filament\Support\Enums\Width;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 final class SubscriptionForm
 {
-    public static function configure(Schema $schema): Schema
+    public static function configure(Schema $schema, ?Member $fixedMember = null): Schema
     {
         return $schema
+            ->model(Subscription::class)
             ->columns(1)
             ->components([
-                Group::make()
-                    ->columns(6)
-                    ->columnSpanFull()
-                    ->schema([
-                        Select::make('member_id')
-                            ->columnSpan(2)
-                            ->relationship('member', 'name')
-                            ->placeholder(__('app.placeholders.select_member'))
-                            ->getOptionLabelFromRecordUsing(fn (Member $record): string => "{$record->code} - {$record->name}")
-                            ->hiddenOn([SubscriptionsRelationManager::class, CreateMember::class])
-                            ->required(),
-                        Select::make('plan_id')
-                            ->columnSpan(fn ($livewire) => ($livewire instanceof SubscriptionsRelationManager ||
-                                $livewire instanceof CreateMember)
-                                ? 4
-                                : 2)
-                            ->relationship('plan', 'name')
-                            ->placeholder(__('app.placeholders.select_plan'))
-                            ->searchable(['code', 'name'])
-                            ->live()
-                            ->getOptionLabelFromRecordUsing(fn (Plan $record): string => SubscriptionFormSupport::planOptionLabel($record))
-                            ->afterStateUpdated(function (Get $get, Set $set): void {
-                                $fee = SubscriptionFormSupport::planFee($get);
-                                foreach (self::invoiceItems($get) as $invoiceKey => $invoice) {
-                                    $discountRate = Data::float($invoice['discount'] ?? null);
-                                    $discount = $discountRate > 0
-                                        ? SubscriptionFormSupport::percentageDiscount($fee, $discountRate)
-                                        : Data::float($invoice['discount_amount'] ?? null);
-                                    $summary = (new Invoice)->priceSummary(
-                                        $fee,
-                                        $discount,
-                                        Data::float($invoice['paid_amount'] ?? 0),
-                                    );
-                                    $invoiceKey = (string) $invoiceKey;
+                Hidden::make('submission_key')
+                    ->default(fn (): string => (string) Str::uuid())
+                    ->dehydrated(),
+                ...self::subscriptionDetailsFields(includeMember: true, fixedMember: $fixedMember),
+                self::invoiceSection(),
+            ]);
+    }
 
-                                    $set("invoices.{$invoiceKey}.subscription_fee", $summary['fee']);
-                                    $set("invoices.{$invoiceKey}.tax", $summary['tax']);
-                                    $set("invoices.{$invoiceKey}.discount_amount", $summary['discount_amount']);
-                                    $set("invoices.{$invoiceKey}.total_amount", $summary['total']);
-                                    $set("invoices.{$invoiceKey}.paid_amount", $summary['paid']);
-                                    $set("invoices.{$invoiceKey}.due_amount", $summary['due']);
-                                }
+    /**
+     * @return list<Component>
+     */
+    public static function subscriptionDetailsFields(bool $includeMember = true, ?Member $fixedMember = null): array
+    {
+        $memberField = [];
 
-                                SubscriptionFormSupport::updateEndDate($get, $set);
-                            })
-                            ->required(),
-                        DatePicker::make('start_date')
-                            ->label(__('app.fields.start_date'))
-                            ->live()
-                            ->required()
-                            ->default(now())
-                            ->afterStateUpdated(fn (Get $get, Set $set) => SubscriptionFormSupport::updateEndDate($get, $set)),
-                        DatePicker::make('end_date')
-                            ->label(__('app.fields.end_date'))
-                            ->live()
-                            ->disabled()
-                            ->dehydrated()
-                            ->default(fn (Get $get): string => SubscriptionFormSupport::subscriptionEndDate($get))
-                            ->afterStateHydrated(fn (Get $get, Set $set) => SubscriptionFormSupport::updateEndDate($get, $set)),
-                    ]),
-                Section::make(__('app.titles.invoice_details'))
-                    ->hiddenOn('edit')
+        if ($includeMember) {
+            $memberField = $fixedMember instanceof Member
+                ? [
+                    Hidden::make('member_id')
+                        ->default($fixedMember->id)
+                        ->dehydrated(),
+                    TextEntry::make('member_display')
+                        ->label(__('app.fields.member'))
+                        ->columnSpan(['default' => 1, 'sm' => 1, 'lg' => 3])
+                        ->state("{$fixedMember->code} - {$fixedMember->name}"),
+                ]
+                : [
+                    Select::make('member_id')
+                        ->columnSpan(['default' => 1, 'sm' => 1, 'lg' => 3])
+                        ->relationship('member', 'name')
+                        ->placeholder(__('app.placeholders.select_member'))
+                        ->getOptionLabelFromRecordUsing(fn (Member $record): string => "{$record->code} - {$record->name}")
+                        ->hiddenOn([SubscriptionsRelationManager::class, CreateMember::class])
+                        ->required(),
+                ];
+        }
+
+        return [
+            Grid::make(['default' => 1, 'sm' => 2, 'lg' => 10])
+                ->columnSpanFull()
+                ->schema([
+                    ...$memberField,
+                    Select::make('plan_id')
+                        ->columnSpan(fn ($livewire): array => (! $includeMember
+                            || $livewire instanceof SubscriptionsRelationManager
+                            || $livewire instanceof CreateMember)
+                            ? ['default' => 1, 'sm' => 2, 'lg' => 6]
+                            : ['default' => 1, 'sm' => 1, 'lg' => 3])
+                        ->relationship('plan', 'name')
+                        ->placeholder(__('app.placeholders.select_plan'))
+                        ->searchable(['code', 'name'])
+                        ->live()
+                        ->getOptionLabelFromRecordUsing(fn (Plan $record): string => SubscriptionFormSupport::planOptionLabel($record))
+                        ->afterStateUpdated(function (Get $get, Set $set): void {
+                            $fee = SubscriptionFormSupport::planFee($get);
+                            foreach (self::invoiceItems($get) as $invoiceKey => $invoice) {
+                                $discountRate = Data::float($invoice['discount'] ?? null);
+                                $discount = $discountRate > 0
+                                    ? SubscriptionFormSupport::percentageDiscount($fee, $discountRate)
+                                    : Data::float($invoice['discount_amount'] ?? null);
+                                $summary = (new Invoice)->priceSummary(
+                                    $fee,
+                                    $discount,
+                                    Data::float($invoice['paid_amount'] ?? 0),
+                                );
+                                $invoiceKey = (string) $invoiceKey;
+
+                                $set("invoices.{$invoiceKey}.subscription_fee", $summary['fee']);
+                                $set("invoices.{$invoiceKey}.tax", $summary['tax']);
+                                $set("invoices.{$invoiceKey}.discount_amount", $summary['discount_amount']);
+                                $set("invoices.{$invoiceKey}.total_amount", $summary['total']);
+                                $set("invoices.{$invoiceKey}.paid_amount", $summary['paid']);
+                                $set("invoices.{$invoiceKey}.due_amount", $summary['due']);
+                            }
+
+                            SubscriptionFormSupport::updateEndDate($get, $set);
+                        })
+                        ->required(),
+                    DatePicker::make('start_date')
+                        ->label(__('app.fields.start_date'))
+                        ->columnSpan(['default' => 1, 'sm' => 1, 'lg' => 2])
+                        ->placeholder(null)
+                        ->live()
+                        ->required()
+                        ->default(now())
+                        ->afterStateUpdated(fn (Get $get, Set $set) => SubscriptionFormSupport::updateEndDate($get, $set)),
+                    DatePicker::make('end_date')
+                        ->label(__('app.fields.end_date'))
+                        ->columnSpan(['default' => 1, 'sm' => 1, 'lg' => 2])
+                        ->placeholder(null)
+                        ->live()
+                        ->disabled()
+                        ->dehydrated()
+                        ->default(fn (Get $get): string => SubscriptionFormSupport::subscriptionEndDate($get))
+                        ->afterStateHydrated(fn (Get $get, Set $set) => SubscriptionFormSupport::updateEndDate($get, $set)),
+                ]),
+        ];
+    }
+
+    public static function invoiceSection(): Section
+    {
+        return Section::make(__('app.titles.invoice_details'))
+            ->hiddenOn('edit')
+            ->columnSpanFull()
+            ->schema([
+                Repeater::make('invoices')
+                    ->relationship('invoices')
+                    ->itemLabel('')
+                    ->hiddenLabel()
                     ->columnSpanFull()
+                    ->minItems(1)
+                    ->defaultItems(1)
+                    ->maxItems(1)
+                    ->addable(false)
+                    ->deletable(false)
+                    ->columns(['default' => 1, 'lg' => 3])
+                    ->extraAttributes(['class' => 'rmv_rept-space'])
                     ->schema([
-                        Repeater::make('invoices')
-                            ->relationship('invoices')
-                            ->itemLabel('')
-                            ->hiddenLabel()
-                            ->columnSpanFull()
-                            ->minItems(1)
-                            ->defaultItems(1)
-                            ->maxItems(1)
-                            ->addable(false)
-                            ->deletable(false)
-                            ->columns(4)
-                            ->extraAttributes(['class' => 'rmv_rept-space'])
+                        Group::make()
+                            ->columns(['default' => 1, 'sm' => 2])
+                            ->columnSpan(['default' => 1, 'lg' => 2])
                             ->schema([
-                                Group::make()
-                                    ->columns(2)
-                                    ->columnSpan(3)
+                                Hidden::make('subscription_fee')
+                                    ->default(0)
+                                    ->dehydrated(),
+                                Hidden::make('tax')
+                                    ->default(0)
+                                    ->dehydrated(),
+                                Hidden::make('total_amount')
+                                    ->default(0)
+                                    ->dehydrated(),
+                                Hidden::make('due_amount')
+                                    ->default(0)
+                                    ->dehydrated(),
+                                TextInput::make('number')
+                                    ->label(__('app.fields.invoice_number'))
+                                    ->readOnly()
+                                    ->disabled()
+                                    ->dehydrated(false)
+                                    ->default(fn (Get $get) => Helpers::previewLastNumber(
+                                        'invoice',
+                                        Invoice::class,
+                                        SubscriptionFormSupport::stringState($get, 'date'),
+                                    )),
+                                DatePicker::make('date')
+                                    ->label(__('app.fields.date'))
+                                    ->placeholder(null)
+                                    ->required()
+                                    ->live()
+                                    ->default(now()),
+                                DatePicker::make('due_date')
+                                    ->label(__('app.fields.due_date'))
+                                    ->placeholder(null)
+                                    ->required()
+                                    ->live(),
+                                DiscountSelect::make('discount')
+                                    ->afterStateUpdated(function (Get $get, Set $set): void {
+                                        $fee = SubscriptionFormSupport::floatState($get, 'subscription_fee');
+                                        $discountPct = SubscriptionFormSupport::floatState($get, 'discount');
+                                        $discountAmount = SubscriptionFormSupport::percentageDiscount($fee, $discountPct);
+
+                                        $set('discount_amount', $discountAmount);
+                                        SubscriptionFormSupport::recalculateInvoiceSummary($get, $set);
+                                    }),
+                                TextInput::make('discount_amount')
+                                    ->label(__('app.fields.discount_amount'))
+                                    ->numeric()
+                                    ->debounce(300)
+                                    ->default(0)
+                                    ->prefix(Helpers::getCurrencySymbol())
+                                    ->maxValue(fn (Get $get): float => SubscriptionFormSupport::floatState($get, 'subscription_fee'))
+                                    ->afterStateUpdated(function (Get $get, Set $set, $livewire, TextInput $component): void {
+                                        $livewire->validateOnly($component->getStatePath());
+
+                                        $fee = SubscriptionFormSupport::floatState($get, 'subscription_fee');
+                                        $entered = SubscriptionFormSupport::floatState($get, 'discount_amount');
+                                        $set('discount', null);
+                                        $set('discount_amount', min(max($entered, 0), $fee));
+
+                                        SubscriptionFormSupport::recalculateInvoiceSummary($get, $set);
+                                    }),
+                                TextInput::make('paid_amount')
+                                    ->label(__('app.fields.paid_amount'))
+                                    ->numeric()
+                                    ->minValue(0)
+                                    ->debounce(300)
+                                    ->default(0)
+                                    ->prefix(Helpers::getCurrencySymbol())
+                                    ->visible(fn (Get $get): bool => ! PaymentMethod::isOnline(SubscriptionFormSupport::stringState($get, 'payment_method')))
+                                    ->afterStateUpdated(function (Get $get, Set $set, $livewire, TextInput $component): void {
+                                        $livewire->validateOnly($component->getStatePath());
+                                        SubscriptionFormSupport::recalculateInvoiceSummary($get, $set);
+                                    }),
+                                Grid::make(['default' => 1, 'sm' => 2])
+                                    ->columnSpanFull()
+                                    ->extraAttributes(['class' => 'items-start'])
                                     ->schema([
-                                        TextInput::make('number')
-                                            ->label(__('app.fields.invoice_number'))
-                                            ->required()
-                                            ->readOnly()
-                                            ->disabled()
-                                            ->dehydrated()
-                                            ->rule(Rule::unique('invoices', 'number'))
-                                            ->default(fn (Get $get) => Helpers::generateLastNumber(
-                                                'invoice',
-                                                Invoice::class,
-                                                SubscriptionFormSupport::stringState($get, 'date'),
-                                            )),
-                                        DatePicker::make('date')
-                                            ->label(__('app.fields.date'))
-                                            ->required()
-                                            ->live()
-                                            ->default(now()),
-                                        DatePicker::make('due_date')
-                                            ->label(__('app.fields.due_date'))
-                                            ->required()
-                                            ->live(),
-                                        DiscountSelect::make('discount')
-                                            ->afterStateUpdated(function (Get $get, Set $set): void {
-                                                $fee = SubscriptionFormSupport::floatState($get, 'subscription_fee');
-                                                $discountPct = SubscriptionFormSupport::floatState($get, 'discount');
-                                                $discountAmount = SubscriptionFormSupport::percentageDiscount($fee, $discountPct);
-
-                                                $set('discount_amount', $discountAmount);
-                                                SubscriptionFormSupport::recalculateInvoiceSummary($get, $set);
-                                            }),
-                                        TextInput::make('discount_amount')
-                                            ->label(__('app.fields.discount_amount'))
-                                            ->numeric()
-                                            ->debounce(300)
-                                            ->default(0)
-                                            ->prefix(Helpers::getCurrencySymbol())
-                                            ->maxValue(fn (Get $get): float => SubscriptionFormSupport::floatState($get, 'subscription_fee'))
-                                            ->afterStateUpdated(function (Get $get, Set $set, $livewire, TextInput $component): void {
-                                                $livewire->validateOnly($component->getStatePath());
-
-                                                $fee = SubscriptionFormSupport::floatState($get, 'subscription_fee');
-                                                $entered = SubscriptionFormSupport::floatState($get, 'discount_amount');
-                                                $set('discount', null);
-                                                $set('discount_amount', min(max($entered, 0), $fee));
-
-                                                SubscriptionFormSupport::recalculateInvoiceSummary($get, $set);
-                                            }),
                                         Textarea::make('discount_note')
                                             ->label(__('app.fields.discount_note'))
-                                            ->placeholder(__('app.placeholders.discount_note_example')),
-                                        TextInput::make('paid_amount')
-                                            ->label(__('app.fields.paid_amount'))
-                                            ->numeric()
-                                            ->minValue(0)
-                                            ->debounce(300)
-                                            ->default(0)
-                                            ->prefix(Helpers::getCurrencySymbol())
-                                            ->visible(fn (Get $get): bool => ! PaymentMethod::isOnline(SubscriptionFormSupport::stringState($get, 'payment_method')))
-                                            ->afterStateUpdated(function (Get $get, Set $set, $livewire, TextInput $component): void {
-                                                $livewire->validateOnly($component->getStatePath());
-                                                SubscriptionFormSupport::recalculateInvoiceSummary($get, $set);
-                                            }),
+                                            ->placeholder(__('app.placeholders.discount_note_example'))
+                                            ->rows(2)
+                                            ->visible(fn (Get $get): bool => SubscriptionFormSupport::floatState($get, 'discount') > 0
+                                                || SubscriptionFormSupport::floatState($get, 'discount_amount') > 0),
                                         Radio::make('payment_method')
                                             ->label(__('app.fields.payment_method'))
                                             ->options(PaymentMethod::options())
@@ -192,48 +260,42 @@ final class SubscriptionForm
                                             })
                                             ->required(),
                                     ]),
-                                Fieldset::make(__('app.titles.summary'))
-                                    ->columns(1)
-                                    ->columnSpan(1)
-                                    ->schema([
-                                        TextInput::make('subscription_fee')
-                                            ->label(__('app.fields.subscription_fee'))
-                                            ->numeric()
-                                            ->readOnly()
-                                            ->disabled()
-                                            ->dehydrated()
-                                            ->default(0)
-                                            ->prefix(Helpers::getCurrencySymbol())
-                                            ->required(),
-                                        TextInput::make('tax')
-                                            ->label(fn (): string => TaxRate::label(Helpers::getTaxRate()))
-                                            ->numeric()
-                                            ->disabled()
-                                            ->dehydrated()
-                                            ->default(0)
-                                            ->prefix(Helpers::getCurrencySymbol())
-                                            ->readOnly(),
-                                        TextInput::make('total_amount')
-                                            ->label(__('app.fields.total_amount'))
-                                            ->numeric()
-                                            ->readOnly()
-                                            ->disabled()
-                                            ->dehydrated()
-                                            ->default(0)
-                                            ->prefix(Helpers::getCurrencySymbol())
-                                            ->required(),
-                                        TextInput::make('due_amount')
-                                            ->label(__('app.fields.due_amount'))
-                                            ->numeric()
-                                            ->readOnly()
-                                            ->disabled()
-                                            ->dehydrated()
-                                            ->default(0)
-                                            ->prefix(Helpers::getCurrencySymbol()),
-                                    ]),
                             ]),
+                        SubscriptionFormSupport::summaryFieldset(),
                     ]),
             ]);
+    }
+
+    public static function configureCreateAction(CreateAction $action): CreateAction
+    {
+        return $action
+            ->modalHeading(__('app.actions.new', ['resource' => mb_strtolower(__('app.resources.subscriptions.singular'))]))
+            ->modalIcon(null)
+            ->modalWidth(Width::SixExtraLarge)
+            ->closeModalByClickingAway(false)
+            ->schema(fn (Schema $schema): Schema => self::configure($schema->model(Subscription::class)))
+            ->action(function (CreateAction $action, array $data, Schema $schema, $livewire): void {
+                $submissionKey = $data['submission_key'] ?? null;
+                unset($data['submission_key']);
+
+                if (is_string($submissionKey) && $submissionKey !== '' && ! Cache::add("subscription_modal_submission:{$submissionKey}", true, now()->addMinutes(5))) {
+                    $action->halt();
+                }
+
+                $subscription = DB::transaction(function () use ($data, $schema): Subscription {
+                    $subscription = Subscription::create($data);
+                    $schema->model($subscription)->saveRelationships();
+
+                    return $subscription;
+                });
+
+                $action->record($subscription);
+                $action->sendSuccessNotification();
+
+                if (method_exists($livewire, 'resetCachedTabs')) {
+                    $livewire->resetCachedTabs();
+                }
+            });
     }
 
     /**
@@ -258,5 +320,50 @@ final class SubscriptionForm
         }
 
         return $normalized;
+    }
+
+    /**
+     * Build the compact Edit subscription modal schema without modifying the Create layout.
+     *
+     * @return list<Component>
+     */
+    public static function editSchema(): array
+    {
+        return [
+            Select::make('member_id')
+                ->label(__('app.fields.member'))
+                ->relationship('member', 'name')
+                ->placeholder(__('app.placeholders.select_member'))
+                ->getOptionLabelFromRecordUsing(fn (Member $record): string => "{$record->code} - {$record->name}")
+                ->columnSpanFull()
+                ->required(),
+            Select::make('plan_id')
+                ->label(__('app.fields.plan'))
+                ->relationship('plan', 'name')
+                ->placeholder(__('app.placeholders.select_plan'))
+                ->searchable(['code', 'name'])
+                ->live()
+                ->getOptionLabelFromRecordUsing(fn (Plan $record): string => SubscriptionFormSupport::planOptionLabel($record))
+                ->afterStateUpdated(fn (Get $get, Set $set) => SubscriptionFormSupport::updateEndDate($get, $set))
+                ->columnSpanFull()
+                ->required(),
+            Grid::make(['default' => 1, 'sm' => 2])
+                ->columnSpanFull()
+                ->schema([
+                    DatePicker::make('start_date')
+                        ->label(__('app.fields.start_date'))
+                        ->live()
+                        ->required()
+                        ->default(now())
+                        ->afterStateUpdated(fn (Get $get, Set $set) => SubscriptionFormSupport::updateEndDate($get, $set)),
+                    DatePicker::make('end_date')
+                        ->label(__('app.fields.end_date'))
+                        ->live()
+                        ->disabled()
+                        ->dehydrated()
+                        ->default(fn (Get $get): string => SubscriptionFormSupport::subscriptionEndDate($get))
+                        ->afterStateHydrated(fn (Get $get, Set $set) => SubscriptionFormSupport::updateEndDate($get, $set)),
+                ]),
+        ];
     }
 }

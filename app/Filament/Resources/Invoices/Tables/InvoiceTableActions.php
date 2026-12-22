@@ -4,7 +4,7 @@ namespace App\Filament\Resources\Invoices\Tables;
 
 use App\Enums\Status;
 use App\Enums\SubscriptionActivityType;
-use App\Filament\Resources\Invoices\InvoiceResource;
+use App\Filament\Resources\Invoices\Schemas\InvoiceForm;
 use App\Models\Invoice;
 use App\Models\InvoiceTransaction;
 use App\Services\Communication\CommunicationPreferenceService;
@@ -14,11 +14,8 @@ use App\Support\AppConfig;
 use App\Support\Billing\PaymentMethod;
 use App\Support\Data;
 use App\Support\Filament\StatusAction;
-use App\Support\Filament\TableUi;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
-use Filament\Actions\EditAction;
-use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
@@ -27,9 +24,12 @@ use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Grid;
+use Filament\Support\Enums\Alignment;
 use Filament\Support\Enums\Width;
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Livewire\Component;
 
 final class InvoiceTableActions
 {
@@ -37,82 +37,119 @@ final class InvoiceTableActions
 
     public static function make(): ActionGroup
     {
-        return TableUi::actionGroup(
-            primaryLabel: __('app.actions.manage_invoice'),
-            primaryActions: self::primaryActions(),
-            recordActions: self::recordActions(includeNavigationActions: true),
-            primaryVisible: fn (Invoice $record): bool => ! in_array(
-                $record->status?->value,
-                ['refund', 'cancelled'],
-                true,
-            ),
-        );
+        return ActionGroup::make([
+            ActionGroup::make([
+                self::addPaymentAction()->color('gray'),
+                self::sendPaymentReminderAction()->color('gray'),
+                self::emailInvoiceAction()
+                    ->color('gray')
+                    ->visible(fn (Invoice $record): bool => $record->status === Status::Paid
+                        && (auth()->user()?->can('update', $record) ?? false)),
+                self::emailReceiptAction()->color('gray'),
+            ])->dropdown(false),
+            ActionGroup::make([
+                self::emailInvoiceAction('email_invoice_unpaid')
+                    ->color('gray')
+                    ->visible(fn (Invoice $record): bool => $record->status !== Status::Paid
+                        && ! in_array($record->status, [Status::Refund, Status::Cancelled], true)
+                        && (auth()->user()?->can('update', $record) ?? false)),
+                self::previewInvoiceAction()->color('gray'),
+                self::downloadInvoiceAction()->color('gray'),
+            ])->dropdown(false),
+            ActionGroup::make([
+                self::editInvoiceAction(),
+                self::refundAction()->color('warning'),
+                self::cancelInvoiceAction()->color('danger'),
+            ])->dropdown(false),
+        ])
+            ->icon(Heroicon::OutlinedEllipsisVertical)
+            ->color('gray');
     }
 
     /** @return list<Action|ActionGroup> */
     public static function forViewPage(): array
     {
         return [
-            self::addPaymentAction(),
-            self::sendPaymentReminderAction(),
+            self::sendPaymentReminderAction()
+                ->color('gray')
+                ->outlined(),
+            self::addPaymentAction()
+                ->color('primary'),
             self::downloadInvoiceAction()
+                ->color('gray')
+                ->outlined()
                 ->visible(fn (Invoice $record): bool => $record->status === Status::Paid
                     && (auth()->user()?->can('view', $record) ?? false)),
             self::emailInvoiceAction()
+                ->color('primary')
                 ->visible(fn (Invoice $record): bool => $record->status === Status::Paid
                     && (auth()->user()?->can('update', $record) ?? false)),
-            ActionGroup::make(self::viewPageMenuActions()),
+            ActionGroup::make(self::viewPageMenuActions())
+                ->icon(Heroicon::OutlinedEllipsisVertical)
+                ->color('gray'),
         ];
     }
 
-    /** @return list<Action> */
+    public static function forMemberRelationManager(): ActionGroup
+    {
+        return self::make();
+    }
+
+    /** @return list<Action|ActionGroup> */
     private static function viewPageMenuActions(): array
     {
         return [
-            EditAction::make()
-                ->hidden(fn (Invoice $record): bool => $record->status !== Status::Issued)
-                ->url(fn (Invoice $record): string => InvoiceResource::getUrl('edit', ['record' => $record])),
-            self::refundAction(),
-            self::cancelInvoiceAction(),
-            self::emailInvoiceAction('email_invoice_menu')
-                ->hidden(fn (Invoice $record): bool => $record->status === Status::Paid),
-            self::emailReceiptAction(),
-            self::previewInvoiceAction(),
-            self::downloadInvoiceAction('download_invoice_menu')
-                ->hidden(fn (Invoice $record): bool => $record->status === Status::Paid),
+            ActionGroup::make([
+                self::emailReceiptAction()->color('gray'),
+                self::emailInvoiceAction('email_invoice_menu')
+                    ->color('gray')
+                    ->hidden(fn (Invoice $record): bool => $record->status === Status::Paid),
+                self::previewInvoiceAction()->color('gray'),
+                self::downloadInvoiceAction('download_invoice_menu')
+                    ->color('gray')
+                    ->hidden(fn (Invoice $record): bool => $record->status === Status::Paid),
+            ])->dropdown(false),
+            ActionGroup::make([
+                self::editInvoiceAction(),
+                self::refundAction()->color('warning'),
+                self::cancelInvoiceAction()->color('danger'),
+            ])->dropdown(false),
         ];
     }
 
-    /** @return list<Action> */
-    private static function primaryActions(): array
+    private static function editInvoiceAction(): Action
     {
-        return [
-            self::addPaymentAction(),
-            self::refundAction(),
-            self::cancelInvoiceAction(),
-        ];
-    }
+        return Action::make('edit')
+            ->label(__('filament-actions::edit.single.label'))
+            ->icon(Heroicon::OutlinedPencilSquare)
+            ->color('gray')
+            ->modalIcon(null)
+            ->modalAlignment(Alignment::Start)
+            ->modalHeading(fn (Invoice $record): string => __('app.titles.edit_invoice_number', ['number' => $record->number]))
+            ->modalSubmitActionLabel(__('app.actions.save_changes'))
+            ->modalWidth(Width::FiveExtraLarge)
+            ->fillForm(function (Invoice $record): array {
+                $data = $record->attributesToArray();
 
-    /** @return list<Action> */
-    private static function recordActions(bool $includeNavigationActions): array
-    {
-        $recordActions = [
-            self::sendPaymentReminderAction(),
-            self::emailInvoiceAction(),
-            self::emailReceiptAction(),
-            self::previewInvoiceAction(),
-            self::downloadInvoiceAction(),
-        ];
+                if ($record->discount !== null) {
+                    $discount = (float) $record->discount;
+                    $data['discount'] = $discount == (int) $discount
+                        ? (string) (int) $discount
+                        : (string) $discount;
+                }
 
-        if ($includeNavigationActions) {
-            $recordActions[] = ViewAction::make()
-                ->url(fn (Invoice $record): string => InvoiceResource::getUrl('view', ['record' => $record]));
-            $recordActions[] = EditAction::make()
-                ->hidden(fn (Invoice $record): bool => $record->status?->value !== 'issued')
-                ->url(fn (Invoice $record): string => InvoiceResource::getUrl('edit', ['record' => $record]));
-        }
-
-        return $recordActions;
+                return $data;
+            })
+            ->schema(InvoiceForm::editSchema())
+            ->action(function (Action $action, Invoice $record, array $data, ?Component $livewire = null): void {
+                $record->update($data);
+                $record->refresh();
+                $livewire?->dispatch('invoices-changed');
+                $action->success();
+            })
+            ->successNotificationTitle(__('filament-actions::edit.single.notifications.saved.title'))
+            ->authorize(fn (Invoice $record): bool => (auth()->user()?->can('update', $record) ?? false) && $record->status === Status::Issued)
+            ->hidden(fn (Invoice $record): bool => $record->status !== Status::Issued);
     }
 
     private static function addPaymentAction(): Action
@@ -132,7 +169,7 @@ final class InvoiceTableActions
                     ->label(fn (Invoice $record): string => __('app.fields.amount_with_currency', ['currency' => $record->currencyCode()]))
                     ->required()
                     ->numeric()
-                    ->reactive()
+                    ->live()
                     ->default(fn (Invoice $record): float => (float) ($record->due_amount ?? 0))
                     ->placeholder(__('app.placeholders.enter_amount'))
                     ->validationAttribute('amount')
@@ -159,7 +196,7 @@ final class InvoiceTableActions
                     ->rows(2)
                     ->placeholder(__('app.placeholders.optional_note')),
             ])
-            ->action(function (Action $action, Invoice $record, array $data, InvoiceTransactionService $transactionService): void {
+            ->action(function (Action $action, Invoice $record, array $data, InvoiceTransactionService $transactionService, ?Component $livewire = null): void {
                 try {
                     $transactionService->record($record, [
                         'type' => 'payment',
@@ -180,6 +217,7 @@ final class InvoiceTableActions
                 }
 
                 $record->refresh();
+                $livewire?->dispatch('invoices-changed');
 
                 Notification::make()
                     ->title($record->status?->value === 'paid' ? __('app.notifications.invoice_paid') : __('app.notifications.payment_added'))
@@ -217,7 +255,7 @@ final class InvoiceTableActions
                     ->rows(2)
                     ->placeholder(__('app.placeholders.optional_note')),
             ])
-            ->action(function (Invoice $record, array $data, InvoiceTransactionService $transactionService): void {
+            ->action(function (Invoice $record, array $data, InvoiceTransactionService $transactionService, ?Component $livewire = null): void {
                 $refund = $transactionService->refundPaidBalance($record, [
                     'occurred_at' => $data['occurred_at'] ?? now()->timezone(AppConfig::timezone()),
                     'note' => $data['note'] ?? null,
@@ -234,6 +272,7 @@ final class InvoiceTableActions
                 }
 
                 $record->refresh();
+                $livewire?->dispatch('invoices-changed');
 
                 Notification::make()
                     ->title(__('app.notifications.invoice_refunded'))
@@ -251,7 +290,7 @@ final class InvoiceTableActions
             ->label(__('app.actions.cancel'))
             ->color('danger')
             ->authorize(fn (Invoice $record): bool => auth()->user()?->can('update', $record) ?? false)
-            ->action(function (Invoice $record, InvoiceTransactionService $transactionService): void {
+            ->action(function (Invoice $record, InvoiceTransactionService $transactionService, ?Component $livewire = null): void {
                 if (! $transactionService->cancelUnpaid($record)) {
                     Notification::make()
                         ->title(__('app.notifications.cannot_cancel'))
@@ -261,6 +300,9 @@ final class InvoiceTableActions
 
                     return;
                 }
+
+                $record->refresh();
+                $livewire?->dispatch('invoices-changed');
 
                 Notification::make()
                     ->title(__('app.notifications.invoice_cancelled'))
@@ -423,7 +465,7 @@ final class InvoiceTableActions
                             ->latest('occurred_at')
                             ->limit(5)
                             ->get()
-                            ->mapWithKeys(function (InvoiceTransaction $transaction): array {
+                            ->mapWithKeys(function (InvoiceTransaction $transaction) use ($record): array {
                                 $occurredAt = $transaction->occurred_at?->timezone(AppConfig::timezone())->format('d/m/Y H:i') ?? '—';
 
                                 return [

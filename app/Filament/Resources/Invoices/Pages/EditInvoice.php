@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Invoices\Pages;
 
+use App\Enums\Status;
 use App\Filament\Resources\Invoices\InvoiceResource;
 use App\Models\Invoice;
 use App\Support\Filament\RecordPageActions;
@@ -13,6 +14,13 @@ use Filament\Resources\Pages\EditRecord;
 class EditInvoice extends EditRecord
 {
     protected static string $resource = InvoiceResource::class;
+
+    protected function authorizeAccess(): void
+    {
+        parent::authorizeAccess();
+
+        abort_if($this->getRecord()->status !== Status::Issued, 403);
+    }
 
     public function getTitle(): string
     {

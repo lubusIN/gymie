@@ -4,10 +4,12 @@ namespace App\Filament\Resources\Subscriptions\Tables;
 
 use App\Enums\Status;
 use App\Filament\Resources\Plans\PlanResource;
+use App\Filament\Resources\Subscriptions\Schemas\SubscriptionForm;
 use App\Filament\Resources\Subscriptions\Schemas\SubscriptionRenewalForm;
 use App\Filament\Resources\Subscriptions\SubscriptionResource;
 use App\Models\Member;
 use App\Models\Plan;
+use App\Models\Service;
 use App\Models\Subscription;
 use App\Services\Subscriptions\SubscriptionRenewalService;
 use App\Support\AppConfig;
@@ -15,6 +17,7 @@ use App\Support\Filament\StatusAction;
 use App\Support\Filament\TableUi;
 use Carbon\Carbon;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
@@ -22,13 +25,16 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
-use Filament\Actions\ViewAction;
 use Filament\Notifications\Notification;
+use Filament\Support\Enums\Alignment;
 use Filament\Support\Enums\Width;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
 
 class SubscriptionTable
 {
@@ -37,34 +43,55 @@ class SubscriptionTable
      */
     public static function configure(Table $table): Table
     {
-        return $table
+        return TableUi::dropdownFilters($table)
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query
+                ->with([
+                    'member:id,code,name',
+                    'plan:id,code,name,service_id',
+                    'plan.service:id,name',
+                ])
+                ->withCount('renewals'))
             ->columns([
-                TextColumn::make('member.name')
-                    ->label(__('app.fields.member'))
-                    ->description(fn (Subscription $record): string => $record->member->code)
-                    ->searchable(),
-                TextColumn::make('plan.name')
-                    ->label(__('app.fields.plan'))
-                    ->description(fn (Subscription $record): string => $record->plan->code)
-                    ->searchable()
+                TableUi::identityColumn('member.name', __('app.fields.member'), fn (Subscription $record): ?string => $record->member?->code)
+                    ->searchable(['name', 'code'])
+                    ->sortable(),
+                TableUi::identityColumn('plan.name', __('app.fields.plan'), fn (Subscription $record): ?string => $record->plan?->code)
+                    ->searchable(['name', 'code'])
+                    ->sortable()
                     ->visibleFrom('sm'),
                 TextColumn::make('start_date')
                     ->label(__('app.fields.start_date'))
-                    ->date('d M Y')
+                    ->state(fn (Subscription $record): HtmlString|string => TableUi::calendarDate($record->start_date))
                     ->sortable()
+                    ->wrap(false)
                     ->visibleFrom('lg'),
                 TextColumn::make('end_date')
                     ->label(__('app.fields.end_date'))
-                    ->date('d M Y')
+                    ->state(fn (Subscription $record): HtmlString|string => TableUi::calendarDate($record->end_date))
                     ->sortable()
+                    ->wrap(false)
                     ->visibleFrom('md'),
                 TextColumn::make('days_remaining')
-                    ->label(__('app.widgets.days_left'))
-                    ->state(fn (Subscription $record): ?int => $record->daysRemaining())
-                    ->placeholder(__('app.placeholders.na'))
+                    ->label(__('app.fields.days_left'))
+                    ->state(fn (Subscription $record): ?int => in_array($record->status, [Status::Ongoing, Status::Expiring], true)
+                        ? $record->daysRemaining()
+                        : null)
+                    ->formatStateUsing(fn ($state): ?string => $state !== null
+                        ? trans_choice('app.staff_leave.days', (int) $state, ['count' => (int) $state])
+                        : null)
+                    ->color(fn (Subscription $record): ?string => $record->status === Status::Expiring && $record->daysRemaining() !== null
+                        ? 'warning'
+                        : null)
+                    ->placeholder('—')
+                    ->wrap(false)
                     ->visibleFrom('md'),
                 TextColumn::make('status')
+                    ->label(__('app.fields.status'))
                     ->badge(),
+                TextColumn::make('plan.service.name')
+                    ->label(__('app.fields.service'))
+                    ->placeholder('—')
+                    ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->defaultSort('end_date')
             ->emptyStateIcon(
@@ -76,6 +103,10 @@ class SubscriptionTable
                     )
             )
             ->emptyStateHeading(function ($livewire): string {
+                if ($livewire->getTable()->getActiveFiltersCount() > 0) {
+                    return __('app.empty.no_matching_subscriptions');
+                }
+
                 if (! Member::exists()) {
                     return __('app.empty.no_records', ['records' => __('app.resources.members.plural')]);
                 }
@@ -87,6 +118,10 @@ class SubscriptionTable
                 return TableUi::emptyStateHeading($livewire, Subscription::class, 'subscriptions');
             })
             ->emptyStateDescription(function ($livewire): string {
+                if ($livewire->getTable()->getActiveFiltersCount() > 0) {
+                    return __('app.empty.try_adjusting_filters');
+                }
+
                 if (! Member::exists()) {
                     return __('app.empty.create_to_get_started', ['resource' => __('app.resources.members.singular')]);
                 }
@@ -98,113 +133,228 @@ class SubscriptionTable
                 return TableUi::emptyStateDescription($livewire, Subscription::class, 'subscriptions');
             })
             ->emptyStateActions([
-                CreateAction::make()
-                    ->visible(fn () => Member::exists() && Plan::exists()),
+                Action::make('clear_filters')
+                    ->label(__('app.actions.clear_filters'))
+                    ->icon(Heroicon::OutlinedXMark)
+                    ->color('gray')
+                    ->outlined()
+                    ->visible(fn ($livewire): bool => $livewire->getTable()->getActiveFiltersCount() > 0)
+                    ->action(fn ($livewire) => $livewire->removeTableFilters()),
+                SubscriptionForm::configureCreateAction(CreateAction::make())
+                    ->visible(fn ($livewire): bool => Member::exists()
+                        && Plan::exists()
+                        && ! Subscription::exists()
+                        && $livewire->getTable()->getActiveFiltersCount() === 0),
                 Action::make('create_member')
                     ->icon('heroicon-o-plus')
                     ->label(__('app.actions.new', ['resource' => __('app.resources.members.singular')]))
                     ->url(fn () => route('filament.admin.resources.members.create'))
-                    ->hidden(fn () => Member::exists()),
+                    ->hidden(fn ($livewire): bool => Member::exists() || $livewire->getTable()->getActiveFiltersCount() > 0),
                 Action::make('create_plan')
                     ->icon('heroicon-o-plus')
                     ->label(__('app.actions.new', ['resource' => __('app.resources.plans.singular')]))
                     ->url(fn (): string => PlanResource::getUrl('index'))
-                    ->hidden(fn () => Plan::exists()),
+                    ->hidden(fn ($livewire): bool => Plan::exists() || $livewire->getTable()->getActiveFiltersCount() > 0),
             ])
             ->filters([
-                SelectFilter::make('plan')
+                SelectFilter::make('member_id')
+                    ->label(__('app.fields.member'))
+                    ->relationship('member', 'name')
+                    ->searchable()
+                    ->preload()
+                    ->placeholder(__('app.common.all')),
+                SelectFilter::make('plan_id')
                     ->label(__('app.fields.plan'))
                     ->relationship('plan', 'name')
                     ->searchable()
-                    ->preload(),
-                TableUi::dateRangeFilter('end_date'),
+                    ->preload()
+                    ->placeholder(__('app.common.all')),
+                SelectFilter::make('service_id')
+                    ->label(__('app.fields.service'))
+                    ->options(fn (): array => Service::query()->orderBy('name')->pluck('name', 'id')->all())
+                    ->searchable()
+                    ->placeholder(__('app.common.all'))
+                    ->query(fn (Builder $query, array $data): Builder => filled($data['value'] ?? null)
+                        ? $query->whereHas('plan', fn (Builder $plans): Builder => $plans->where('service_id', $data['value']))
+                        : $query)
+                    ->columnSpanFull(),
+                TernaryFilter::make('is_renewal')
+                    ->label(__('app.widgets.renewals'))
+                    ->placeholder(__('app.common.all'))
+                    ->trueLabel(__('app.widgets.renewals'))
+                    ->queries(
+                        true: fn (Builder $query): Builder => $query->whereNotNull('renewed_from_subscription_id'),
+                        false: fn (Builder $query): Builder => $query->whereNull('renewed_from_subscription_id'),
+                    )
+                    ->columnSpanFull(),
+                TableUi::dateRangeFilter(
+                    column: 'start_date',
+                    name: 'start_date',
+                    heading: __('app.fields.start_date'),
+                    fromKey: 'start_from',
+                    toKey: 'start_to',
+                    displayFormat: 'd-m-Y',
+                ),
+                TableUi::dateRangeFilter(
+                    column: 'end_date',
+                    name: 'end_date',
+                    heading: __('app.fields.end_date'),
+                    fromKey: 'end_from',
+                    toKey: 'end_to',
+                    displayFormat: 'd-m-Y',
+                ),
             ])
+            ->recordUrl(fn (Subscription $record): string => SubscriptionResource::getUrl('view', ['record' => $record]))
             ->recordActions([
-                TableUi::actionGroup(
-                    primaryLabel: __('app.fields.status'),
-                    primaryActions: [
+                ActionGroup::make([
+                    ActionGroup::make([
+                        self::renewAction()->color('gray'),
                         StatusAction::make('mark_expiring', Status::Expiring)
                             ->label(__('app.actions.mark_as_expiring'))
-                            ->color('warning')
-                            ->requiresConfirmation()
-                            ->action(fn (Subscription $record) => tap($record, function ($r) {
-                                $r->update(['status' => 'expiring']);
+                            ->color('gray')
+                            ->modalHeading(__('app.actions.mark_as_expiring'))
+                            ->modalDescription(fn (Subscription $record): string => __('app.ui.confirm_mark_subscription_expiring', [
+                                'name' => $record->member?->name ?? __('app.fields.member'),
+                            ]))
+                            ->modalSubmitActionLabel(__('app.actions.mark_as_expiring'))
+                            ->action(function (Subscription $record, $livewire): void {
+                                $record->update(['status' => Status::Expiring->value]);
                                 Notification::make()
                                     ->title(__('app.notifications.subscription_marked_as_expiring'))
                                     ->warning()
                                     ->send();
-                            }))
-                            ->visible(fn ($record): bool => $record->status?->value === 'ongoing'),
+                                $livewire->dispatch('subscriptions-changed');
+                            })
+                            ->visible(fn (Subscription $record): bool => $record->status === Status::Ongoing),
                         StatusAction::make('mark_expired', Status::Expired)
                             ->label(__('app.actions.mark_as_expired'))
-                            ->color('danger')
-                            ->requiresConfirmation()
-                            ->action(fn (Subscription $record) => tap($record, function ($r) {
-                                $r->update(['status' => 'expired']);
+                            ->color('gray')
+                            ->modalHeading(__('app.actions.mark_as_expired'))
+                            ->modalDescription(fn (Subscription $record): string => __('app.ui.confirm_mark_subscription_expired', [
+                                'name' => $record->member?->name ?? __('app.fields.member'),
+                            ]))
+                            ->modalSubmitActionLabel(__('app.actions.mark_as_expired'))
+                            ->action(function (Subscription $record, $livewire): void {
+                                $record->update(['status' => Status::Expired->value]);
                                 Notification::make()
                                     ->title(__('app.notifications.subscription_marked_as_expired'))
                                     ->danger()
                                     ->send();
-                            }))
-                            ->visible(fn ($record): bool => in_array($record->status?->value, ['ongoing', 'expiring'], true)),
-                    ],
-                    recordActions: [
-                        Action::make('renew')
-                            ->authorize(fn (Subscription $record): bool => auth()->user()?->can('update', $record) ?? false)
-                            ->label(__('app.actions.renew'))
-                            ->icon('heroicon-o-arrow-path')
-                            ->color('success')
-                            ->modalHeading(__('app.actions.renew'))
-                            ->modalSubmitActionLabel(__('app.actions.renew'))
-                            ->modalWidth(Width::SixExtraLarge)
-                            ->closeModalByClickingAway(false)
-                            ->visible(function (Subscription $record): bool {
-                                if (! in_array($record->status?->value, ['expiring', 'expired'], true)) {
-                                    return false;
-                                }
-
-                                if ($record->renewals_count > 0) {
-                                    return false;
-                                }
-
-                                $today = Carbon::today(AppConfig::timezone());
-
-                                return ! Subscription::query()
-                                    ->where('member_id', $record->member_id)
-                                    ->where('start_date', '>', $today)
-                                    ->exists();
+                                $livewire->dispatch('subscriptions-changed');
                             })
-                            ->schema(fn (Subscription $record): array => SubscriptionRenewalForm::schema($record))
-                            ->action(function (Subscription $record, array $data, SubscriptionRenewalService $subscriptionRenewalService): void {
-                                SubscriptionRenewalForm::handle($subscriptionRenewalService, $record, $data);
-                            }),
-                        ViewAction::make()
-                            ->url(fn ($record) => SubscriptionResource::getUrl('view', ['record' => $record])),
-                        EditAction::make()
-                            ->hiddenLabel()
-                            ->hidden(fn ($record): bool => in_array($record->status?->value, ['expired', 'renewed'], true))
-                            ->url(fn ($record) => SubscriptionResource::getUrl('edit', ['record' => $record])),
-                        DeleteAction::make()->hiddenLabel(),
-                    ],
-                    primaryVisible: fn (Subscription $record): bool => ! in_array(
-                        $record->status?->value,
-                        ['expired', 'upcoming', 'renewed'],
-                        true,
-                    ),
-                ),
+                            ->visible(fn (Subscription $record): bool => in_array($record->status, [Status::Ongoing, Status::Expiring], true)),
+                    ])->dropdown(false),
+                    ActionGroup::make([
+                        self::editAction(),
+                        DeleteAction::make()
+                            ->color('danger')
+                            ->after(fn ($livewire) => $livewire->dispatch('subscriptions-changed')),
+                    ])->dropdown(false),
+                ]),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make(),
-                    ForceDeleteBulkAction::make(),
-                    RestoreBulkAction::make(),
+                    DeleteBulkAction::make()
+                        ->after(fn ($livewire) => $livewire->dispatch('subscriptions-changed')),
+                    ForceDeleteBulkAction::make()
+                        ->after(fn ($livewire) => $livewire->dispatch('subscriptions-changed')),
+                    RestoreBulkAction::make()
+                        ->after(fn ($livewire) => $livewire->dispatch('subscriptions-changed')),
                 ]),
-            ])
-            ->modifyQueryUsing(fn (Builder $query) => $query
-                ->with([
-                    'member:id,code,name',
-                    'plan:id,code,name',
-                ])
-                ->withCount('renewals'));
+            ]);
+    }
+
+    public static function editAction(): EditAction
+    {
+        return EditAction::make()
+            ->url(null)
+            ->color('gray')
+            ->modalIcon(null)
+            ->modalAlignment(Alignment::Start)
+            ->modalHeading(__('app.actions.edit_subscription'))
+            ->modalWidth(Width::ExtraLarge)
+            ->schema(SubscriptionForm::editSchema())
+            ->hidden(function (?Subscription $record, $livewire): bool {
+                $subscription = self::resolveTargetSubscription($record, $livewire);
+
+                return $subscription instanceof Subscription
+                    && in_array($subscription->status, [Status::Expired, Status::Renewed], true);
+            })
+            ->after(fn ($livewire) => $livewire->dispatch('subscriptions-changed'));
+    }
+
+    public static function renewAction(): Action
+    {
+        return Action::make('renew')
+            ->authorize(function (?Subscription $record, $livewire): bool {
+                $subscription = self::resolveTargetSubscription($record, $livewire);
+
+                return $subscription instanceof Subscription
+                    && (auth()->user()?->can('update', $subscription) ?? false);
+            })
+            ->label(__('app.actions.renew'))
+            ->icon(Heroicon::OutlinedArrowPath)
+            ->modalHeading(__('app.actions.renew'))
+            ->modalSubmitActionLabel(__('app.actions.renew'))
+            ->modalWidth(Width::SixExtraLarge)
+            ->closeModalByClickingAway(false)
+            ->visible(function (?Subscription $record, $livewire): bool {
+                $subscription = self::resolveTargetSubscription($record, $livewire);
+
+                if (! $subscription instanceof Subscription) {
+                    return false;
+                }
+
+                if (! in_array($subscription->status, [Status::Expiring, Status::Expired], true)) {
+                    return false;
+                }
+
+                $hasRenewals = isset($subscription->renewals_count)
+                    ? $subscription->renewals_count > 0
+                    : $subscription->renewals()->exists();
+
+                if ($hasRenewals) {
+                    return false;
+                }
+
+                $today = Carbon::today(AppConfig::timezone());
+
+                return ! Subscription::query()
+                    ->where('member_id', $subscription->member_id)
+                    ->where('start_date', '>', $today)
+                    ->exists();
+            })
+            ->schema(function (?Subscription $record, $livewire): array {
+                $subscription = self::resolveTargetSubscription($record, $livewire);
+
+                return $subscription instanceof Subscription
+                    ? SubscriptionRenewalForm::schema($subscription)
+                    : [];
+            })
+            ->action(function (?Subscription $record, array $data, SubscriptionRenewalService $subscriptionRenewalService, $livewire): void {
+                $subscription = self::resolveTargetSubscription($record, $livewire);
+
+                if (! $subscription instanceof Subscription) {
+                    return;
+                }
+
+                SubscriptionRenewalForm::handle($subscriptionRenewalService, $subscription, $data);
+                $livewire->dispatch('subscriptions-changed');
+            });
+    }
+
+    private static function resolveTargetSubscription(?Subscription $record, mixed $livewire): ?Subscription
+    {
+        if ($record instanceof Subscription) {
+            return $record;
+        }
+
+        if (is_object($livewire) && method_exists($livewire, 'getRecord')) {
+            $resolved = $livewire->getRecord();
+
+            return $resolved instanceof Subscription ? $resolved : null;
+        }
+
+        return null;
     }
 }

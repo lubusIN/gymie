@@ -195,7 +195,7 @@ it('filters invoices by period, member, plan, and active status tab', function (
         ->assertCanNotSeeTableRecords([$otherMemberInvoice, $otherPlanInvoice, $partial]);
 });
 
-it('shows invoices from every date when the date filter is cleared', function (): void {
+it('shows invoices from every date by default while keeping the overview period independent', function (): void {
     $recentInvoice = Invoice::factory()->create([
         'date' => '2026-09-30',
         'due_date' => '2026-10-29',
@@ -212,23 +212,32 @@ it('shows invoices from every date when the date filter is cleared', function ()
     ]);
 
     $component = Livewire::test(ListInvoices::class)
-        ->assertCanSeeTableRecords([$recentInvoice])
-        ->assertCanNotSeeTableRecords([$olderInvoice]);
+        ->assertCanSeeTableRecords([$recentInvoice, $olderInvoice]);
 
-    expect($component->instance()->getCachedTabs()[Status::Paid->value]->getBadge())->toBe('1');
+    expect($component->instance()->getCachedTabs()[Status::Paid->value]->getBadge())->toBe('2');
 
     $component
         ->call('setPeriod', 'today')
         ->assertSet('filters.period', 'today')
         ->assertSet('filters.startDate', '2026-09-30')
         ->assertSet('filters.endDate', '2026-09-30')
+        ->assertCanSeeTableRecords([$recentInvoice, $olderInvoice])
+        ->filterTable('invoice_date', [
+            'invoice_from' => '2026-09-30',
+            'invoice_until' => '2026-09-30',
+        ])
         ->assertCanSeeTableRecords([$recentInvoice])
         ->assertCanNotSeeTableRecords([$olderInvoice])
+        ->resetTableFilters()
+        ->assertCanSeeTableRecords([$recentInvoice, $olderInvoice])
         ->fillForm(['period' => null], 'dateRangeForm')
-        ->assertSet('filters.period', 'all')
-        ->assertCanSeeTableRecords([$recentInvoice, $olderInvoice]);
+        ->assertSet('filters.period', 'all');
 
-    expect($component->instance()->getCachedTabs()[Status::Paid->value]->getBadge())->toBe('2');
+    Livewire::test(InvoiceOverviewWidget::class, [
+        'pageFilters' => ['period' => 'today'],
+    ])
+        ->assertSee(Helpers::formatCurrency(100))
+        ->assertDontSee(Helpers::formatCurrency(200));
 
     Livewire::test(InvoiceOverviewWidget::class, [
         'pageFilters' => ['period' => 'all'],
@@ -421,12 +430,15 @@ it('filters, searches, and safely exports expenses', function (): void {
     ]);
 
     Livewire::test(ListExpenses::class)
-        ->call('setPeriod', 'custom')
-        ->set('filters.startDate', '2026-09-01')
-        ->set('filters.endDate', '2026-09-30')
-        ->call('applyCustomRangeFromFilters')
         ->set('activeTab', Status::Paid->value)
-        ->filterTable('payment_method', ExpensePaymentMethod::Cash->value)
+        ->filterTable('expense_date', [
+            'expense_from' => '2026-09-01',
+            'expense_until' => '2026-09-30',
+        ])
+        ->filterTable('amount_range', [
+            'min_amount' => 400,
+            'max_amount' => 600,
+        ])
         ->searchTable('SUM')
         ->assertCanSeeTableRecords([$matching])
         ->assertCanNotSeeTableRecords([$otherPaymentMethod, $otherStatus])

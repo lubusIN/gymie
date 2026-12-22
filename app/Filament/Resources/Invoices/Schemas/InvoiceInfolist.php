@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Invoices\Schemas;
 
+use App\Enums\Status;
 use App\Filament\Resources\Invoices\Pages\ViewInvoice;
 use App\Filament\Resources\Invoices\RelationManagers\InvoiceTransactionsRelationManager;
 use App\Filament\Resources\Members\MemberResource;
@@ -33,11 +34,11 @@ class InvoiceInfolist
                 Tabs::make(__('app.resources.invoices.singular'))
                     ->key('invoice_sections')
                     ->contained(false)
+                    ->extraAttributes(['class' => 'gymie-enquiry-tabs'])
                     ->persistTabInQueryString()
                     ->tabs([
                         Tab::make(__('app.ui.details'))
                             ->key('details_tab')
-                            ->icon('heroicon-o-document-text')
                             ->schema([
                                 Grid::make([
                                     'default' => 1,
@@ -49,7 +50,6 @@ class InvoiceInfolist
                             ]),
                         Tab::make(__('app.titles.payment_history'))
                             ->key('payment_history_tab')
-                            ->icon('heroicon-o-banknotes')
                             ->visible(fn (Invoice $record): bool => InvoiceTransactionsRelationManager::canViewForRecord(
                                 $record,
                                 ViewInvoice::class,
@@ -80,13 +80,13 @@ class InvoiceInfolist
                 TextEntry::make('subscription.member.name')
                     ->label(__('app.fields.member'))
                     ->helperText(fn (Invoice $record): ?string => $record->subscription?->member?->code)
-                    ->url(fn (Invoice $record): ?string => $record->subscription?->member
+                    ->url(fn (Invoice $record): ?string => ($record->subscription?->member && (auth()->user()?->can('view', $record->subscription->member) ?? false))
                         ? MemberResource::getUrl('view', ['record' => $record->subscription->member])
                         : null),
                 TextEntry::make('subscription.plan.name')
                     ->label(__('app.fields.plan'))
                     ->helperText(fn (Invoice $record): ?string => $record->subscription?->plan?->code)
-                    ->url(fn (Invoice $record): ?string => $record->subscription
+                    ->url(fn (Invoice $record): ?string => ($record->subscription && (auth()->user()?->can('view', $record->subscription) ?? false))
                         ? SubscriptionResource::getUrl('view', ['record' => $record->subscription])
                         : null),
                 TextEntry::make('date')
@@ -110,12 +110,13 @@ class InvoiceInfolist
                         return $startDate->format('d M Y').' – '.$endDate->format('d M Y');
                     }),
                 TextEntry::make('payment_method')
-                    ->label(__('app.fields.payment_method'))
+                    ->label(__('app.fields.payment_channel'))
                     ->formatStateUsing(fn (?string $state): string => $state
                         ? PaymentMethod::channelLabel($state)
                         : __('app.placeholders.na')),
                 TextEntry::make('discount_note')
                     ->label(__('app.fields.discount_note'))
+                    ->columnSpanFull()
                     ->visible(fn (Invoice $record): bool => filled($record->discount_note)),
             ]);
     }
@@ -145,46 +146,55 @@ class InvoiceInfolist
                 TextEntry::make('subscription_fee')
                     ->label(__('app.fields.fee'))
                     ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
-                    ->alignEnd()
-                    ->weight(FontWeight::Bold)
-                    ->size(TextSize::Large),
+                    ->alignEnd(),
                 TextEntry::make('tax')
                     ->label(fn (Invoice $record): string => $record->taxLabel())
                     ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
                     ->alignEnd()
-                    ->weight(FontWeight::Bold)
-                    ->size(TextSize::Large)
                     ->visible(fn (Invoice $record): bool => $record->tax_rate !== null || (float) $record->tax > 0),
                 TextEntry::make('discount_amount')
                     ->label(fn (Invoice $record): string => $record->discount
                         ? __('app.fields.discount_with_rate', ['rate' => $record->discount])
                         : __('app.fields.discount'))
-                    ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
+                    ->formatStateUsing(fn ($state, Invoice $record): string => '−'.$record->formatAmount($state))
                     ->alignEnd()
-                    ->weight(FontWeight::Bold)
-                    ->size(TextSize::Large)
+                    ->color('gray')
                     ->visible(fn (Invoice $record): bool => (float) $record->discount_amount > 0),
                 TextEntry::make('total_amount')
                     ->label(__('app.fields.total'))
                     ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
                     ->alignEnd()
-                    ->weight(FontWeight::Bold)
-                    ->size(TextSize::Large),
+                    ->weight(FontWeight::SemiBold)
+                    ->size(TextSize::Medium)
+                    ->extraEntryWrapperAttributes(['class' => 'gymie-payment-summary-settlement']),
                 TextEntry::make('paid_amount')
                     ->label(__('app.fields.paid'))
                     ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
                     ->alignEnd()
-                    ->weight(FontWeight::Bold)
-                    ->size(TextSize::Large)
-                    ->color('success')
-                    ->extraEntryWrapperAttributes(['class' => 'gymie-payment-summary-settlement']),
+                    ->weight(FontWeight::Medium)
+                    ->color(fn ($state): string => (float) $state > 0 ? 'success' : 'gray'),
                 TextEntry::make('due_amount')
-                    ->label(__('app.fields.due'))
+                    ->label(__('app.fields.amount_due'))
                     ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
                     ->alignEnd()
                     ->weight(FontWeight::Bold)
                     ->size(TextSize::Large)
-                    ->color(fn ($state): string => (float) $state > 0 ? 'danger' : 'success'),
+                    ->extraEntryWrapperAttributes(['class' => 'gymie-payment-summary-settlement'])
+                    ->color(function ($state, Invoice $record): string {
+                        if (in_array($record->status, [Status::Cancelled, Status::Refund], true)) {
+                            return 'gray';
+                        }
+
+                        if ((float) $state <= 0) {
+                            return 'success';
+                        }
+
+                        if ($record->status === Status::Overdue || InvoiceDisplay::overdueAge($record) !== null) {
+                            return 'danger';
+                        }
+
+                        return 'warning';
+                    }),
             ]);
     }
 }

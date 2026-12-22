@@ -2,8 +2,8 @@
 
 namespace App\Filament\Resources\Subscriptions\Schemas;
 
+use App\Enums\Status;
 use App\Filament\Infolists\Components\ActivityTimelineEntry;
-use App\Filament\Resources\Members\MemberResource;
 use App\Filament\Resources\Subscriptions\Pages\ViewSubscription;
 use App\Filament\Resources\Subscriptions\RelationManagers\InvoicesRelationManager;
 use App\Models\Subscription;
@@ -13,6 +13,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
+use Illuminate\Support\HtmlString;
 
 class SubscriptionInfolist
 {
@@ -27,20 +28,21 @@ class SubscriptionInfolist
                 Tabs::make(__('app.resources.subscriptions.singular'))
                     ->key('subscription_sections')
                     ->contained(false)
+                    ->extraAttributes(['class' => 'gymie-enquiry-tabs'])
                     ->persistTabInQueryString()
                     ->tabs([
-                        Tab::make(__('app.ui.details'))
+                        Tab::make('details')
+                            ->label(__('app.ui.details'))
                             ->key('details_tab')
-                            ->icon('heroicon-o-identification')
                             ->schema([
                                 self::membershipSection(),
                                 self::invoiceTable(),
                             ]),
-                        Tab::make(__('app.activity.title'))
+                        Tab::make('activity')
+                            ->label(__('app.activity.title'))
                             ->key('activity_tab')
-                            ->icon('heroicon-o-clock')
                             ->schema([
-                                Section::make(__('app.activity.title'))
+                                Section::make()
                                     ->columns(1)
                                     ->schema([
                                         ActivityTimelineEntry::make('activity_timeline')
@@ -69,39 +71,53 @@ class SubscriptionInfolist
 
     private static function membershipSection(): Section
     {
-        return Section::make(__('app.ui.subscription_details'))
+        return Section::make()
             ->key('subscription_details')
-            ->columns(3)
+            ->columns(['default' => 1, 'sm' => 3])
             ->schema([
-                TextEntry::make('member.name')
-                    ->label(__('app.fields.member'))
-                    ->helperText(fn (Subscription $record): string => $record->member->code)
-                    ->url(fn (Subscription $record): string => MemberResource::getUrl('view', [
-                        'record' => $record->member,
-                    ])),
                 TextEntry::make('plan.name')
                     ->label(__('app.fields.plan'))
-                    ->helperText(fn (Subscription $record): string => $record->plan->code),
+                    ->placeholder('—')
+                    ->helperText(fn (Subscription $record): ?string => $record->plan?->code),
+                TextEntry::make('plan.service.name')
+                    ->label(__('app.fields.service'))
+                    ->placeholder('—'),
                 TextEntry::make('membership_period')
                     ->label(__('app.fields.membership_period'))
                     ->state(fn (Subscription $record): string => self::membershipPeriod($record))
-                    ->helperText(fn (Subscription $record): ?string => self::daysRemaining($record)),
+                    ->helperText(fn (Subscription $record): ?HtmlString => self::daysRemaining($record)),
             ]);
     }
 
     private static function membershipPeriod(Subscription $subscription): string
     {
         if ($subscription->start_date === null || $subscription->end_date === null) {
-            return __('app.placeholders.na');
+            return '—';
         }
 
         return $subscription->start_date->format('d M Y').' – '.$subscription->end_date->format('d M Y');
     }
 
-    private static function daysRemaining(Subscription $subscription): ?string
+    private static function daysRemaining(Subscription $subscription): ?HtmlString
     {
+        if (! in_array($subscription->status, [Status::Ongoing, Status::Expiring], true)) {
+            return null;
+        }
+
         $days = $subscription->daysRemaining();
 
-        return $days === null ? null : $days.' '.__('app.widgets.days_left');
+        if ($days === null) {
+            return null;
+        }
+
+        $label = trans_choice('app.ui.days_left_count', $days, ['count' => $days]);
+
+        if ($subscription->status === Status::Expiring) {
+            return new HtmlString(
+                '<span class="text-warning-600 dark:text-warning-400">'.e($label).'</span>',
+            );
+        }
+
+        return new HtmlString(e($label));
     }
 }

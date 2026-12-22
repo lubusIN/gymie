@@ -167,7 +167,7 @@ it('changes the expense workspace date range from the header filter', function (
         ->assertSet('filters.endDate', null);
 });
 
-it('scopes expense status tab counts to the selected date range', function (): void {
+it('keeps expense status tab counts independent of the overview reporting period', function (): void {
     Expense::factory()->create([
         'date' => '2026-09-25',
         'status' => Status::Pending,
@@ -187,13 +187,14 @@ it('scopes expense status tab counts to the selected date range', function (): v
 
     $tabs = Livewire::test(ListExpenses::class)->instance()->getCachedTabs();
 
-    expect($tabs[Status::Pending->value]->getBadge())->toBe('1')
+    expect($tabs['all']->getBadge())->toBe('4')
+        ->and($tabs[Status::Pending->value]->getBadge())->toBe('2')
         ->and($tabs[Status::Paid->value]->getBadge())->toBe('1')
-        ->and($tabs[Status::Overdue->value]->getBadge())->toBe('0')
+        ->and($tabs[Status::Overdue->value]->getBadge())->toBe('1')
         ->and($tabs[Status::Cancelled->value]->getBadge())->toBe('0');
 });
 
-it('uses the workspace date range and table filters for rows and exports', function (): void {
+it('uses table filters and search for rows and exports independently of the overview reporting period', function (): void {
     $matching = Expense::factory()->create([
         'name' => 'September rent',
         'date' => '2026-09-05',
@@ -220,12 +221,12 @@ it('uses the workspace date range and table filters for rows and exports', funct
     ]);
 
     $component = Livewire::test(ListExpenses::class)
-        ->call('setPeriod', 'custom')
-        ->set('filters.startDate', '2026-09-01')
-        ->set('filters.endDate', '2026-09-30')
-        ->call('applyCustomRangeFromFilters')
         ->filterTable('category', 'rent')
-        ->filterTable('vendor', 'Property Owner')
+        ->filterTable('expense_date', [
+            'expense_from' => '2026-09-01',
+            'expense_until' => '2026-09-30',
+        ])
+        ->searchTable('Property Owner')
         ->assertCanSeeTableRecords([$matching])
         ->assertCanNotSeeTableRecords([$outsideRange, $otherCategory, $otherVendor]);
 
@@ -241,20 +242,18 @@ it('shows onboarding guidance when no expenses have been created', function (): 
         ]));
 });
 
-it('shows the selected range when expenses exist outside it', function (): void {
-    Expense::factory()->create([
+it('shows all expenses by default and shows empty state when filtered to an empty date range', function (): void {
+    $older = Expense::factory()->create([
         'date' => '2026-09-01',
     ]);
 
     Livewire::test(ListExpenses::class)
-        ->assertSee(__('app.empty.no_records_in_range', [
-            'records' => __('app.resources.expenses.plural'),
-        ]))
-        ->assertSee(__('app.empty.found_none_between', [
-            'records' => __('app.resources.expenses.plural'),
-            'from' => '22-09-2026',
-            'to' => '28-09-2026',
-        ]));
+        ->assertCanSeeTableRecords([$older])
+        ->filterTable('expense_date', [
+            'expense_from' => '2026-09-22',
+            'expense_until' => '2026-09-28',
+        ])
+        ->assertCanNotSeeTableRecords([$older]);
 });
 
 it('marks only past-due pending expenses as overdue', function (): void {

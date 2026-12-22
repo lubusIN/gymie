@@ -8,6 +8,7 @@ use App\Models\Invoice;
 use App\Services\Analytics\AnalyticsService;
 use App\Support\Analytics\AnalyticsDateRange;
 use App\Support\Filament\AuthorizesFinancialWidget;
+use App\Support\Filament\MetricTrend;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\Widget;
 
@@ -34,54 +35,8 @@ class FinancialMetricsWidget extends Widget
      */
     protected int|string|array $columnSpan = [
         'default' => 1,
-        'md' => 2,
+        'md' => 5,
     ];
-
-    /**
-     * Build the compact comparison shown beside a financial metric.
-     *
-     * @return array{label: string, icon: string, color: 'gray'|'success'|'danger'}
-     */
-    private function trend(float $current, float $previous): array
-    {
-        $change = $current - $previous;
-
-        if ($change === 0.0) {
-            return [
-                'label' => '0%',
-                'icon' => 'heroicon-o-minus',
-                'color' => 'gray',
-            ];
-        }
-
-        if ($previous === 0.0) {
-            return [
-                'label' => $change > 0
-                    ? '+'.Helpers::formatCurrency($change)
-                    : Helpers::formatCurrency($change),
-                'icon' => $change > 0
-                    ? 'heroicon-o-arrow-trending-up'
-                    : 'heroicon-o-arrow-trending-down',
-                'color' => $change > 0 ? 'success' : 'danger',
-            ];
-        }
-
-        $percentage = round(($change / abs($previous)) * 100, 1);
-
-        if ($percentage > 0) {
-            return [
-                'label' => "+{$percentage}%",
-                'icon' => 'heroicon-o-arrow-trending-up',
-                'color' => 'success',
-            ];
-        }
-
-        return [
-            'label' => '-'.abs($percentage).'%',
-            'icon' => 'heroicon-o-arrow-trending-down',
-            'color' => 'danger',
-        ];
-    }
 
     /**
      * @return array{
@@ -90,8 +45,9 @@ class FinancialMetricsWidget extends Widget
      *         label: string,
      *         value: string,
      *         icon: string,
-     *         trend: array{label: string, icon: string, color: 'gray'|'success'|'danger'}|null,
-     *         trendTitle: string
+     *         trend: array{label: string, icon: string|null, color: 'gray'|'success'|'danger', class: string}|null,
+     *         trendTitle: string,
+     *         snapshotLabel: string|null
      *     }>
      * }
      */
@@ -102,6 +58,9 @@ class FinancialMetricsWidget extends Widget
         $metrics = $service->financialMetrics($range);
 
         $previous = $service->financialMetrics($range->previous());
+        $currencyFallback = static fn (float $change): string => $change > 0
+            ? '+'.Helpers::formatCurrency($change)
+            : '-'.Helpers::formatCurrency(abs($change));
 
         $definitions = [
             ['key' => 'net_revenue', 'label' => __('app.widgets.net_revenue'), 'icon' => 'heroicon-o-banknotes'],
@@ -116,13 +75,18 @@ class FinancialMetricsWidget extends Widget
                 'label' => $definition['label'],
                 'value' => Helpers::formatCurrency($metrics[$definition['key']]),
                 'icon' => $definition['icon'],
-                'trend' => $definition['key'] === 'outstanding' ? null : $this->trend(
-                    $metrics[$definition['key']],
-                    $previous[$definition['key']],
+                'trend' => $definition['key'] === 'outstanding' ? null : MetricTrend::delta(
+                    current: $metrics[$definition['key']],
+                    previous: $previous[$definition['key']],
+                    polarity: MetricTrend::HIGHER_IS_BETTER,
+                    fallbackFormatter: $currencyFallback,
                 ),
                 'trendTitle' => __('app.widgets.vs_previous_period', [
                     'count' => Helpers::formatCurrency($previous[$definition['key']]),
                 ]),
+                'snapshotLabel' => $definition['key'] === 'outstanding'
+                    ? __('app.widgets.current_balance')
+                    : null,
             ], $definitions),
         ];
     }

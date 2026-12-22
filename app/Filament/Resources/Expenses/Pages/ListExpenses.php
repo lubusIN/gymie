@@ -16,10 +16,10 @@ use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Pages\Dashboard\Concerns\HasFilters;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Alignment;
 use Filament\Support\Enums\Width;
-use Filament\Tables\Table;
 use Illuminate\Contracts\View\View;
-use Illuminate\Database\Eloquent\Builder;
+use Livewire\Component;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ListExpenses extends ListRecordsWithTableTabs
@@ -46,14 +46,16 @@ class ListExpenses extends ListRecordsWithTableTabs
 
     public function dateRangeForm(Schema $schema): Schema
     {
-        return $this->configureDateRangeFilters($schema);
-    }
+        $schema = $this->configureDateRangeFilters($schema);
 
-    public function table(Table $table): Table
-    {
-        return $table->modifyQueryUsing(
-            fn (Builder $query): Builder => $this->applyDateRangeToQuery($query),
-        );
+        if ($periodSelect = $schema->getComponent('period')) {
+            $tooltip = __('app.help.invoice_overview_period');
+            $periodSelect
+                ->extraFieldWrapperAttributes(['title' => $tooltip], merge: true)
+                ->extraAttributes(['title' => $tooltip, 'aria-label' => $tooltip], merge: true);
+        }
+
+        return $schema;
     }
 
     protected function getHeaderActions(): array
@@ -66,9 +68,12 @@ class ListExpenses extends ListRecordsWithTableTabs
                 ->action(fn (): StreamedResponse => $this->exportCsv()),
             CreateAction::make()
                 ->modalHeading(__('app.actions.new', ['resource' => ExpenseResource::getModelLabel()]))
+                ->modalIcon(null)
+                ->modalAlignment(Alignment::Start)
                 ->createAnother(false)
-                ->modalWidth(Width::ScreenLarge)
+                ->modalWidth(Width::FourExtraLarge)
                 ->closeModalByClickingAway(false)
+                ->after(fn (?Component $livewire = null) => $livewire?->dispatch('expenses-changed'))
                 ->hidden(! Expense::exists()),
         ];
     }
@@ -98,7 +103,7 @@ class ListExpenses extends ListRecordsWithTableTabs
             Status::Paid,
             Status::Overdue,
             Status::Cancelled,
-        ], fn (Builder $query): Builder => $this->applyDateRangeToQuery($query));
+        ]);
     }
 
     protected function supportsAllDateRange(): bool

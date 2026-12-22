@@ -13,9 +13,7 @@ use App\Support\Filament\TableUi;
 use Filament\Actions\Action;
 use Filament\Pages\Dashboard\Concerns\HasFilters;
 use Filament\Schemas\Schema;
-use Filament\Tables\Table;
 use Illuminate\Contracts\View\View;
-use Illuminate\Database\Eloquent\Builder;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ListInvoices extends ListRecordsWithTableTabs
@@ -42,14 +40,16 @@ class ListInvoices extends ListRecordsWithTableTabs
 
     public function dateRangeForm(Schema $schema): Schema
     {
-        return $this->configureDateRangeFilters($schema);
-    }
+        $schema = $this->configureDateRangeFilters($schema);
 
-    public function table(Table $table): Table
-    {
-        return $table->modifyQueryUsing(
-            fn (Builder $query): Builder => $this->applyDateRangeToQuery($query),
-        );
+        if ($periodSelect = $schema->getComponent('period')) {
+            $tooltip = __('app.help.invoice_overview_period');
+            $periodSelect
+                ->extraFieldWrapperAttributes(['title' => $tooltip], merge: true)
+                ->extraAttributes(['title' => $tooltip, 'aria-label' => $tooltip], merge: true);
+        }
+
+        return $schema;
     }
 
     protected function getHeaderActions(): array
@@ -65,14 +65,20 @@ class ListInvoices extends ListRecordsWithTableTabs
 
     public function getTabs(): array
     {
-        return TableUi::statusTabs(Invoice::class, [
+        $tabs = TableUi::statusTabs(Invoice::class, [
             Status::Issued,
             Status::Partial,
             Status::Overdue,
             Status::Paid,
             Status::Refund,
             Status::Cancelled,
-        ], fn (Builder $query): Builder => $this->applyDateRangeToQuery($query));
+        ]);
+
+        if (isset($tabs['all'])) {
+            $tabs['all']->badge(InvoiceResource::getEloquentQuery()->count());
+        }
+
+        return $tabs;
     }
 
     /** @return array<class-string> */

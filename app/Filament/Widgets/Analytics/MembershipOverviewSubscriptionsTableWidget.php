@@ -8,16 +8,19 @@ use App\Helpers\Helpers;
 use App\Models\Subscription;
 use App\Services\Subscriptions\SubscriptionRenewalService;
 use App\Support\AppConfig;
+use App\Support\Filament\TableUi;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\ViewAction;
+use Filament\Support\Enums\FontWeight;
 use Filament\Support\Enums\Width;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
+use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\HtmlString;
 
 /**
@@ -35,7 +38,7 @@ class MembershipOverviewSubscriptionsTableWidget extends TableWidget
      */
     protected int|string|array $columnSpan = [
         'default' => 1,
-        'md' => 2,
+        'md' => 5,
     ];
 
     /**
@@ -64,45 +67,14 @@ class MembershipOverviewSubscriptionsTableWidget extends TableWidget
      */
     private function tableHeader(): HtmlString
     {
-        return new HtmlString(Blade::render(
-            <<<'BLADE'
-<div class="fi-ta-header flex flex-row items-center justify-between">
-    <div>
-        <h3 class="fi-ta-header-heading">
-            {{ $title }}
-        </h3>
-    </div>
-
-    <div class="fi-ta-actions fi-align-end fi-wrapped">
-        <x-filament::button.group>
-            <x-filament::button
-                size="sm"
-                :color="$activeTab === 'expiring' ? 'primary' : 'gray'"
-                :outlined="$activeTab !== 'expiring'"
-                wire:click="$set('activeTab', 'expiring')"
-            >
-                {{ $expiringLabel }}
-            </x-filament::button>
-
-            <x-filament::button
-                size="sm"
-                :color="$activeTab === 'expired' ? 'primary' : 'gray'"
-                :outlined="$activeTab !== 'expired'"
-                wire:click="$set('activeTab', 'expired')"
-            >
-                {{ $expiredLabel }}
-            </x-filament::button>
-        </x-filament::button.group>
-    </div>
-</div>
-BLADE,
-            [
-                'activeTab' => $this->activeTab,
-                'title' => __('app.navigation.groups.memberships'),
-                'expiringLabel' => __('app.status.expiring'),
-                'expiredLabel' => __('app.status.expired'),
+        return new HtmlString(view('filament.widgets.analytics.tabbed-table-header', [
+            'activeTab' => $this->activeTab,
+            'title' => __('app.navigation.groups.memberships'),
+            'tabs' => [
+                'expiring' => __('app.status.expiring'),
+                'expired' => __('app.status.expired'),
             ],
-        ));
+        ])->render());
     }
 
     /**
@@ -163,37 +135,20 @@ BLADE,
             ->columns([
                 TextColumn::make('member.name')
                     ->label(__('app.fields.member'))
-                    ->description(fn (Subscription $record): string => (string) ($record->member->code ?? ''))
-                    ->wrap(),
-                TextColumn::make('plan.name')
-                    ->label(__('app.fields.plan'))
-                    ->description(fn (Subscription $record): string => (string) ($record->plan->code ?? ''))
-                    ->wrap(),
-                TextColumn::make('end_date')
+                    ->weight(FontWeight::Medium)
+                    ->description(fn (Subscription $record): string => collect([
+                        $record->member?->code,
+                        $record->plan?->name,
+                    ])->filter()->implode(' · '))
+                    ->wrap()
+                    ->extraCellAttributes(['class' => 'w-full']),
+                TextColumn::make('expiry_summary')
                     ->label(__('app.fields.end_date'))
-                    ->date()
-                    ->sortable(),
-                TextColumn::make('days')
-                    ->label(fn (): string => $this->activeTab === 'expired' ? __('app.widgets.days_since') : __('app.widgets.days_left'))
-                    ->alignRight()
-                    ->state(function (Subscription $record): string {
-                        $today = CarbonImmutable::today(AppConfig::timezone());
-                        $endDate = CarbonImmutable::parse($record->end_date, AppConfig::timezone())->startOfDay();
-
-                        if ($this->activeTab === 'expired') {
-                            $days = max($endDate->diffInDays($today, false), 0);
-
-                            $unit = (int) $days === 1 ? __('app.units.day') : __('app.units.days');
-
-                            return "{$days} {$unit}";
-                        }
-
-                        $days = max($today->diffInDays($endDate, false), 0);
-
-                        $unit = (int) $days === 1 ? __('app.units.day') : __('app.units.days');
-
-                        return "{$days} {$unit}";
-                    }),
+                    ->alignEnd()
+                    ->state(fn (Subscription $record): string => $this->expiryLabel($record))
+                    ->color(fn (Subscription $record): ?string => $this->calendarDaysUntilExpiry($record) === 0 ? 'warning' : null)
+                    ->description(fn (Subscription $record): string => TableUi::calendarDate($record->end_date, showIcon: false))
+                    ->extraCellAttributes(['class' => 'whitespace-nowrap']),
             ])
             ->recordActions([
                 ActionGroup::make([
@@ -222,7 +177,9 @@ BLADE,
                         }),
                     ViewAction::make()
                         ->url(fn (Subscription $record): string => SubscriptionResource::getUrl('view', ['record' => $record])),
-                ]),
+                ])
+                    ->icon(Heroicon::OutlinedEllipsisVertical)
+                    ->color('gray'),
             ])
             ->emptyStateHeading(fn (): string => $this->activeTab === 'expired'
                 ? __('app.widgets.no_expired_memberships')
@@ -231,5 +188,47 @@ BLADE,
                 ? __('app.widgets.no_expired_memberships_description')
                 : __('app.widgets.no_expiring_memberships_description'))
             ->defaultPaginationPageOption(5);
+    }
+
+    public function tableFooter(): ?View
+    {
+        if (! SubscriptionResource::canViewAny()) {
+            return null;
+        }
+
+        return view('filament.widgets.analytics.memberships-footer', [
+            'url' => SubscriptionResource::getUrl('index', ['tab' => $this->activeTab]),
+            'label' => __('app.actions.view_subscriptions'),
+        ]);
+    }
+
+    private function calendarDaysUntilExpiry(Subscription $record): int
+    {
+        $today = CarbonImmutable::today(AppConfig::timezone());
+        $endDate = CarbonImmutable::createFromFormat('Y-m-d', $record->end_date->toDateString(), AppConfig::timezone())
+            ->startOfDay();
+
+        return (int) $today->diffInDays($endDate, false);
+    }
+
+    private function expiryLabel(Subscription $record): string
+    {
+        $days = $this->calendarDaysUntilExpiry($record);
+
+        if ($days === 0) {
+            return __('app.ui.expires_today');
+        }
+
+        if ($days === 1) {
+            return __('app.follow_up_timing.tomorrow');
+        }
+
+        if ($days > 1) {
+            return trans_choice('app.ui.days_left_count', $days, ['count' => $days]);
+        }
+
+        $elapsed = abs($days);
+
+        return trans_choice('app.ui.days_ago_count', $elapsed, ['count' => $elapsed]);
     }
 }

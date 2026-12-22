@@ -7,6 +7,7 @@ use App\Filament\Resources\Invoices\Tables\InvoiceTableActions;
 use App\Models\Invoice;
 use App\Support\Filament\HasStatusHeading;
 use Filament\Resources\Pages\ViewRecord;
+use Livewire\Attributes\On;
 
 /**
  * @property-read Invoice $record
@@ -16,6 +17,12 @@ class ViewInvoice extends ViewRecord
     use HasStatusHeading;
 
     protected static string $resource = InvoiceResource::class;
+
+    #[On('invoices-changed')]
+    public function refreshInvoice(): void
+    {
+        $this->record->refresh();
+    }
 
     public function getTitle(): string
     {

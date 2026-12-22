@@ -11,6 +11,7 @@ use App\Support\Filament\AuthorizesFinancialWidget;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Carbon\CarbonPeriod;
+use Filament\Support\Facades\FilamentColor;
 use Filament\Support\RawJs;
 use Filament\Widgets\ChartWidget;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
@@ -32,16 +33,21 @@ class CashflowTrendChartWidget extends ChartWidget
         return [Expense::class, Invoice::class];
     }
 
-    protected static ?int $sort = -38;
+    protected static ?int $sort = -37;
 
-    protected ?string $maxHeight = '400px';
+    protected ?string $maxHeight = '100%';
+
+    /**
+     * @var view-string
+     */
+    protected string $view = 'filament.widgets.analytics.cashflow-trend-chart';
 
     /**
      * @var int | string | array<string, int | null>
      */
     protected int|string|array $columnSpan = [
         'default' => 1,
-        'md' => 4,
+        'md' => 6,
     ];
 
     protected function getType(): string
@@ -70,17 +76,30 @@ class CashflowTrendChartWidget extends ChartWidget
 
         return RawJs::make(<<<JS
 {
+    responsive: true,
+    maintainAspectRatio: false,
     layout: {
-        padding: { top: 14, right: 8, bottom: 22, left: 8 },
+        padding: { top: 4, right: 8, bottom: 0, left: 4 },
     },
     interaction: {
         mode: 'index',
         intersect: false,
+        axis: 'x',
     },
     scales: {
         x: {
+            border: {
+                display: false,
+                dash: [4, 4],
+            },
             ticks: {
+                align: 'inner',
+                autoSkip: true,
+                autoSkipPadding: 20,
+                maxTicksLimit: 8,
+                minRotation: 0,
                 maxRotation: 0,
+                padding: 4,
                 callback: function (value) {
                     const label = this.getLabelForValue(value);
 
@@ -89,48 +108,55 @@ class CashflowTrendChartWidget extends ChartWidget
                         : label;
                 },
             },
-            grid: { display: false },
+            grid: {
+                display: true,
+                color: 'rgba(148, 163, 184, 0.14)',
+                drawTicks: false,
+            },
         },
         y: {
             beginAtZero: true,
             grace: '10%',
+            border: {
+                display: false,
+            },
             grid: {
-                color: 'rgba(148, 163, 184, 0.22)',
+                color: 'rgba(148, 163, 184, 0.10)',
                 drawTicks: false,
             },
             ticks: {
                 padding: 8,
-                callback: (value) => '{$currencySymbol}' + Number(value).toLocaleString(),
+                callback: (value) => {
+                    const num = Number(value);
+                    const abs = Math.abs(num);
+                    const sign = num < 0 ? '-' : '';
+
+                    if (abs >= 1000000) {
+                        const scaled = abs / 1000000;
+                        return sign + '{$currencySymbol}' + (Number.isInteger(scaled) ? scaled : scaled.toFixed(1).replace(/\.0$/, '')) + 'M';
+                    }
+
+                    if (abs >= 1000) {
+                        const scaled = abs / 1000;
+                        return sign + '{$currencySymbol}' + (Number.isInteger(scaled) ? scaled : scaled.toFixed(1).replace(/\.0$/, '')) + 'k';
+                    }
+
+                    return sign + '{$currencySymbol}' + abs.toLocaleString();
+                },
             },
         },
     },
     plugins: {
+        gymieCashflow: {
+            areaGradient: true,
+            crosshair: true,
+        },
         tooltip: {
-            padding: 12,
-            boxPadding: 6,
-            bodySpacing: 8,
-            titleMarginBottom: 10,
-            usePointStyle: true,
-            callbacks: {
-                labelColor: (context) => {
-                    const color = context.dataset?.borderColor ?? 'rgba(148, 163, 184, 1)';
-                    return { borderColor: color, backgroundColor: color };
-                },
-                label: (context) => {
-                    const label = context.dataset?.label ?? '';
-                    const value = context.parsed?.y ?? 0;
-                    return label + ': ' + '{$currencySymbol}' + Number(value).toLocaleString();
-                },
-            },
+            enabled: false,
+            external: (context) => window.gymieCashflowTooltip?.(context, '{$currencySymbol}'),
         },
         legend: {
-            position: 'bottom',
-            align: 'center',
-            labels: {
-                boxWidth: 10,
-                boxHeight: 10,
-                padding: 28,
-            },
+            display: false,
         },
     },
 }
@@ -191,40 +217,60 @@ JS);
             }
         }
 
+        $primaryColor = $this->collectedColor();
+        $expensesColor = $this->expensesColor();
+
         return [
             'datasets' => [
                 [
                     'label' => __('app.analytics.collected'),
                     'data' => $collected,
-                    'borderColor' => 'oklch(87.2% 0.01 258.338)',
-                    'backgroundColor' => 'rgba(0, 0, 0, 0)',
-                    'tension' => 0.35,
-                    'fill' => true,
+                    'borderColor' => $primaryColor,
+                    'backgroundColor' => 'rgba(14, 92, 90, 0.10)',
+                    'tension' => 0.18,
+                    'cubicInterpolationMode' => 'monotone',
+                    'fill' => 'origin',
                     'borderWidth' => 2,
-                    'borderRadius' => 6,
+                    'pointRadius' => 0,
+                    'pointHitRadius' => 12,
                     'pointHoverRadius' => 4,
-                    'pointBackgroundColor' => 'oklch(87.2% 0.01 258.338)',
-                    'pointBorderColor' => 'oklch(87.2% 0.01 258.338)',
-                    'pointHoverBackgroundColor' => 'oklch(87.2% 0.01 258.338)',
-                    'pointHoverBorderColor' => 'oklch(87.2% 0.01 258.338)',
+                    'pointHoverBorderWidth' => 6,
+                    'pointHoverBackgroundColor' => $primaryColor,
+                    'pointHoverBorderColor' => 'rgba(14, 92, 90, 0.22)',
                 ],
                 [
                     'label' => __('app.analytics.expenses'),
                     'data' => $expenses,
-                    'borderColor' => '#093e3d',
-                    'backgroundColor' => 'rgba(0, 0, 0, 0)',
-                    'tension' => 0.35,
-                    'fill' => true,
+                    'borderColor' => $expensesColor,
+                    'backgroundColor' => 'rgba(200, 122, 75, 0.10)',
+                    'tension' => 0.18,
+                    'cubicInterpolationMode' => 'monotone',
+                    'fill' => 'origin',
                     'borderWidth' => 2,
-                    'borderRadius' => 6,
+                    'pointRadius' => 0,
+                    'pointHitRadius' => 12,
                     'pointHoverRadius' => 4,
-                    'pointBackgroundColor' => '#093e3d',
-                    'pointBorderColor' => '#093e3d',
-                    'pointHoverBackgroundColor' => '#093e3d',
-                    'pointHoverBorderColor' => '#093e3d',
+                    'pointHoverBorderWidth' => 6,
+                    'pointHoverBackgroundColor' => $expensesColor,
+                    'pointHoverBorderColor' => 'rgba(200, 122, 75, 0.25)',
                 ],
             ],
             'labels' => $labels,
         ];
+    }
+
+    public function collectedColor(): string
+    {
+        $primaryPalette = FilamentColor::getColor('primary');
+        $primary600 = is_array($primaryPalette) ? ($primaryPalette[600] ?? null) : null;
+
+        return is_string($primary600) && preg_match('/^#[0-9a-f]{6}$/i', $primary600) === 1
+            ? $primary600
+            : '#0e5c5a';
+    }
+
+    public function expensesColor(): string
+    {
+        return '#C87A4B';
     }
 }

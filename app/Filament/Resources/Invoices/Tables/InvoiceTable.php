@@ -2,24 +2,32 @@
 
 namespace App\Filament\Resources\Invoices\Tables;
 
+use App\Filament\Resources\Invoices\InvoiceResource;
 use App\Filament\Resources\Subscriptions\RelationManagers\InvoicesRelationManager;
+use App\Filament\Resources\Subscriptions\SubscriptionResource;
+use App\Helpers\Helpers;
 use App\Models\Invoice;
 use App\Models\Subscription;
 use App\Support\Billing\InvoiceDisplay;
 use App\Support\Filament\TableUi;
 use Filament\Actions\Action;
+use Filament\Support\Enums\FontWeight;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
 
 final class InvoiceTable
 {
     public static function configure(Table $table): Table
     {
-        return $table
-            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('subscription.member'))
+        return TableUi::dropdownFilters($table)
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with(['subscription.member', 'subscription.plan']))
             ->defaultSort('date', 'desc')
+            ->recordUrl(fn (Invoice $record): ?string => (auth()->user()?->can('view', $record) ?? false)
+                ? InvoiceResource::getUrl('view', ['record' => $record])
+                : null)
             ->columns([
                 TextColumn::make('id')
                     ->searchable()
@@ -27,29 +35,39 @@ final class InvoiceTable
                     ->hiddenOn(InvoicesRelationManager::class),
                 TextColumn::make('number')
                     ->label(__('app.fields.invoice_number'))
+                    ->weight(FontWeight::Medium)
                     ->searchable(),
-                TextColumn::make('subscription.member.name')
-                    ->label(__('app.fields.member'))
-                    ->description(fn (Invoice $record): ?string => $record->subscription?->member?->code)
+                TableUi::identityColumn(
+                    'subscription.member.name',
+                    __('app.fields.member'),
+                    fn (Invoice $record): ?string => $record->subscription?->member?->code,
+                )
+                    ->searchable(query: function (Builder $query, string $search): Builder {
+                        return $query->whereHas('subscription.member', fn (Builder $memberQuery): Builder => $memberQuery
+                            ->where('name', 'like', "%{$search}%")
+                            ->orWhere('code', 'like', "%{$search}%"));
+                    })
                     ->hiddenOn(InvoicesRelationManager::class),
                 TextColumn::make('date')
                     ->label(__('app.fields.invoice_date'))
-                    ->date('d M Y')
+                    ->state(fn (Invoice $record): HtmlString|string => TableUi::calendarDate($record->date))
                     ->sortable(),
                 TextColumn::make('due_date')
                     ->label(__('app.fields.due_date'))
-                    ->date('d M Y')
+                    ->state(fn (Invoice $record): HtmlString|string => TableUi::calendarDate($record->due_date))
                     ->description(fn (Invoice $record): ?string => InvoiceDisplay::overdueAge($record))
                     ->color(fn (Invoice $record): ?string => InvoiceDisplay::overdueAge($record) === null ? null : 'danger')
                     ->sortable(),
                 TextColumn::make('total_amount')
                     ->label(__('app.fields.total'))
                     ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
+                    ->weight(FontWeight::Medium)
                     ->sortable()
                     ->alignEnd(),
                 TextColumn::make('due_amount')
                     ->label(__('app.fields.due'))
                     ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
+                    ->color(fn (Invoice $record): ?string => (float) ($record->due_amount ?? 0) <= 0 ? 'gray' : null)
                     ->sortable()
                     ->alignEnd(),
                 TextColumn::make('status')
@@ -88,6 +106,29 @@ final class InvoiceTable
                     ->label(__('app.fields.plan'))
                     ->relationship('subscription.plan', 'name')
                     ->searchable(),
+                TableUi::dateRangeFilter(
+                    column: 'date',
+                    name: 'invoice_date',
+                    heading: __('app.fields.invoice_date'),
+                    fromKey: 'invoice_from',
+                    toKey: 'invoice_until',
+                ),
+                TableUi::dateRangeFilter(
+                    column: 'due_date',
+                    name: 'due_date',
+                    heading: __('app.fields.due_date'),
+                    fromKey: 'due_from',
+                    toKey: 'due_until',
+                ),
+                TableUi::numericRangeFilter(
+                    name: 'total_range',
+                    column: 'total_amount',
+                    heading: __('app.fields.total'),
+                    minKey: 'min_total',
+                    maxKey: 'max_total',
+                    prefix: Helpers::getCurrencySymbol(),
+                    formatValue: fn (int|float $value): string => Helpers::formatCurrency((float) $value),
+                ),
             ])
             ->emptyStateIcon(
                 ! Subscription::exists()
@@ -121,7 +162,7 @@ final class InvoiceTable
             ->emptyStateActions([
                 Action::make('create_subscription')
                     ->label(__('app.actions.new', ['resource' => __('app.resources.subscriptions.singular')]))
-                    ->url(fn () => route('filament.admin.resources.subscriptions.create'))
+                    ->url(fn () => SubscriptionResource::getUrl('index'))
                     ->icon('heroicon-o-plus')
                     ->hidden(fn () => Subscription::exists()),
             ])

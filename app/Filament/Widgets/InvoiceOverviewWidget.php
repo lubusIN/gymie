@@ -44,6 +44,7 @@ class InvoiceOverviewWidget extends StatsOverviewWidget
                 $totals['total'],
                 $previous['total'] ?? null,
                 'heroicon-o-document-text',
+                polarity: MetricTrend::NEUTRAL,
             ),
             MetricTrend::currencyStat(
                 __('app.summaries.paid'),
@@ -51,6 +52,7 @@ class InvoiceOverviewWidget extends StatsOverviewWidget
                 $previous['paid'] ?? null,
                 'heroicon-o-banknotes',
                 'success',
+                polarity: MetricTrend::HIGHER_IS_BETTER,
             ),
             MetricTrend::currencyStat(
                 __('app.summaries.outstanding'),
@@ -58,6 +60,7 @@ class InvoiceOverviewWidget extends StatsOverviewWidget
                 $previous['outstanding'] ?? null,
                 'heroicon-o-clock',
                 'warning',
+                polarity: MetricTrend::LOWER_IS_BETTER,
             ),
             MetricTrend::currencyStat(
                 Status::Overdue->getLabel(),
@@ -65,6 +68,7 @@ class InvoiceOverviewWidget extends StatsOverviewWidget
                 $previous['overdue'] ?? null,
                 'heroicon-o-exclamation-triangle',
                 'danger',
+                polarity: MetricTrend::LOWER_IS_BETTER,
             ),
         ];
     }

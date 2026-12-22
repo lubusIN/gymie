@@ -10,6 +10,7 @@ use App\Support\Filament\MetricTrend;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
+use Livewire\Attributes\On;
 
 /**
  * Expense status totals for the expense workspace.
@@ -18,6 +19,9 @@ class ExpenseOverviewWidget extends StatsOverviewWidget
 {
     use AuthorizesFinancialWidget;
     use InteractsWithPageFilters;
+
+    #[On('expenses-changed')]
+    public function refreshExpenses(): void {}
 
     protected static function financialModels(): array
     {
@@ -51,6 +55,7 @@ class ExpenseOverviewWidget extends StatsOverviewWidget
                 $totals['total'],
                 $previous['total'] ?? null,
                 'heroicon-o-banknotes',
+                polarity: MetricTrend::LOWER_IS_BETTER,
             ),
             MetricTrend::currencyStat(
                 __('app.widgets.paid_expenses'),
@@ -58,6 +63,7 @@ class ExpenseOverviewWidget extends StatsOverviewWidget
                 $previous['paid'] ?? null,
                 'heroicon-o-check-circle',
                 'success',
+                polarity: MetricTrend::NEUTRAL,
             ),
             MetricTrend::currencyStat(
                 __('app.widgets.pending_expenses'),
@@ -65,6 +71,7 @@ class ExpenseOverviewWidget extends StatsOverviewWidget
                 $previous['pending'] ?? null,
                 'heroicon-o-clock',
                 'warning',
+                polarity: MetricTrend::LOWER_IS_BETTER,
             ),
             MetricTrend::currencyStat(
                 __('app.widgets.overdue_expenses'),
@@ -72,6 +79,7 @@ class ExpenseOverviewWidget extends StatsOverviewWidget
                 $previous['overdue'] ?? null,
                 'heroicon-o-exclamation-triangle',
                 'danger',
+                polarity: MetricTrend::LOWER_IS_BETTER,
             ),
         ];
     }

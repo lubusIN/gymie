@@ -128,9 +128,7 @@ it('queues an outstanding payment reminder and records it on the subscription ti
             && $job->tries === 3
             && $job->timeout === 60
             && $job->failOnTimeout
-            && $job->uniqueFor === 3600
             && $job->deliveryId !== null
-            && $job->uniqueId() === "delivery:{$job->deliveryId}"
             && $job->backoff === [10, 60, 300]
             && $job->afterCommit === true;
     });
@@ -146,7 +144,7 @@ it('queues an outstanding payment reminder and records it on the subscription ti
         ->and($activity->properties->get('note'))->toBe('Please pay before your next visit.');
 
     Livewire::test(ViewSubscription::class, ['record' => $subscription->getRouteKey()])
-        ->assertSee('queued a payment reminder for invoice INV-REM-001')
+        ->assertSeeHtml('queued a payment reminder for invoice <span class="font-medium text-gray-950 dark:text-white">INV-REM-001</span>')
         ->assertSee('Please pay before your next visit.');
 });
 

@@ -47,17 +47,15 @@
         }
 
         :root {
-            --ink: #0b1220;
-            --darkgreen: #021f1e;
-            --green: #10b981;
-            --green-2: #0ea371;
-            --table-x: 8px;
-
-            --text: #111827;
-            --muted: #6b7280;
-            --line: #e5e7eb;
-            --bg: #ffffff;
-            --soft: #f9fafb;
+            --header-bg: #103735;
+            --accent: #0D5C5E;
+            --text: #101828;
+            --label: #344054;
+            --muted: #475467;
+            --line: #E4E7EC;
+            --divider: #D0D5DD;
+            --soft: #F8FAFC;
+            --bg: #FFFFFF;
         }
 
         * {
@@ -65,223 +63,321 @@
         }
 
         body {
-            font-family: Inter, sans-serif;
+            font-family: Inter, 'DejaVu Sans', sans-serif;
+            font-size: 11pt;
+            line-height: 1.45;
             color: var(--text);
             background: var(--bg);
         }
 
         .shell {
             width: 100%;
-            border-radius: 0;
         }
 
         .header {
-            background: var(--darkgreen);
-            color: #fff;
-            padding: 26px 28px;
+            background: var(--header-bg);
+            color: #FFFFFF;
+            padding: 14pt 26pt;
         }
 
-        .brand {
-            font-size: 30px;
-            font-weight: 800;
-            letter-spacing: 0.5px;
-            margin: 0;
+        .header-table {
+            width: 100%;
+            border-collapse: collapse;
         }
 
-        .brand-accent {
-            color: var(--green);
-        }
-
-        .subtext {
-            margin: 2px 0 0 0;
-            font-size: 13px;
-            color: #90a1b9;
+        .header-left {
+            vertical-align: middle;
         }
 
         .header-right {
             text-align: right;
-            vertical-align: top;
+            vertical-align: middle;
+            white-space: nowrap;
+        }
+
+        .invoice-title {
+            margin: 0;
+            font-size: 20pt;
+            font-weight: 700;
+            line-height: 1.15;
+            color: #FFFFFF;
+        }
+
+        .invoice-meta {
+            display: inline-block;
+            vertical-align: middle;
+            font-size: 10pt;
+            font-weight: 500;
+            color: #D0D5DD;
+            margin-right: 8pt;
         }
 
         .badge {
             display: inline-block;
-            padding: 5px 12px;
+            vertical-align: middle;
+            padding: 3pt 9pt;
             border-radius: 999px;
-            font-size: 11px;
-            font-weight: 800;
-            letter-spacing: 0.8px;
-            text-transform: uppercase;
-            border: 1px solid rgba(255, 255, 255, 0.14);
+            font-size: 9pt;
+            font-weight: 600;
+            border: 1px solid rgba(255, 255, 255, 0.22);
         }
 
         .badge-paid {
-            background: rgba(16, 185, 129, 0.18);
-            color: #34d399;
-            border-color: rgba(52, 211, 153, 0.35);
+            background: rgba(16, 185, 129, 0.22);
+            color: #A7F3D0;
+            border-color: rgba(110, 231, 183, 0.4);
         }
 
         .badge-overdue {
-            background: rgba(245, 158, 11, 0.18);
-            color: #fbbf24;
-            border-color: rgba(251, 191, 36, 0.35);
+            background: rgba(245, 158, 11, 0.22);
+            color: #FDE68A;
+            border-color: rgba(252, 211, 77, 0.4);
         }
 
         .badge-muted {
-            background: rgba(148, 163, 184, 0.12);
-            color: #cbd5e1;
-            border-color: rgba(148, 163, 184, 0.25);
-        }
-
-        .invoice-meta {
-            margin-top: 10px;
-            font-size: 13px;
-            font-weight: 600;
-            color: #90a1b9;
+            background: rgba(255, 255, 255, 0.12);
+            color: #E2E8F0;
+            border-color: rgba(226, 232, 240, 0.28);
         }
 
         .accent-line {
-            height: 4px;
-            background: var(--green);
+            height: 3pt;
+            background: var(--accent);
         }
 
         .section {
-            padding: 22px 28px;
-            padding-bottom: 88px;
+            padding: 20pt 26pt 56pt 26pt;
+        }
+
+        .billing-table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+
+        .billing-col-left {
+            width: 50%;
+            vertical-align: top;
+            text-align: left;
+            padding-right: 16pt;
+        }
+
+        .billing-col-right {
+            width: 50%;
+            vertical-align: top;
+            text-align: right;
+            padding-left: 16pt;
+        }
+
+        .brand-logo {
+            display: block;
+            max-height: 30pt;
+            max-width: 140pt;
+            margin-bottom: 5pt;
         }
 
         .label {
-            font-size: 12px;
-            font-weight: 700;
-            letter-spacing: 1px;
-            text-transform: uppercase;
-            color: #9ca3af;
-            margin: 0 0 10px 0;
+            font-size: 10pt;
+            font-weight: 500;
+            color: var(--label);
+            margin: 0 0 5pt 0;
         }
 
         .value-title {
-            font-size: 18px;
-            font-weight: 700;
+            font-size: 12pt;
+            font-weight: 500;
+            line-height: 1.35;
+            color: var(--text);
             margin: 0;
         }
 
         .value-line {
-            margin-top: 2px;
-            font-size: 13px;
-            font-weight: 500;
-            color: #6a7282;
-            line-height: 1.4;
+            margin-top: 3pt;
+            font-size: 10pt;
+            font-weight: 400;
+            color: var(--muted);
+            line-height: 1.45;
+            word-wrap: break-word;
         }
 
-        .divider {
-            border-top: 1px solid var(--line);
-            margin: 18px 0;
+        .details-table {
+            width: 100%;
+            margin-top: 30pt;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+
+        .details-col {
+            width: 33.33%;
+            vertical-align: top;
+            text-align: left;
+            padding-right: 12pt;
+        }
+
+        .details-col-center {
+            width: 33.33%;
+            vertical-align: top;
+            text-align: center;
+            padding: 0 8pt;
+        }
+
+        .details-col-right {
+            width: 33.34%;
+            vertical-align: top;
+            text-align: right;
+            padding-left: 12pt;
+        }
+
+        .meta-value {
+            font-size: 11pt;
+            font-weight: 500;
+            line-height: 1.35;
+            color: var(--text);
+            margin: 0;
         }
 
         .items {
             width: 100%;
-            margin-top: 60px;
+            margin-top: 18pt;
             border-collapse: collapse;
+        }
+
+        .items thead {
+            display: table-header-group;
+        }
+
+        .items tr {
+            page-break-inside: avoid;
         }
 
         .items th,
         .items td {
-            border-bottom: 1px solid var(--line);
-            padding: 14px var(--table-x);
+            padding: 10pt 12pt;
             text-align: left;
             vertical-align: top;
-            font-size: 12.5px;
         }
 
         .items th {
-            color: #9ca3af;
-            font-weight: 800;
-            letter-spacing: 1px;
-            text-transform: uppercase;
-            background: transparent;
+            padding: 8pt 12pt;
+            background: #F0F4F4;
+            color: var(--label);
+            font-size: 10pt;
+            font-weight: 500;
+        }
+
+        .items td {
+            border-bottom: 1px solid var(--line);
+            font-size: 11pt;
+            color: var(--text);
         }
 
         .right {
-            text-align: right;
+            text-align: right !important;
         }
 
         .money {
-            font-family: DejaVu Sans, Inter, sans-serif;
+            font-family: 'DejaVu Sans', Inter, sans-serif;
+            white-space: nowrap;
         }
 
         .desc-title {
-            font-size: 15px;
-            font-weight: 700;
+            font-size: 11pt;
+            font-weight: 500;
+            color: var(--text);
             margin: 0;
         }
 
         .desc-sub {
-            margin-top: 6px;
-            font-size: 12.5px;
+            margin-top: 3pt;
+            font-size: 10pt;
             color: var(--muted);
+            line-height: 1.45;
+        }
+
+        .item-amount {
+            font-size: 11pt;
+            font-weight: 500;
+            color: var(--text);
+            white-space: nowrap;
         }
 
         .totals {
-            width: 250px;
+            width: 52%;
+            margin-top: 18pt;
             margin-left: auto;
             border-collapse: collapse;
-            margin-top: 18px;
-            table-layout: fixed;
+            page-break-inside: avoid;
         }
 
         .totals td {
-            padding: 8px var(--table-x);
-            font-size: 14px;
-            font-weight: 700;
-            color: #4a5565;
+            padding: 4pt 12pt 4pt 0;
+            font-size: 11pt;
+            font-weight: 400;
+            color: var(--muted);
         }
 
         .totals .strong {
-            color: #4a5565;
-            font-weight: 800;
+            color: var(--text);
+            font-weight: 500;
+        }
+
+        .totals .spacer-row td {
+            padding: 3pt 0;
+            font-size: 0;
+            line-height: 0;
         }
 
         .totals .total-row td {
-            padding-top: 0px;
-            font-size: 18px;
-            font-weight: 800;
+            border-top: 1px solid var(--divider);
+            padding: 8pt 12pt 0 0;
+            font-size: 11pt;
+            font-weight: 600;
             color: var(--text);
+            vertical-align: middle;
         }
 
         .totals .total-row .amount {
-            color: var(--green-2);
-        }
-
-        .callout {
-            margin-top: 18px;
-            border-left: 4px solid rgba(16, 185, 129, 0.45);
-            background: rgba(16, 185, 129, 0.08);
-            padding: 14px 16px;
-            border-radius: 4px;
-        }
-
-        .callout-title {
-            font-size: 14px;
+            font-size: 16pt;
             font-weight: 700;
-            text-transform: capitalize;
-            color: var(--green-2);
-            margin: 0 0 0px 0;
+            line-height: 1.2;
+            color: var(--accent);
         }
 
-        .callout-body {
+        .notes-section {
+            background: #F5F7F7;
+            padding: 12pt;
+            page-break-inside: avoid;
+        }
+
+        .notes-heading {
+            margin: 0 0 4pt 0;
+            font-size: 10pt;
+            font-weight: 500;
+            color: var(--label);
+        }
+
+        .notes-body {
             margin: 0;
+            font-size: 10pt;
+            font-weight: 400;
+            color: var(--muted);
+            line-height: 1.45;
+            word-wrap: break-word;
+        }
+
+        .notes-label {
+            font-weight: 500;
             color: var(--text);
-            font-size: 12.5px;
-            line-height: 1.4;
         }
 
         .footer {
-            background: #064e3b;
-            color: #d1fae5;
+            background: var(--soft);
+            color: var(--muted);
+            border-top: 1px solid var(--line);
             text-align: center;
-            padding: 16px 18px;
-            font-size: 10.5px;
-            letter-spacing: 3px;
-            text-transform: uppercase;
+            padding: 9pt 26pt;
+            font-size: 10pt;
+            letter-spacing: normal;
             position: fixed;
             left: 0;
             right: 0;
@@ -294,58 +390,49 @@
     @php
     $gymName = (string) data_get($settings, 'general.gym_name', 'Gymie');
     $gymAddress = (string) data_get($settings, 'general.address', '');
+    $gymRegion = collect([
+        data_get($settings, 'general.city'),
+        data_get($settings, 'general.state'),
+        data_get($settings, 'general.zip'),
+        data_get($settings, 'general.country'),
+    ])->filter(fn ($part): bool => filled($part))->implode(', ');
     $gymEmail = (string) data_get($settings, 'general.gym_email', '');
     $gymContact = (string) data_get($settings, 'general.gym_contact', '');
     $nameType = (string) data_get($settings, 'invoice.name_type', 'gym_name');
 
+    $memberRegion = collect([
+        $member?->city,
+        $member?->state,
+        $member?->pincode,
+        $member?->country,
+    ])->filter(fn ($part): bool => filled($part))->implode(', ');
+
     $status = $invoice->status?->value ?? (string) $invoice->status;
     $statusLabel = $invoice->getDisplayStatusLabel();
     $statusBadgeClass = match ($status) {
-    'paid' => 'badge-paid',
-    'overdue' => 'badge-overdue',
-    default => 'badge-muted',
+        'paid' => 'badge-paid',
+        'overdue' => 'badge-overdue',
+        default => 'badge-muted',
     };
 
     $gross = max((float) ($invoice->subscription_fee ?? 0), 0);
     $paidAmount = (float) ($invoice->paid_amount ?? 0);
     $dueAmount = (float) ($invoice->due_amount ?? 0);
 
-    $gymDomain = preg_replace('/\\s+/', '', strtolower($gymName));
+    $gymDomain = preg_replace('/\s+/', '', strtolower($gymName));
     $gymDomain = preg_replace('/[^a-z0-9]+/', '', (string) $gymDomain);
     @endphp
 
     <div class="shell">
         <div class="header">
-            <table style="width: 100%; border-collapse: collapse;">
+            <table class="header-table">
                 <tr>
-                    <td style="vertical-align: top;">
-                        <p class="brand">
-                            @if ($nameType === 'gym_name')
-                            {{ strtoupper($gymName) }}
-                            @else
-                            <span>{{ strtoupper($gymName) }}</span>
-                            @endif
-                        </p>
-                        @if (filled($gymAddress))
-                        <p class="subtext">{{ $gymAddress }}</p>
-                        @endif
-                        @if (filled($gymEmail) || filled($gymContact))
-                        <p class="subtext">
-                            @if (filled($gymEmail))
-                            {{ $gymEmail }}
-                            @endif
-                            @if (filled($gymEmail) && filled($gymContact))
-                            |
-                            @endif
-                            @if (filled($gymContact))
-                            {{ $gymContact }}
-                            @endif
-                        </p>
-                        @endif
+                    <td class="header-left">
+                        <p class="invoice-title">{{ __('app.resources.invoices.singular') }}</p>
                     </td>
                     <td class="header-right">
+                        <span class="invoice-meta">#{{ $invoice->number }}</span>
                         <span class="badge {{ $statusBadgeClass }}">{{ $statusLabel }}</span>
-                        <div class="invoice-meta">{{ __('app.invoices.pdf.invoice_number', ['number' => $invoice->number]) }}</div>
                     </td>
                 </tr>
             </table>
@@ -354,36 +441,73 @@
         <div class="accent-line"></div>
 
         <div class="section">
-            <table style="width: 100%; border-collapse: collapse;">
+            <table class="billing-table">
                 <tr>
-                    <td style="width: 60%; vertical-align: top; padding-right: 18px;">
-                        <p class="label">{{ __('app.invoices.pdf.member_details') }}</p>
-                        <p class="value-title">{{ $member?->name ?? '-' }}</p>
+                    <td class="billing-col-left">
+                        <p class="label">{{ __('app.invoices.pdf.billed_by') }}</p>
+                        @if ($nameType === 'gym_logo' && filled($logo_data_uri))
+                            <img src="{{ $logo_data_uri }}" alt="{{ $gymName }}" class="brand-logo">
+                        @endif
+                        <p class="value-title">{{ $gymName }}</p>
                         <div class="value-line">
-                            @if (filled($member?->code))
-                            <div>{{ __('app.fields.id') }}: {{ $member->code }}</div>
+                            @if (filled($gymAddress))
+                                <div>{{ $gymAddress }}</div>
                             @endif
-                            @if (filled($member?->email))
-                            <div>{{ $member->email }}</div>
+                            @if (filled($gymRegion))
+                                <div>{{ $gymRegion }}</div>
                             @endif
-                            @if (filled($member?->contact))
-                            <div>{{ $member->contact }}</div>
+                            @if (filled($gymEmail))
+                                <div>{{ $gymEmail }}</div>
+                            @endif
+                            @if (filled($gymContact))
+                                <div>{{ $gymContact }}</div>
                             @endif
                         </div>
                     </td>
-	                    <td style="width: 40%; vertical-align: top; text-align: right;">
-	                        <p class="label">{{ __('app.invoices.pdf.billing_cycle') }}</p>
-	                        <p class="value-title">
-	                            {{ optional($invoice->date)->translatedFormat('F d, Y') }}
-	                        </p>
-	                        <div class="value-line">
-	                            @if ($subscription)
-	                            <div class="muted">
-	                                {{ optional($subscription->start_date)->translatedFormat('d M Y') }} - {{ optional($subscription->end_date)->translatedFormat('d M Y') }}
-	                            </div>
-	                            @endif
-	                        </div>
-	                    </td>
+                    <td class="billing-col-right">
+                        <p class="label">{{ __('app.invoices.pdf.billed_to') }}</p>
+                        <p class="value-title">{{ $member?->name ?? '-' }}</p>
+                        <div class="value-line">
+                            @if (filled($member?->code))
+                                <div>{{ __('app.fields.id') }}: {{ $member->code }}</div>
+                            @endif
+                            @if (filled($member?->email))
+                                <div>{{ $member->email }}</div>
+                            @endif
+                            @if (filled($member?->contact))
+                                <div>{{ $member->contact }}</div>
+                            @endif
+                            @if (filled($member?->address))
+                                <div>{{ $member->address }}</div>
+                            @endif
+                            @if (filled($memberRegion))
+                                <div>{{ $memberRegion }}</div>
+                            @endif
+                        </div>
+                    </td>
+                </tr>
+            </table>
+
+            <table class="details-table">
+                <tr>
+                    <td class="details-col">
+                        <p class="label">{{ __('app.invoices.pdf.invoice_date') }}</p>
+                        <p class="meta-value">{{ optional($invoice->date)->translatedFormat('d M Y') ?? __('app.placeholders.na') }}</p>
+                    </td>
+                    <td class="details-col-center">
+                        <p class="label">{{ __('app.fields.due_date') }}</p>
+                        <p class="meta-value">{{ optional($invoice->due_date)->translatedFormat('d M Y') ?? __('app.placeholders.na') }}</p>
+                    </td>
+                    <td class="details-col-right">
+                        <p class="label">{{ __('app.invoices.pdf.membership_period') }}</p>
+                        <p class="meta-value">
+                            @if ($subscription)
+                                {{ optional($subscription->start_date)->translatedFormat('d M Y') }} – {{ optional($subscription->end_date)->translatedFormat('d M Y') }}
+                            @else
+                                {{ __('app.placeholders.na') }}
+                            @endif
+                        </p>
+                    </td>
                 </tr>
             </table>
 
@@ -391,7 +515,7 @@
                 <thead>
                     <tr>
                         <th>{{ __('app.fields.plan') }}</th>
-                        <th class="right" style="width: 0px;">{{ __('app.fields.amount') }}</th>
+                        <th class="right" style="width: 120pt;">{{ __('app.fields.amount') }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -399,59 +523,46 @@
                         <td>
                             <p class="desc-title">{{ $plan?->name ?? __('app.invoices.pdf.membership') }}</p>
                             @if (filled($plan?->description))
-                            <div class="desc-sub">{{ $plan->description }}</div>
+                                <div class="desc-sub">{{ $plan->description }}</div>
                             @elseif ($subscription)
-                            <div class="desc-sub">{{ __('app.invoices.pdf.membership_description') }}</div>
+                                <div class="desc-sub">{{ __('app.invoices.pdf.membership_description') }}</div>
                             @endif
                         </td>
-                        <td class="right" style="font-size: 16px; font-weight: 800; text-align: right;"><span class="money">{{ $invoice->formatAmount($gross) }}</span></td>
+                        <td class="right item-amount"><span class="money">{{ $invoice->formatAmount($gross) }}</span></td>
                     </tr>
                 </tbody>
             </table>
 
-            @if (filled($invoice->discount_note))
-            <div class="callout" aria-label="Discount note">
-                <p class="callout-title">{{ __('app.fields.discount_note') }}</p>
-                <p class="callout-body">{{ $invoice->discount_note }}</p>
-            </div>
-            @endif
-
             <table class="totals" aria-label="Invoice totals">
-                <colgroup>
-                    <col>
-                    <col style="width: 140px;">
-                </colgroup>
                 <tbody>
                     <tr>
                         <td>{{ __('app.invoices.pdf.subtotal') }}</td>
                         <td class="right strong"><span class="money">{{ $invoice->formatAmount($gross) }}</span></td>
                     </tr>
                     @if ((float) ($invoice->discount_amount ?? 0) > 0)
-                    <tr>
-                        <td>{{ __('app.fields.discount') }}</td>
-                        <td class="right strong">-<span class="money">{{ $invoice->formatAmount($invoice->discount_amount) }}</span></td>
-                    </tr>
+                        <tr>
+                            <td>{{ __('app.fields.discount') }}</td>
+                            <td class="right strong">-<span class="money">{{ $invoice->formatAmount($invoice->discount_amount) }}</span></td>
+                        </tr>
                     @endif
                     @if ($invoice->tax_rate !== null || (float) $invoice->tax > 0)
-                    <tr>
-                        <td>{{ $invoice->taxLabel() }}</td>
-                        <td class="right strong"><span class="money">{{ $invoice->formatAmount($invoice->tax) }}</span></td>
-                    </tr>
+                        <tr>
+                            <td>{{ $invoice->taxLabel() }}</td>
+                            <td class="right strong"><span class="money">{{ $invoice->formatAmount($invoice->tax) }}</span></td>
+                        </tr>
                     @endif
                     <tr>
                         <td>{{ __('app.fields.total') }}</td>
                         <td class="right strong"><span class="money">{{ $invoice->formatAmount($invoice->total_amount) }}</span></td>
                     </tr>
                     @if ($paidAmount > 0 && $dueAmount > 0)
-                    <tr>
-                        <td>{{ __('app.fields.paid') }}</td>
-                        <td class="right strong"><span class="money">{{ $invoice->formatAmount($paidAmount) }}</span></td>
-                    </tr>
+                        <tr>
+                            <td>{{ __('app.invoices.pdf.amount_paid') }}</td>
+                            <td class="right strong"><span class="money">{{ $invoice->formatAmount($paidAmount) }}</span></td>
+                        </tr>
                     @endif
-                    <tr>
-                        <td colspan="2">
-                            <div style="background-color: var(--green); height: 2px; margin-left: 10px; margin-right: 10px; width: 100%;"></div>
-                        </td>
+                    <tr class="spacer-row">
+                        <td colspan="2"></td>
                     </tr>
                     <tr class="total-row">
                         <td>
@@ -463,6 +574,16 @@
                     </tr>
                 </tbody>
             </table>
+
+            @if (filled($invoice->discount_note))
+                <div class="notes-section" aria-label="{{ __('app.invoices.pdf.notes') }}" style="margin-top: {{ $notes_margin_top ?? 18 }}pt;">
+                    <p class="notes-heading">{{ __('app.invoices.pdf.notes') }}</p>
+                    <p class="notes-body">
+                        <span class="notes-label">{{ __('app.fields.discount') }}:</span>
+                        {{ $invoice->discount_note }}
+                    </p>
+                </div>
+            @endif
         </div>
 
         <div class="footer">

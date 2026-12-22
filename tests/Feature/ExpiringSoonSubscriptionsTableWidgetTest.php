@@ -5,10 +5,12 @@ use App\Helpers\Helpers;
 use App\Models\Member;
 use App\Models\Plan;
 use App\Models\Subscription;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
 
 uses(RefreshDatabase::class);
 
@@ -205,4 +207,85 @@ it('shows only the top 5 expired memberships on the dashboard widget', function 
         ->loadTable()
         ->assertCanSeeTableRecords($expected)
         ->assertCanNotSeeTableRecords([$excluded]);
+});
+
+it('renders compact two-column rows with integer calendar-date expiry labels in workspace timezone', function (): void {
+    config()->set('app.timezone', 'UTC');
+    Helpers::setTestSettingsOverride([
+        'general' => [
+            'timezone' => 'Asia/Kolkata',
+            'currency' => 'INR',
+        ],
+        'subscriptions' => [
+            'expiring_days' => 7,
+        ],
+    ]);
+
+    try {
+        CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-16 14:30:00', 'Asia/Kolkata'));
+
+        $member = Member::factory()->create(['name' => 'Aarav Sharma', 'code' => 'GYM-101']);
+        $plan = Plan::factory()->create(['name' => 'Gold Monthly', 'code' => 'PLN-999']);
+
+        $today = Subscription::factory()->create([
+            'member_id' => $member->id,
+            'plan_id' => $plan->id,
+            'start_date' => '2026-11-16',
+            'end_date' => '2026-12-16',
+        ]);
+        $tomorrow = Subscription::factory()->create([
+            'member_id' => $member->id,
+            'plan_id' => $plan->id,
+            'start_date' => '2026-11-17',
+            'end_date' => '2026-12-17',
+        ]);
+        $twoDaysLeft = Subscription::factory()->create([
+            'member_id' => $member->id,
+            'plan_id' => $plan->id,
+            'start_date' => '2026-11-18',
+            'end_date' => '2026-12-18',
+        ]);
+        $twoDaysAgo = Subscription::factory()->create([
+            'member_id' => $member->id,
+            'plan_id' => $plan->id,
+            'start_date' => '2026-11-14',
+            'end_date' => '2026-12-14',
+        ]);
+
+        Livewire::test(MembershipOverviewSubscriptionsTableWidget::class)
+            ->loadTable()
+            ->assertCanSeeTableRecords([$today, $tomorrow, $twoDaysLeft])
+            ->assertSee('Aarav Sharma')
+            ->assertSee('GYM-101 · Gold Monthly')
+            ->assertDontSee('PLN-999')
+            ->assertSee('Expires today')
+            ->assertSee('Tomorrow')
+            ->assertSee('2 days left')
+            ->assertSee('16 Dec 2026')
+            ->assertSee('17 Dec 2026')
+            ->assertSee('18 Dec 2026')
+            ->assertDontSee(__('app.actions.view_subscriptions'));
+
+        $authorizedUser = User::factory()->create();
+        $authorizedUser->givePermissionTo(Permission::findOrCreate('ViewAny:Subscription', 'web'));
+        $this->actingAs($authorizedUser);
+
+        Livewire::test(MembershipOverviewSubscriptionsTableWidget::class)
+            ->loadTable()
+            ->assertSee(__('app.actions.view_subscriptions'))
+            ->assertSee('tab=expiring');
+
+        Livewire::test(MembershipOverviewSubscriptionsTableWidget::class, [
+            'activeTab' => 'expired',
+        ])
+            ->loadTable()
+            ->assertCanSeeTableRecords([$twoDaysAgo])
+            ->assertSee('2 days ago')
+            ->assertSee('14 Dec 2026')
+            ->assertSee(__('app.actions.view_subscriptions'))
+            ->assertSee('tab=expired');
+    } finally {
+        CarbonImmutable::setTestNow();
+        Helpers::setTestSettingsOverride(null);
+    }
 });

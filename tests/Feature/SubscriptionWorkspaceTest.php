@@ -14,7 +14,6 @@ use App\Models\User;
 use App\Services\Invoices\InvoiceTransactionService;
 use App\Services\Subscriptions\SubscriptionRenewalService;
 use Carbon\Carbon;
-use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Tables\Columns\TextColumn;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -90,11 +89,11 @@ it('shows membership urgency and outstanding billing in the subscription workspa
         ->assertSchemaComponentExists('subscription_sections.activity_tab')
         ->assertSchemaComponentDoesNotExist('subscription_sections.invoice_tab')
         ->assertActionDoesNotExist('view_invoice')
-        ->assertActionExists('delete', fn (Action $action): bool => $action->isIconButton())
+        ->assertActionExists('delete')
         ->assertSee('Taylor Member')
         ->assertSee('Monthly')
         ->assertSee('01 Sep 2026 – 28 Oct 2026')
-        ->assertSee('30 Days Left')
+        ->assertSee('30 days left')
         ->assertSee('INV-100');
 
     $invoiceTable = Livewire::test(InvoicesRelationManager::class, [
@@ -104,9 +103,14 @@ it('shows membership urgency and outstanding billing in the subscription workspa
 
     $invoiceTable
         ->assertCanSeeTableRecords([$invoice])
-        ->assertTableColumnHidden('id')
-        ->assertTableColumnHidden('subscription.member.name')
-        ->assertTableColumnVisible('discount_amount');
+        ->assertTableColumnExists('number')
+        ->assertTableColumnExists('date')
+        ->assertTableColumnExists('due_date')
+        ->assertTableColumnExists('total_amount')
+        ->assertTableColumnExists('due_amount')
+        ->assertTableColumnExists('status')
+        ->assertTableColumnDoesNotExist('id')
+        ->assertTableColumnDoesNotExist('subscription.member.name');
 
     expect($invoiceTable->instance()->getTable()->isSearchable())->toBeFalse()
         ->and($invoiceTable->instance()->getTable()->getFilters())->toBe([])
@@ -258,12 +262,12 @@ it('records membership and billing events on the subscription timeline', functio
     ]);
 
     Livewire::test(ViewSubscription::class, ['record' => $subscription->getRouteKey()])
-        ->assertSee('added a Monthly subscription')
-        ->assertSee('created invoice INV-ACTIVITY')
+        ->assertSeeHtml('added a <span class="font-medium text-gray-950 dark:text-white">Monthly</span> subscription')
+        ->assertSeeHtml('created invoice <span class="font-medium text-gray-950 dark:text-white">INV-ACTIVITY</span>')
         ->assertSee('recorded a payment')
         ->assertSee('recorded a refund')
         ->assertSee('Front desk payment.')
         ->assertSee('Membership cancelled.')
-        ->assertSee('set invoice GY-89090 status to Issued')
+        ->assertSeeHtml('set invoice <span class="font-medium text-gray-950 dark:text-white">GY-89090</span> status to <span class="font-medium text-gray-950 dark:text-white">Issued</span>')
         ->assertDontSee('from N/A to Issued');
 });

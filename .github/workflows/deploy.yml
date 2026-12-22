@@ -11,6 +11,11 @@ on:
         required: true
         default: '3.x'
         type: string
+      deploy_platform:
+        description: 'Trigger platform deploy'
+        required: false
+        default: true
+        type: boolean
 
 concurrency:
   group: deploy-server
@@ -107,3 +112,29 @@ jobs:
             ee shell "${SITE_NAME}" --skip-tty --command='php .github/verify-database-utc.php'
 
             echo "✨ Deployment of branch '${TARGET_BRANCH}' completed successfully!"
+
+  trigger-platform-deploy:
+    name: Trigger Platform Deploy
+    needs: deploy
+    if: github.event_name == 'push' || inputs.deploy_platform
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Dispatch core-updated to lubusIN/gymie-platform
+        env:
+          GH_TOKEN: ${{ secrets.PLATFORM_DEPLOY_TOKEN }}
+          TARGET_BRANCH: ${{ github.event.inputs.branch || github.ref_name }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "❌ Error: PLATFORM_DEPLOY_TOKEN secret is not configured!"
+            exit 1
+          fi
+
+          gh api \
+            --method POST \
+            -H "Accept: application/vnd.github+json" \
+            /repos/lubusIN/gymie-platform/dispatches \
+            -f event_type="core-updated" \
+            -f "client_payload[ref]=${{ github.sha }}" \
+            -f "client_payload[branch]=${TARGET_BRANCH}"

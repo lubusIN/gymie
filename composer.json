@@ -14,7 +14,7 @@
         "bezhansalleh/filament-shield": "^4.0",
         "filament/filament": "^5.12.1",
         "flowframe/laravel-trend": "^0.5.0",
-        "laravel/framework": "^13.43",
+        "laravel/framework": "^13.47.0",
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^3.0",
         "nnjeim/world": "^1.1",

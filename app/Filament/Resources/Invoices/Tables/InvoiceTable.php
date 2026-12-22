@@ -14,6 +14,7 @@ use Filament\Actions\Action;
 use Filament\Support\Enums\FontWeight;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\HtmlString;
@@ -36,6 +37,8 @@ final class InvoiceTable
                 TextColumn::make('number')
                     ->label(__('app.fields.invoice_number'))
                     ->weight(FontWeight::Medium)
+                    ->description(fn (Invoice $record): ?string => $record->trashed() ? __('app.status.deleted') : null)
+                    ->color(fn (Invoice $record): ?string => $record->trashed() ? 'danger' : null)
                     ->searchable(),
                 TableUi::identityColumn(
                     'subscription.member.name',
@@ -129,6 +132,9 @@ final class InvoiceTable
                     prefix: Helpers::getCurrencySymbol(),
                     formatValue: fn (int|float $value): string => Helpers::formatCurrency((float) $value),
                 ),
+                TrashedFilter::make()
+                    ->visible(fn (): bool => (auth()->user()?->can('restoreAny', Invoice::class) ?? false)
+                        || (auth()->user()?->can('forceDeleteAny', Invoice::class) ?? false)),
             ])
             ->emptyStateIcon(
                 ! Subscription::exists()

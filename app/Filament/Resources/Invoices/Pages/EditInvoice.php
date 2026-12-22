@@ -19,7 +19,7 @@ class EditInvoice extends EditRecord
     {
         parent::authorizeAccess();
 
-        abort_if($this->getRecord()->status !== Status::Issued, 403);
+        abort_if($this->getRecord()->trashed() || $this->getRecord()->status !== Status::Issued, 403);
     }
 
     public function getTitle(): string

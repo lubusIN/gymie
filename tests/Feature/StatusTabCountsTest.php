@@ -129,7 +129,7 @@ it('scopes StaffLeave tab counts to the current user when ViewAny:StaffLeave is 
         ->and($managerTabs[Status::Approved->value]->getBadge())->toBe('2');
 });
 
-it('preserves soft-deleted invoice inclusion in ListInvoices All tab count', function (): void {
+it('excludes soft-deleted invoices from ListInvoices All and status tab counts by default', function (): void {
     Role::findOrCreate('super_admin', 'web');
     $this->actingAs(User::factory()->create()->assignRole('super_admin'));
 
@@ -142,14 +142,14 @@ it('preserves soft-deleted invoice inclusion in ListInvoices All tab count', fun
     $trashed = Invoice::factory()->create([
         'subscription_fee' => 1000,
         'discount_amount' => 0,
-        'paid_amount' => 1000,
+        'paid_amount' => 0,
         'due_date' => now()->addDays(7)->toDateString(),
     ]);
     $trashed->delete();
 
     $tabs = (new ListInvoices)->getTabs();
 
-    expect($tabs['all']->getBadge())->toBe('2')
+    expect($tabs['all']->getBadge())->toBe('1')
         ->and($tabs[Status::Issued->value]->getBadge())->toBe('1')
         ->and($tabs[Status::Paid->value]->getBadge())->toBe('0');
 });

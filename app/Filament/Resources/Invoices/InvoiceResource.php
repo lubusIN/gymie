@@ -10,6 +10,7 @@ use App\Filament\Resources\Invoices\Schemas\InvoiceInfolist;
 use App\Filament\Resources\Invoices\Tables\InvoiceTable;
 use App\Models\Invoice;
 use App\Support\Filament\StatusBadge;
+use Closure;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
@@ -121,14 +122,36 @@ class InvoiceResource extends Resource
         ];
     }
 
+    public static function resolveRecordRouteBinding(int|string $key, ?Closure $modifyQuery = null): ?Model
+    {
+        $user = auth()->user();
+        $canViewTrashed = $user !== null
+            && ($user->can('restoreAny', Invoice::class) || $user->can('forceDeleteAny', Invoice::class));
+
+        $query = parent::getEloquentQuery();
+
+        if ($canViewTrashed) {
+            $query->withoutGlobalScopes([SoftDeletingScope::class]);
+        }
+
+        if ($modifyQuery !== null) {
+            $query = $modifyQuery($query) ?? $query;
+        }
+
+        $record = $query->whereKey($key)->first();
+
+        if ($record instanceof Invoice && $record->trashed() && ! ($user?->can('restore', $record) || $user?->can('forceDelete', $record))) {
+            return null;
+        }
+
+        return $record;
+    }
+
     /**
      * @return Builder<Invoice>
      */
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()
-            ->withoutGlobalScopes([
-                SoftDeletingScope::class,
-            ]);
+        return parent::getEloquentQuery();
     }
 }

@@ -16,6 +16,9 @@ use App\Support\Data;
 use App\Support\Filament\StatusAction;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\ForceDeleteAction;
+use Filament\Actions\RestoreAction;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
@@ -43,14 +46,16 @@ final class InvoiceTableActions
                 self::sendPaymentReminderAction()->color('gray'),
                 self::emailInvoiceAction()
                     ->color('gray')
-                    ->visible(fn (Invoice $record): bool => $record->status === Status::Paid
+                    ->visible(fn (Invoice $record): bool => ! $record->trashed()
+                        && $record->status === Status::Paid
                         && (auth()->user()?->can('update', $record) ?? false)),
                 self::emailReceiptAction()->color('gray'),
             ])->dropdown(false),
             ActionGroup::make([
                 self::emailInvoiceAction('email_invoice_unpaid')
                     ->color('gray')
-                    ->visible(fn (Invoice $record): bool => $record->status !== Status::Paid
+                    ->visible(fn (Invoice $record): bool => ! $record->trashed()
+                        && $record->status !== Status::Paid
                         && ! in_array($record->status, [Status::Refund, Status::Cancelled], true)
                         && (auth()->user()?->can('update', $record) ?? false)),
                 self::previewInvoiceAction()->color('gray'),
@@ -60,6 +65,9 @@ final class InvoiceTableActions
                 self::editInvoiceAction(),
                 self::refundAction()->color('warning'),
                 self::cancelInvoiceAction()->color('danger'),
+                RestoreAction::make()->color('gray'),
+                DeleteAction::make()->color('danger'),
+                ForceDeleteAction::make()->color('danger'),
             ])->dropdown(false),
         ])
             ->icon(Heroicon::OutlinedEllipsisVertical)
@@ -113,6 +121,9 @@ final class InvoiceTableActions
                 self::editInvoiceAction(),
                 self::refundAction()->color('warning'),
                 self::cancelInvoiceAction()->color('danger'),
+                RestoreAction::make()->color('gray'),
+                DeleteAction::make()->color('danger'),
+                ForceDeleteAction::make()->color('danger'),
             ])->dropdown(false),
         ];
     }
@@ -142,14 +153,20 @@ final class InvoiceTableActions
             })
             ->schema(InvoiceForm::editSchema())
             ->action(function (Action $action, Invoice $record, array $data, ?Component $livewire = null): void {
+                if (! Invoice::query()->whereKey($record->getKey())->exists()) {
+                    $action->halt();
+                }
+
                 $record->update($data);
                 $record->refresh();
                 $livewire?->dispatch('invoices-changed');
                 $action->success();
             })
             ->successNotificationTitle(__('filament-actions::edit.single.notifications.saved.title'))
-            ->authorize(fn (Invoice $record): bool => (auth()->user()?->can('update', $record) ?? false) && $record->status === Status::Issued)
-            ->hidden(fn (Invoice $record): bool => $record->status !== Status::Issued);
+            ->authorize(fn (Invoice $record): bool => ! $record->trashed()
+                && (auth()->user()?->can('update', $record) ?? false)
+                && $record->status === Status::Issued)
+            ->hidden(fn (Invoice $record): bool => $record->trashed() || $record->status !== Status::Issued);
     }
 
     private static function addPaymentAction(): Action
@@ -158,7 +175,7 @@ final class InvoiceTableActions
             ->label(__('app.actions.add_payment'))
             ->color('info')
             ->icon('heroicon-o-banknotes')
-            ->authorize(fn (Invoice $record): bool => auth()->user()?->can('update', $record) ?? false)
+            ->authorize(fn (Invoice $record): bool => ! $record->trashed() && (auth()->user()?->can('update', $record) ?? false))
             ->modalWidth(Width::Medium)
             ->schema([
                 Hidden::make('submission_key')
@@ -228,7 +245,8 @@ final class InvoiceTableActions
                     ]))
                     ->send();
             })
-            ->visible(fn (Invoice $record): bool => in_array($record->status?->value, ['issued', 'overdue', 'partial'], true)
+            ->visible(fn (Invoice $record): bool => ! $record->trashed()
+                && in_array($record->status?->value, ['issued', 'overdue', 'partial'], true)
                 && (float) $record->due_amount > 0);
     }
 
@@ -238,7 +256,7 @@ final class InvoiceTableActions
             ->label(__('app.actions.refund'))
             ->color('warning')
             ->icon('heroicon-o-arrow-path')
-            ->authorize(fn (Invoice $record): bool => auth()->user()?->can('update', $record) ?? false)
+            ->authorize(fn (Invoice $record): bool => ! $record->trashed() && (auth()->user()?->can('update', $record) ?? false))
             ->modalWidth(Width::Medium)
             ->schema([
                 TextEntry::make('refund_amount')
@@ -280,7 +298,8 @@ final class InvoiceTableActions
                     ->body(__('app.notifications.invoice_refunded_body', ['number' => $record->number]))
                     ->send();
             })
-            ->visible(fn (Invoice $record): bool => (float) $record->paid_amount > 0
+            ->visible(fn (Invoice $record): bool => ! $record->trashed()
+                && (float) $record->paid_amount > 0
                 && ! in_array($record->status?->value, ['refund', 'cancelled'], true));
     }
 
@@ -289,9 +308,9 @@ final class InvoiceTableActions
         return StatusAction::make('cancel_invoice', Status::Cancelled)
             ->label(__('app.actions.cancel'))
             ->color('danger')
-            ->authorize(fn (Invoice $record): bool => auth()->user()?->can('update', $record) ?? false)
-            ->action(function (Invoice $record, InvoiceTransactionService $transactionService, ?Component $livewire = null): void {
-                if (! $transactionService->cancelUnpaid($record)) {
+            ->authorize(fn (Invoice $record): bool => ! $record->trashed() && (auth()->user()?->can('update', $record) ?? false))
+            ->action(function (Action $action, Invoice $record, InvoiceTransactionService $transactionService, ?Component $livewire = null): void {
+                if (! Invoice::query()->whereKey($record->getKey())->exists() || ! $transactionService->cancelUnpaid($record)) {
                     Notification::make()
                         ->title(__('app.notifications.cannot_cancel'))
                         ->danger()
@@ -310,7 +329,8 @@ final class InvoiceTableActions
                     ->body(__('app.notifications.invoice_cancelled_body', ['number' => $record->number]))
                     ->send();
             })
-            ->visible(fn (Invoice $record): bool => ! in_array($record->status?->value, ['cancelled', 'refund'], true)
+            ->visible(fn (Invoice $record): bool => ! $record->trashed()
+                && ! in_array($record->status?->value, ['cancelled', 'refund'], true)
                 && ! $record->transactions()->where('type', 'payment')->exists());
     }
 
@@ -320,7 +340,7 @@ final class InvoiceTableActions
             ->label(__('app.actions.send_payment_reminder'))
             ->icon('heroicon-o-bell-alert')
             ->color('warning')
-            ->authorize(fn (Invoice $record): bool => auth()->user()?->can('update', $record) ?? false)
+            ->authorize(fn (Invoice $record): bool => ! $record->trashed() && (auth()->user()?->can('update', $record) ?? false))
             ->modalHeading(__('app.titles.send_payment_reminder'))
             ->modalDescription(__('app.help.payment_reminder_confirmation'))
             ->modalWidth(Width::Medium)
@@ -389,7 +409,8 @@ final class InvoiceTableActions
                 $emailService,
                 $preferenceService,
             ))
-            ->visible(fn (Invoice $record): bool => (float) ($record->due_amount ?? 0) > 0
+            ->visible(fn (Invoice $record): bool => ! $record->trashed()
+                && (float) ($record->due_amount ?? 0) > 0
                 && in_array($record->status?->value, ['issued', 'partial', 'overdue'], true));
     }
 
@@ -399,7 +420,7 @@ final class InvoiceTableActions
             ->label(__('app.actions.email_invoice'))
             ->icon('heroicon-o-envelope')
             ->color('info')
-            ->authorize(fn (Invoice $record): bool => auth()->user()?->can('update', $record) ?? false)
+            ->authorize(fn (Invoice $record): bool => ! $record->trashed() && (auth()->user()?->can('update', $record) ?? false))
             ->modalWidth(Width::Medium)
             ->modalSubmitActionLabel(__('app.actions.send'))
             ->schema([
@@ -413,7 +434,11 @@ final class InvoiceTableActions
                     ->rows(2)
                     ->placeholder(__('app.placeholders.optional_note')),
             ])
-            ->action(function (Invoice $record, array $data, InvoiceEmailService $emailService): void {
+            ->action(function (Action $action, Invoice $record, array $data, InvoiceEmailService $emailService): void {
+                if (! Invoice::query()->whereKey($record->getKey())->exists()) {
+                    $action->halt();
+                }
+
                 $emailService->queueInvoiceIssuedEmail(
                     invoiceId: Data::int($record->getKey()),
                     toEmail: Data::string($data['to_email'] ?? ''),
@@ -437,7 +462,7 @@ final class InvoiceTableActions
                 $emailService,
                 $preferenceService,
             ))
-            ->visible(fn (Invoice $record): bool => auth()->user()?->can('update', $record) ?? false);
+            ->visible(fn (Invoice $record): bool => ! $record->trashed() && (auth()->user()?->can('update', $record) ?? false));
     }
 
     private static function emailReceiptAction(): Action
@@ -446,7 +471,7 @@ final class InvoiceTableActions
             ->label(__('app.actions.email_receipt'))
             ->icon('heroicon-o-envelope-open')
             ->color('gray')
-            ->authorize(fn (Invoice $record): bool => auth()->user()?->can('update', $record) ?? false)
+            ->authorize(fn (Invoice $record): bool => ! $record->trashed() && (auth()->user()?->can('update', $record) ?? false))
             ->modalWidth(Width::Medium)
             ->modalSubmitActionLabel(__('app.actions.send'))
             ->schema([
@@ -486,7 +511,11 @@ final class InvoiceTableActions
                     ->rows(2)
                     ->placeholder(__('app.placeholders.optional_note')),
             ])
-            ->action(function (Invoice $record, array $data, InvoiceEmailService $emailService): void {
+            ->action(function (Action $action, Invoice $record, array $data, InvoiceEmailService $emailService): void {
+                if (! Invoice::query()->whereKey($record->getKey())->exists()) {
+                    $action->halt();
+                }
+
                 $emailService->queuePaymentReceiptEmail(
                     invoiceId: Data::int($record->getKey()),
                     transactionId: Data::int($data['payment_transaction_id'] ?? null),
@@ -513,7 +542,9 @@ final class InvoiceTableActions
                 $preferenceService,
                 requiresPayment: true,
             ))
-            ->visible(fn (Invoice $record): bool => (auth()->user()?->can('update', $record) ?? false) && (float) ($record->paid_amount ?? 0) > 0);
+            ->visible(fn (Invoice $record): bool => ! $record->trashed()
+                && (auth()->user()?->can('update', $record) ?? false)
+                && (float) ($record->paid_amount ?? 0) > 0);
     }
 
     private static function previewInvoiceAction(): Action

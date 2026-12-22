@@ -14,6 +14,7 @@ use Filament\Actions\Action;
 use Filament\Pages\Dashboard\Concerns\HasFilters;
 use Filament\Schemas\Schema;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ListInvoices extends ListRecordsWithTableTabs
@@ -65,20 +66,35 @@ class ListInvoices extends ListRecordsWithTableTabs
 
     public function getTabs(): array
     {
-        $tabs = TableUi::statusTabs(Invoice::class, [
-            Status::Issued,
-            Status::Partial,
-            Status::Overdue,
-            Status::Paid,
-            Status::Refund,
-            Status::Cancelled,
-        ]);
+        $user = auth()->user();
+        $canViewTrashed = $user !== null
+            && ($user->can('restoreAny', Invoice::class) || $user->can('forceDeleteAny', Invoice::class));
+        $trashedState = $canViewTrashed ? ($this->getTableFilterState('trashed')['value'] ?? null) : null;
 
-        if (isset($tabs['all'])) {
-            $tabs['all']->badge(InvoiceResource::getEloquentQuery()->count());
-        }
+        $applyDeletionScope = static function (Builder $query) use ($trashedState): Builder {
+            if ($trashedState === '1' || $trashedState === true) {
+                return $query->withTrashed();
+            }
 
-        return $tabs;
+            if ($trashedState === '0' || $trashedState === false) {
+                return $query->onlyTrashed();
+            }
+
+            return $query;
+        };
+
+        return TableUi::statusTabs(
+            Invoice::class,
+            [
+                Status::Issued,
+                Status::Partial,
+                Status::Overdue,
+                Status::Paid,
+                Status::Refund,
+                Status::Cancelled,
+            ],
+            scopeBadgeQuery: $applyDeletionScope,
+        );
     }
 
     /** @return array<class-string> */

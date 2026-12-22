@@ -184,6 +184,12 @@ class Invoice extends Model
         );
     }
 
+    public function hasRecordedFinancialActivity(): bool
+    {
+        return (float) ($this->paid_amount ?? 0) > 0
+            || $this->transactions()->exists();
+    }
+
     /**
      * Get the transactions for the invoice.
      *
@@ -248,6 +254,13 @@ class Invoice extends Model
         static::saving(fn (self $invoice) => $invoice->prepareForSaving());
         static::created(fn (self $invoice) => $invoice->recordCreation());
         static::updated(fn (self $invoice) => $invoice->recordUpdate());
+        static::deleting(function (self $invoice): void {
+            if ($invoice->hasRecordedFinancialActivity()) {
+                throw ValidationException::withMessages([
+                    'invoice' => __('app.validation.invoice_has_financial_history'),
+                ]);
+            }
+        });
     }
 
     /** Normalize generated identifiers and financial totals before persistence. */

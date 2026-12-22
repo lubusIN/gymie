@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
-use Illuminate\Foundation\Auth\User as AuthUser;
 use App\Models\Invoice;
 use Illuminate\Auth\Access\HandlesAuthorization;
+use Illuminate\Foundation\Auth\User as AuthUser;
 
 class InvoicePolicy
 {
     use HandlesAuthorization;
-    
+
     public function viewAny(AuthUser $authUser): bool
     {
         return $authUser->can('ViewAny:Invoice');
@@ -34,7 +34,8 @@ class InvoicePolicy
 
     public function delete(AuthUser $authUser, Invoice $invoice): bool
     {
-        return $authUser->can('Delete:Invoice');
+        return $authUser->can('Delete:Invoice')
+            && ! $invoice->hasRecordedFinancialActivity();
     }
 
     public function restore(AuthUser $authUser, Invoice $invoice): bool
@@ -44,7 +45,8 @@ class InvoicePolicy
 
     public function forceDelete(AuthUser $authUser, Invoice $invoice): bool
     {
-        return $authUser->can('ForceDelete:Invoice');
+        return $authUser->can('ForceDelete:Invoice')
+            && ! $invoice->hasRecordedFinancialActivity();
     }
 
     public function forceDeleteAny(AuthUser $authUser): bool
@@ -66,5 +68,4 @@ class InvoicePolicy
     {
         return $authUser->can('Reorder:Invoice');
     }
-
 }

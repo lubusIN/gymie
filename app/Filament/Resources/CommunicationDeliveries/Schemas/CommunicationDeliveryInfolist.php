@@ -3,9 +3,10 @@
 namespace App\Filament\Resources\CommunicationDeliveries\Schemas;
 
 use App\Models\CommunicationDelivery;
+use App\Support\AppConfig;
 use App\Support\Filament\CommunicationRelatedRecord;
-use Filament\Infolists\Components\TextEntry;
-use Filament\Schemas\Components\Section;
+use App\Support\Filament\TableUi;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 
 class CommunicationDeliveryInfolist
@@ -14,53 +15,51 @@ class CommunicationDeliveryInfolist
     {
         return $schema
             ->columns(1)
+            ->gap(false)
             ->components([
-                Section::make(__('app.communication.delivery_details'))
-                    ->columns(3)
-                    ->schema([
-                        TextEntry::make('template.name')->label(__('app.communication.fields.template')),
-                        TextEntry::make('status')
-                            ->label(__('app.fields.status'))
-                            ->badge(),
-                        TextEntry::make('channel')
-                            ->label(__('app.communication.fields.channel'))
-                            ->badge(),
-                        TextEntry::make('is_test')
-                            ->label(__('app.communication.fields.delivery_type'))
-                            ->state(__('app.communication.test_delivery'))
-                            ->badge()
-                            ->color('info')
-                            ->visible(fn (CommunicationDelivery $record): bool => $record->is_test),
-                        TextEntry::make('recipient')
-                            ->label(__('app.communication.fields.recipient'))
-                            ->copyable(),
-                        TextEntry::make('actor.name')
-                            ->label(__('app.communication.fields.actor'))
-                            ->placeholder(__('app.placeholders.system')),
-                        TextEntry::make('related')
-                            ->label(__('app.communication.fields.related'))
-                            ->state(fn (CommunicationDelivery $record): string => CommunicationRelatedRecord::label($record))
-                            ->url(fn (CommunicationDelivery $record): ?string => CommunicationRelatedRecord::url($record)),
-                        TextEntry::make('subject')
-                            ->label(__('app.communication.fields.subject'))
-                            ->placeholder(__('app.placeholders.na'))
-                            ->columnSpanFull(),
-                        TextEntry::make('queued_at')
-                            ->label(__('app.communication.fields.queued_at'))
-                            ->dateTime('d M Y, h:i A'),
-                        TextEntry::make('sent_at')
-                            ->label(__('app.communication.fields.sent_at'))
-                            ->dateTime('d M Y, h:i A')
-                            ->placeholder(__('app.placeholders.na')),
-                        TextEntry::make('failed_at')
-                            ->label(__('app.communication.fields.failed_at'))
-                            ->dateTime('d M Y, h:i A')
-                            ->placeholder(__('app.placeholders.na')),
-                        TextEntry::make('failure_reason')
-                            ->label(__('app.communication.fields.failure_reason'))
-                            ->placeholder(__('app.placeholders.na'))
-                            ->columnSpanFull(),
-                    ]),
+                View::make('filament.communication.delivery-view-modal')
+                    ->viewData(function (CommunicationDelivery $record): array {
+                        $timezone = AppConfig::timezone();
+                        $timestamps = [];
+
+                        if ($record->queued_at !== null) {
+                            $timestamps[] = [
+                                'label' => __('app.communication.fields.queued_at'),
+                                'value' => (string) TableUi::calendarDate($record->queued_at, 'd M Y, h:i A', $timezone, showIcon: false),
+                            ];
+                        }
+
+                        if ($record->sent_at !== null) {
+                            $timestamps[] = [
+                                'label' => __('app.communication.fields.sent_at'),
+                                'value' => (string) TableUi::calendarDate($record->sent_at, 'd M Y, h:i A', $timezone, showIcon: false),
+                            ];
+                        }
+
+                        if ($record->failed_at !== null) {
+                            $timestamps[] = [
+                                'label' => __('app.communication.fields.failed_at'),
+                                'value' => (string) TableUi::calendarDate($record->failed_at, 'd M Y, h:i A', $timezone, showIcon: false),
+                            ];
+                        }
+
+                        return [
+                            'recipient' => filled($record->recipient) ? (string) $record->recipient : '—',
+                            'sentBy' => filled($record->actor?->name) ? (string) $record->actor->name : __('app.placeholders.system'),
+                            'deliveryType' => $record->is_test
+                                ? __('app.communication.test_delivery')
+                                : __('app.communication.delivery_types.standard'),
+                            'relatedLabel' => $record->related !== null
+                                ? CommunicationRelatedRecord::label($record)
+                                : '—',
+                            'relatedUrl' => CommunicationRelatedRecord::url($record),
+                            'subject' => filled($record->subject) ? (string) $record->subject : null,
+                            'failureReason' => filled($record->failure_reason) ? (string) $record->failure_reason : null,
+                            'isStaleQueued' => $record->isStaleQueued(),
+                            'timestamps' => $timestamps,
+                        ];
+                    })
+                    ->columnSpanFull(),
             ]);
     }
 }

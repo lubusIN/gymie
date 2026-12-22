@@ -21,6 +21,7 @@ use App\Services\Communication\RetryCommunicationDelivery;
 use App\Services\Email\InvoiceEmailSender;
 use App\Services\Email\InvoiceEmailService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
@@ -283,6 +284,120 @@ it('records a skipped reminder when no balance remains', function (): void {
         ->and($delivery->failure_reason)->toBe('Invoice no longer has an outstanding balance.');
 
     Mail::assertNothingSent();
+});
+
+it('keeps deliveries queued during automatic retries and marks failed only on terminal failure', function (): void {
+    Mail::shouldReceive('to')->andThrow(new RuntimeException('Temporary SMTP timeout'));
+    $template = CommunicationTemplate::query()
+        ->where('key', CommunicationTemplateKey::MemberWelcome->value)
+        ->sole();
+    $delivery = CommunicationDelivery::factory()->create([
+        'communication_template_id' => $template->getKey(),
+        'status' => CommunicationDeliveryStatus::Queued,
+        'retry_payload' => [
+            'handler' => CommunicationRetryHandler::Communication->value,
+            'variables' => ['member_name' => 'Taylor'],
+        ],
+    ]);
+
+    expect(fn () => (new SendCommunicationEmail($delivery->getKey()))->handle(app(CommunicationService::class)))
+        ->toThrow(RuntimeException::class, 'Temporary SMTP timeout');
+
+    expect($delivery->refresh()->status)->toBe(CommunicationDeliveryStatus::Queued)
+        ->and($delivery->canBeRetried())->toBeFalse()
+        ->and(fn () => app(RetryCommunicationDelivery::class)->handle($delivery))
+        ->toThrow(ValidationException::class);
+
+    (new SendCommunicationEmail($delivery->getKey()))->failed(new RuntimeException('Temporary SMTP timeout'));
+
+    expect($delivery->refresh())
+        ->status->toBe(CommunicationDeliveryStatus::Failed)
+        ->failure_reason->toBe('Temporary SMTP timeout');
+});
+
+it('prevents duplicate execution, lock contention, and stale failure overwrites', function (): void {
+    Mail::fake();
+    $template = CommunicationTemplate::query()
+        ->where('key', CommunicationTemplateKey::MemberWelcome->value)
+        ->sole();
+    $delivery = CommunicationDelivery::factory()->create([
+        'communication_template_id' => $template->getKey(),
+        'status' => CommunicationDeliveryStatus::Queued,
+        'retry_payload' => [
+            'handler' => CommunicationRetryHandler::Communication->value,
+            'variables' => ['member_name' => 'Taylor'],
+        ],
+    ]);
+
+    $lock = Cache::lock("communication-delivery-send:{$delivery->getKey()}", 120);
+    expect($lock->get())->toBeTrue();
+
+    try {
+        app(CommunicationService::class)->send($delivery->getKey());
+        Mail::assertNothingSent();
+        expect($delivery->refresh()->status)->toBe(CommunicationDeliveryStatus::Queued);
+    } finally {
+        $lock->release();
+    }
+
+    app(CommunicationService::class)->send($delivery->getKey());
+    app(CommunicationService::class)->send($delivery->getKey());
+
+    Mail::assertSent(CommunicationMail::class, 1);
+    expect($delivery->refresh()->status)->toBe(CommunicationDeliveryStatus::Sent);
+
+    (new SendCommunicationEmail($delivery->getKey(), 1))->failed(new RuntimeException('Stale job failure'));
+
+    expect($delivery->refresh()->status)->toBe(CommunicationDeliveryStatus::Sent);
+});
+
+it('increments attempt_version on manual retry and rejects stale attempt versions', function (): void {
+    Mail::fake();
+    Queue::fake([SendCommunicationEmail::class]);
+    config([
+        'mail.default' => 'smtp',
+        'mail.from.address' => 'notifications@gymie.test',
+    ]);
+
+    $template = CommunicationTemplate::query()
+        ->where('key', CommunicationTemplateKey::MemberWelcome->value)
+        ->sole();
+
+    $delivery = CommunicationDelivery::factory()->create([
+        'communication_template_id' => $template->getKey(),
+        'status' => CommunicationDeliveryStatus::Failed,
+        'attempt_version' => 1,
+        'failed_at' => now(),
+        'retry_payload' => [
+            'handler' => CommunicationRetryHandler::Communication->value,
+            'variables' => ['member_name' => 'Taylor'],
+        ],
+    ]);
+
+    app(RetryCommunicationDelivery::class)->handle($delivery);
+
+    expect($delivery->refresh())
+        ->status->toBe(CommunicationDeliveryStatus::Queued)
+        ->attempt_version->toBe(2);
+
+    // Older job (attempt_version = 1) and legacy serialized job (attempt_version = null) must not send or fail.
+    (new SendCommunicationEmail($delivery->getKey(), 1))->handle(app(CommunicationService::class));
+    (new SendCommunicationEmail($delivery->getKey(), null))->handle(app(CommunicationService::class));
+    (new SendCommunicationEmail($delivery->getKey(), 1))->failed(new RuntimeException('Delayed v1 failure'));
+    (new SendCommunicationEmail($delivery->getKey(), null))->failed(new RuntimeException('Legacy failure'));
+
+    Mail::assertNothingSent();
+    expect($delivery->refresh())
+        ->status->toBe(CommunicationDeliveryStatus::Queued)
+        ->attempt_version->toBe(2);
+
+    // Matching attempt_version = 2 delivers once.
+    (new SendCommunicationEmail($delivery->getKey(), 2))->handle(app(CommunicationService::class));
+
+    Mail::assertSent(CommunicationMail::class, 1);
+    expect($delivery->refresh())
+        ->status->toBe(CommunicationDeliveryStatus::Sent)
+        ->attempt_version->toBe(2);
 });
 
 /** @return array{Invoice, Member} */

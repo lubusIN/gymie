@@ -1,10 +1,12 @@
 <?php
 
+use App\Enums\CommunicationDeliveryStatus;
 use App\Enums\CommunicationTemplateKey;
 use App\Enums\Status;
 use App\Filament\Resources\CommunicationTemplates\Pages\ListCommunicationTemplates;
 use App\Helpers\Helpers;
 use App\Jobs\SendCommunicationEmail;
+use App\Mail\CommunicationMail;
 use App\Models\CommunicationAutomation;
 use App\Models\CommunicationDelivery;
 use App\Models\CommunicationTemplate;
@@ -15,6 +17,7 @@ use App\Models\Plan;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\Communication\CommunicationAutomationService;
+use App\Services\Communication\CommunicationService;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -258,4 +261,41 @@ it('queues renewal confirmations and expiration notices when enabled', function 
     ]);
 
     Queue::assertPushed(SendCommunicationEmail::class, 2);
+});
+
+it('renders and delivers enquiry follow-up emails end-to-end with standardized dates', function (): void {
+    Mail::fake();
+
+    $event = CommunicationTemplateKey::EnquiryFollowUp;
+    CommunicationAutomation::query()->create([
+        'event' => $event,
+        'communication_template_id' => CommunicationTemplate::query()->where('key', $event->value)->value('id'),
+        'is_enabled' => true,
+    ]);
+
+    $owner = User::factory()->create(['name' => 'Sam Staff']);
+    $enquiry = Enquiry::factory()->create([
+        'name' => 'Alex Morgan',
+        'email' => 'alex@example.com',
+        'interested_in' => ['Strength training'],
+        'user_id' => $owner->getKey(),
+    ]);
+
+    $followUp = FollowUp::factory()->create([
+        'enquiry_id' => $enquiry->getKey(),
+        'method' => 'email',
+        'schedule_date' => '2026-12-25',
+    ]);
+
+    $delivery = CommunicationDelivery::query()->sole();
+    app(CommunicationService::class)->send((int) $delivery->getKey());
+
+    expect($delivery->refresh()->status)->toBe(CommunicationDeliveryStatus::Sent);
+
+    Mail::assertSent(CommunicationMail::class, function (CommunicationMail $mail) use ($followUp): bool {
+        return $mail->hasTo('alex@example.com')
+            && str_contains($mail->messageBody, 'Alex Morgan')
+            && str_contains($mail->messageBody, 'Strength training')
+            && $followUp->schedule_date?->format('d M Y') === '25 Dec 2026';
+    });
 });

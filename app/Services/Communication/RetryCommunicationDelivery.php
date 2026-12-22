@@ -41,9 +41,12 @@ final class RetryCommunicationDelivery
 
             ['handler' => $handler, 'payload' => $payload] = $this->validatedPayload($lockedDelivery);
 
+            $nextAttemptVersion = ((int) ($lockedDelivery->attempt_version ?: 1)) + 1;
+
             $lockedDelivery->update([
                 'subject' => null,
                 'status' => CommunicationDeliveryStatus::Queued,
+                'attempt_version' => $nextAttemptVersion,
                 'queued_at' => now(),
                 'sent_at' => null,
                 'failed_at' => null,
@@ -117,11 +120,13 @@ final class RetryCommunicationDelivery
         array $payload,
     ): void {
         $deliveryId = (int) $delivery->getKey();
+        $attemptVersion = (int) ($delivery->attempt_version ?: 1);
         $actorId = $delivery->actor_id;
 
         match ($handler) {
             CommunicationRetryHandler::Communication => SendCommunicationEmail::dispatch(
                 deliveryId: $deliveryId,
+                attemptVersion: $attemptVersion,
             )->afterCommit(),
             CommunicationRetryHandler::InvoiceIssued => SendInvoiceIssuedEmail::dispatch(
                 invoiceId: (int) $payload['invoice_id'],
@@ -129,6 +134,7 @@ final class RetryCommunicationDelivery
                 note: $payload['note'] ?? null,
                 actorId: $actorId,
                 deliveryId: $deliveryId,
+                attemptVersion: $attemptVersion,
             )->afterCommit(),
             CommunicationRetryHandler::PaymentReminder => SendInvoicePaymentReminderEmail::dispatch(
                 invoiceId: (int) $payload['invoice_id'],
@@ -136,6 +142,7 @@ final class RetryCommunicationDelivery
                 note: $payload['note'] ?? null,
                 actorId: $actorId,
                 deliveryId: $deliveryId,
+                attemptVersion: $attemptVersion,
             )->afterCommit(),
             CommunicationRetryHandler::PaymentReceipt => SendInvoicePaymentReceiptEmail::dispatch(
                 invoiceId: (int) $payload['invoice_id'],
@@ -144,6 +151,7 @@ final class RetryCommunicationDelivery
                 note: $payload['note'] ?? null,
                 actorId: $actorId,
                 deliveryId: $deliveryId,
+                attemptVersion: $attemptVersion,
             )->afterCommit(),
         };
     }

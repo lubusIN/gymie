@@ -51,6 +51,7 @@ final class InvoiceEmailService
             note: $note,
             actorId: $actorId,
             deliveryId: $delivery->getKey(),
+            attemptVersion: (int) ($delivery->attempt_version ?: 1),
         )->afterCommit();
     }
 
@@ -108,6 +109,7 @@ final class InvoiceEmailService
             note: $note,
             actorId: $actorId,
             deliveryId: $delivery->getKey(),
+            attemptVersion: (int) ($delivery->attempt_version ?: 1),
         )->afterCommit();
     }
 
@@ -140,6 +142,7 @@ final class InvoiceEmailService
             note: $note,
             actorId: $actorId,
             deliveryId: $delivery->getKey(),
+            attemptVersion: (int) ($delivery->attempt_version ?: 1),
         )->afterCommit();
     }
 

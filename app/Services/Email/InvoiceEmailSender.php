@@ -19,7 +19,6 @@ use App\Support\Invoices\InvoiceDocument;
 use App\Support\Invoices\InvoicePdfRenderer;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
-use Throwable;
 
 /** Deliver invoice messages and record their final outcome. */
 final class InvoiceEmailSender
@@ -33,7 +32,7 @@ final class InvoiceEmailSender
     ) {}
 
     /** Send an "invoice issued" email with its PDF attached. */
-    public function sendInvoiceIssuedEmail(int $invoiceId, string $toEmail, ?string $note = null, ?int $deliveryId = null): void
+    public function sendInvoiceIssuedEmail(int $invoiceId, string $toEmail, ?string $note = null, ?int $deliveryId = null, ?int $attemptVersion = null): void
     {
         $this->sendInvoiceDocumentEmail(
             invoiceId: $invoiceId,
@@ -41,11 +40,12 @@ final class InvoiceEmailSender
             note: $note,
             templateKey: CommunicationTemplateKey::InvoiceIssued,
             deliveryId: $deliveryId,
+            attemptVersion: $attemptVersion,
         );
     }
 
     /** Send a payment reminder with the latest invoice PDF attached. */
-    public function sendPaymentReminderEmail(int $invoiceId, string $toEmail, ?string $note = null, ?int $deliveryId = null): void
+    public function sendPaymentReminderEmail(int $invoiceId, string $toEmail, ?string $note = null, ?int $deliveryId = null, ?int $attemptVersion = null): void
     {
         $this->sendInvoiceDocumentEmail(
             invoiceId: $invoiceId,
@@ -53,6 +53,7 @@ final class InvoiceEmailSender
             note: $note,
             templateKey: CommunicationTemplateKey::PaymentReminder,
             deliveryId: $deliveryId,
+            attemptVersion: $attemptVersion,
         );
     }
 
@@ -63,6 +64,7 @@ final class InvoiceEmailSender
         string $toEmail,
         ?string $note = null,
         ?int $deliveryId = null,
+        ?int $attemptVersion = null,
     ): void {
         $invoice = InvoiceDocument::loadForRendering(Invoice::query()->findOrFail($invoiceId));
         $delivery = $this->resolveDelivery(
@@ -76,6 +78,7 @@ final class InvoiceEmailSender
                 'invoice_transaction_id' => $transactionId,
                 'note' => $note,
             ],
+            $attemptVersion,
         );
 
         if ($delivery === null) {
@@ -83,28 +86,30 @@ final class InvoiceEmailSender
         }
 
         $deliveryId = (int) $delivery->getKey();
-        $transaction = InvoiceTransaction::query()
-            ->whereKey($transactionId)
-            ->where('invoice_id', $invoice->getKey())
-            ->firstOrFail();
-        $memberName = $this->memberName($invoice);
+        $effectiveAttemptVersion = $deliveryId === null ? null : ($attemptVersion ?? (int) ($delivery->attempt_version ?: 1));
 
-        if (! $this->isValidRecipientEmail($toEmail, [
-            'invoice_id' => $invoiceId,
-            'invoice_transaction_id' => $transactionId,
-        ])) {
-            $this->deliveryTracker->skipped($deliveryId, 'Recipient email is invalid.');
+        $this->deliveryTracker->withQueuedDeliveryLock($deliveryId, function (CommunicationDelivery $lockedDelivery) use ($invoice, $invoiceId, $transactionId, $toEmail, $note, $deliveryId, $effectiveAttemptVersion): void {
+            $transaction = InvoiceTransaction::query()
+                ->whereKey($transactionId)
+                ->where('invoice_id', $invoice->getKey())
+                ->firstOrFail();
+            $memberName = $this->memberName($invoice);
 
-            return;
-        }
+            if (! $this->isValidRecipientEmail($toEmail, [
+                'invoice_id' => $invoiceId,
+                'invoice_transaction_id' => $transactionId,
+            ])) {
+                $this->deliveryTracker->skipped($deliveryId, 'Recipient email is invalid.', $effectiveAttemptVersion);
 
-        $settings = $this->emailContext->settings();
+                return;
+            }
 
-        try {
-            $this->emailContext->withLocale($settings, function () use ($settings, $invoice, $transaction, $toEmail, $note, $memberName, $delivery, $deliveryId): void {
+            $settings = $this->emailContext->settings();
+
+            $this->emailContext->withLocale($settings, function () use ($settings, $invoice, $transaction, $toEmail, $note, $memberName, $lockedDelivery, $deliveryId, $effectiveAttemptVersion): void {
                 $gym = $this->emailContext->identity($settings);
                 $rendered = $this->templateRenderer->render(
-                    $delivery->template,
+                    $lockedDelivery->template,
                     [
                         ...$this->invoiceTemplateVariables($invoice, $gym['name'], $memberName),
                         'payment_amount' => $invoice->formatAmount($transaction->amount),
@@ -125,13 +130,9 @@ final class InvoiceEmailSender
                     pdfBytes: $this->renderer->render($invoice),
                 ));
 
-                $this->deliveryTracker->sent($deliveryId, $rendered['subject']);
+                $this->deliveryTracker->sent($deliveryId, $rendered['subject'], $effectiveAttemptVersion);
             });
-        } catch (Throwable $exception) {
-            $this->deliveryTracker->failed($deliveryId, $exception);
-
-            throw $exception;
-        }
+        }, $effectiveAttemptVersion);
     }
 
     /** Send an invoice document email using the requested message purpose. */
@@ -141,6 +142,7 @@ final class InvoiceEmailSender
         ?string $note,
         CommunicationTemplateKey $templateKey,
         ?int $deliveryId = null,
+        ?int $attemptVersion = null,
     ): void {
         $invoice = InvoiceDocument::loadForRendering(Invoice::query()->findOrFail($invoiceId));
         $delivery = $this->resolveDelivery(
@@ -155,6 +157,7 @@ final class InvoiceEmailSender
                 'invoice_id' => $invoiceId,
                 'note' => $note,
             ],
+            $attemptVersion,
         );
 
         if ($delivery === null) {
@@ -162,30 +165,32 @@ final class InvoiceEmailSender
         }
 
         $deliveryId = (int) $delivery->getKey();
-        $memberName = $this->memberName($invoice);
+        $effectiveAttemptVersion = $attemptVersion ?? (int) ($delivery->attempt_version ?: 1);
 
-        if ($templateKey === CommunicationTemplateKey::PaymentReminder && ! $this->hasOutstandingBalance($invoice)) {
-            Log::info('Skipping payment reminder email: invoice no longer has an outstanding balance.', [
-                'invoice_id' => $invoiceId,
-            ]);
-            $this->deliveryTracker->skipped($deliveryId, 'Invoice no longer has an outstanding balance.');
+        $this->deliveryTracker->withQueuedDeliveryLock($deliveryId, function (CommunicationDelivery $lockedDelivery) use ($invoice, $invoiceId, $toEmail, $note, $templateKey, $deliveryId, $effectiveAttemptVersion): void {
+            $memberName = $this->memberName($invoice);
 
-            return;
-        }
+            if ($templateKey === CommunicationTemplateKey::PaymentReminder && ! $this->hasOutstandingBalance($invoice)) {
+                Log::info('Skipping payment reminder email: invoice no longer has an outstanding balance.', [
+                    'invoice_id' => $invoiceId,
+                ]);
+                $this->deliveryTracker->skipped($deliveryId, 'Invoice no longer has an outstanding balance.', $effectiveAttemptVersion);
 
-        if (! $this->isValidRecipientEmail($toEmail, ['invoice_id' => $invoiceId])) {
-            $this->deliveryTracker->skipped($deliveryId, 'Recipient email is invalid.');
+                return;
+            }
 
-            return;
-        }
+            if (! $this->isValidRecipientEmail($toEmail, ['invoice_id' => $invoiceId])) {
+                $this->deliveryTracker->skipped($deliveryId, 'Recipient email is invalid.', $effectiveAttemptVersion);
 
-        $settings = $this->emailContext->settings();
+                return;
+            }
 
-        try {
-            $this->emailContext->withLocale($settings, function () use ($settings, $invoice, $toEmail, $note, $memberName, $templateKey, $delivery, $deliveryId): void {
+            $settings = $this->emailContext->settings();
+
+            $this->emailContext->withLocale($settings, function () use ($settings, $invoice, $toEmail, $note, $memberName, $templateKey, $lockedDelivery, $deliveryId, $effectiveAttemptVersion): void {
                 $gym = $this->emailContext->identity($settings);
                 $rendered = $this->templateRenderer->render(
-                    $delivery->template,
+                    $lockedDelivery->template,
                     $this->invoiceTemplateVariables($invoice, $gym['name'], $memberName),
                 );
                 $messageNote = $templateKey === CommunicationTemplateKey::PaymentReminder && blank($note)
@@ -205,13 +210,9 @@ final class InvoiceEmailSender
                     pdfBytes: $this->renderer->render($invoice),
                 ));
 
-                $this->deliveryTracker->sent($deliveryId, $rendered['subject']);
+                $this->deliveryTracker->sent($deliveryId, $rendered['subject'], $effectiveAttemptVersion);
             });
-        } catch (Throwable $exception) {
-            $this->deliveryTracker->failed($deliveryId, $exception);
-
-            throw $exception;
-        }
+        }, $effectiveAttemptVersion);
     }
 
     /** @param array<string, mixed> $retryPayload */
@@ -221,6 +222,7 @@ final class InvoiceEmailSender
         string $toEmail,
         Invoice $invoice,
         array $retryPayload,
+        ?int $attemptVersion = null,
     ): ?CommunicationDelivery {
         $delivery = $deliveryId === null
             ? $this->deliveryTracker->queued(
@@ -232,7 +234,13 @@ final class InvoiceEmailSender
             )
             : CommunicationDelivery::query()->with(['template', 'related'])->find($deliveryId);
 
-        if ($delivery === null || ! $this->canDeliver($delivery)) {
+        if ($delivery === null) {
+            return null;
+        }
+
+        $expectedVersion = $deliveryId === null ? 1 : ($attemptVersion ?? 1);
+
+        if ((int) ($delivery->attempt_version ?: 1) !== $expectedVersion || ! $this->canDeliver($delivery, $expectedVersion)) {
             return null;
         }
 
@@ -242,7 +250,7 @@ final class InvoiceEmailSender
     }
 
     /** Mark a delivery as skipped when it cannot be sent. */
-    private function canDeliver(CommunicationDelivery $delivery): bool
+    private function canDeliver(CommunicationDelivery $delivery, int $attemptVersion): bool
     {
         if ($delivery->status === CommunicationDeliveryStatus::Skipped) {
             return false;
@@ -253,7 +261,7 @@ final class InvoiceEmailSender
         $optOutReason = $this->preferenceService->emailOptOutReason($delivery->related);
 
         if ($delivery->channel === 'email' && $optOutReason !== null) {
-            $this->deliveryTracker->skipped($deliveryId, $optOutReason);
+            $this->deliveryTracker->skipped($deliveryId, $optOutReason, $attemptVersion);
 
             return false;
         }
@@ -262,7 +270,7 @@ final class InvoiceEmailSender
             return true;
         }
 
-        $this->deliveryTracker->skipped($deliveryId, $this->emailContext->unavailableReason());
+        $this->deliveryTracker->skipped($deliveryId, $this->emailContext->unavailableReason(), $attemptVersion);
 
         return false;
     }
@@ -293,7 +301,7 @@ final class InvoiceEmailSender
             'due' => $invoice->formatAmount($invoice->due_amount),
             'gym_name' => $gymName,
             'member_name' => $memberName,
-            'due_date' => $invoice->due_date?->format('M j, Y') ?? '',
+            'due_date' => $invoice->due_date?->format('d M Y') ?? '',
         ];
     }
 

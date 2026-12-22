@@ -2,8 +2,7 @@
 
 namespace App\Filament\Resources\CommunicationTemplates;
 
-use App\Filament\Resources\CommunicationTemplates\Pages\CreateCommunicationTemplate;
-use App\Filament\Resources\CommunicationTemplates\Pages\EditCommunicationTemplate;
+use App\Enums\CommunicationDeliveryStatus;
 use App\Filament\Resources\CommunicationTemplates\Pages\ListCommunicationTemplates;
 use App\Filament\Resources\CommunicationTemplates\Schemas\CommunicationTemplateForm;
 use App\Filament\Resources\CommunicationTemplates\Schemas\CommunicationTemplateInfolist;
@@ -13,6 +12,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 class CommunicationTemplateResource extends Resource
 {
@@ -55,15 +55,32 @@ class CommunicationTemplateResource extends Resource
     {
         return parent::getEloquentQuery()
             ->with(['automations', 'eventConfiguration'])
-            ->withCount('deliveries');
+            ->withCount([
+                'deliveries',
+                'deliveries as sent_count' => fn (Builder $query): Builder => $query
+                    ->where('status', CommunicationDeliveryStatus::Sent->value)
+                    ->where('is_test', false),
+            ]);
+    }
+
+    public static function canDelete(Model $record): bool
+    {
+        return $record instanceof CommunicationTemplate
+            && $record->canBeDeleted()
+            && parent::canDelete($record);
+    }
+
+    public static function canForceDelete(Model $record): bool
+    {
+        return $record instanceof CommunicationTemplate
+            && $record->canBeDeleted()
+            && parent::canForceDelete($record);
     }
 
     public static function getPages(): array
     {
         return [
             'index' => ListCommunicationTemplates::route('/'),
-            'create' => CreateCommunicationTemplate::route('/create'),
-            'edit' => EditCommunicationTemplate::route('/{record}/edit'),
         ];
     }
 }

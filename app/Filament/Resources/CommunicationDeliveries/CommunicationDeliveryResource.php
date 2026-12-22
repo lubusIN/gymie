@@ -10,6 +10,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 class CommunicationDeliveryResource extends Resource
 {
@@ -46,6 +47,28 @@ class CommunicationDeliveryResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()->with(['template', 'actor', 'related']);
+    }
+
+    public static function canDelete(Model $record): bool
+    {
+        return $record instanceof CommunicationDelivery
+            && $record->canBeDeleted()
+            && parent::canDelete($record);
+    }
+
+    public static function canDeleteAny(): bool
+    {
+        return false;
+    }
+
+    public static function canForceDelete(Model $record): bool
+    {
+        return false;
+    }
+
+    public static function canForceDeleteAny(): bool
+    {
+        return false;
     }
 
     public static function getPages(): array

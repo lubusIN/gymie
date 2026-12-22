@@ -61,8 +61,9 @@ class SubscriptionCommunicationObserver
         $member = $subscription->member;
 
         if (! filled($member?->email)) {
-            Log::info('Skipping membership expiry email: member email missing.', [
+            Log::info('Skipping membership communication email: member email missing.', [
                 'subscription_id' => $subscription->getKey(),
+                'event' => $event->value,
             ]);
 
             return;
@@ -75,8 +76,8 @@ class SubscriptionCommunicationObserver
                 'member_name' => $member->name,
                 'member_code' => $member->code,
                 'plan_name' => $subscription->plan?->name ?? '',
-                'start_date' => $subscription->start_date?->format('M j, Y') ?? '',
-                'end_date' => $subscription->end_date?->format('M j, Y') ?? '',
+                'start_date' => $subscription->start_date?->format('d M Y') ?? '',
+                'end_date' => $subscription->end_date?->format('d M Y') ?? '',
             ],
             related: $subscription,
         );

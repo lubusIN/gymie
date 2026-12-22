@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Enums\CommunicationDeliveryStatus;
+use Carbon\CarbonInterface;
 use Database\Factories\CommunicationDeliveryFactory;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,6 +15,9 @@ class CommunicationDelivery extends Model
 {
     /** @use HasFactory<CommunicationDeliveryFactory> */
     use HasFactory;
+
+    /** @var int */
+    public const STALE_QUEUED_MINUTES = 60;
 
     /** @var list<string> */
     protected $fillable = [
@@ -24,6 +29,7 @@ class CommunicationDelivery extends Model
         'recipient',
         'subject',
         'status',
+        'attempt_version',
         'is_test',
         'queued_at',
         'sent_at',
@@ -43,6 +49,40 @@ class CommunicationDelivery extends Model
         return $this->status === CommunicationDeliveryStatus::Failed
             && is_array($this->retry_payload)
             && filled($this->retry_payload['handler'] ?? null);
+    }
+
+    /** Determine whether this delivery has remained queued beyond the stale threshold. */
+    public function isStaleQueued(?CarbonInterface $now = null): bool
+    {
+        if ($this->status !== CommunicationDeliveryStatus::Queued || $this->queued_at === null) {
+            return false;
+        }
+
+        $reference = ($now?->copy() ?? now())->utc()->startOfSecond();
+
+        return $this->queued_at->copy()->utc()->startOfSecond()->lt(
+            $reference->subMinutes(self::STALE_QUEUED_MINUTES),
+        );
+    }
+
+    /** Determine whether this delivery is a completed/terminal test delivery eligible for deletion. */
+    public function canBeDeleted(): bool
+    {
+        return $this->is_test === true
+            && in_array($this->status, [
+                CommunicationDeliveryStatus::Sent,
+                CommunicationDeliveryStatus::Failed,
+                CommunicationDeliveryStatus::Skipped,
+            ], true);
+    }
+
+    protected static function booted(): void
+    {
+        static::deleting(function (CommunicationDelivery $delivery): void {
+            if (! $delivery->canBeDeleted()) {
+                throw new AuthorizationException(__('app.communication.validation.delivery_not_deletable'));
+            }
+        });
     }
 
     /** @return BelongsTo<CommunicationTemplate, $this> */
@@ -72,6 +112,7 @@ class CommunicationDelivery extends Model
     {
         return [
             'status' => CommunicationDeliveryStatus::class,
+            'attempt_version' => 'integer',
             'is_test' => 'boolean',
             'queued_at' => 'datetime',
             'sent_at' => 'datetime',

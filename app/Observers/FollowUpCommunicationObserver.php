@@ -46,7 +46,7 @@ class FollowUpCommunicationObserver
             variables: [
                 'enquiry_name' => $enquiry->name,
                 'interested_in' => implode(', ', $interests),
-                'follow_up_date' => $followUp->schedule_date?->format('M j, Y') ?? '',
+                'follow_up_date' => $followUp->schedule_date?->format('d M Y') ?? '',
                 'lead_owner' => $enquiry->user?->name ?? '',
             ],
             related: $followUp,

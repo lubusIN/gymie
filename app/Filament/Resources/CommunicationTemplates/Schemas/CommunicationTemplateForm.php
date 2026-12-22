@@ -7,9 +7,9 @@ use App\Models\CommunicationTemplate;
 use Filament\Forms\Components\MarkdownEditor;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
-use Filament\Infolists\Components\TextEntry;
-use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 
 class CommunicationTemplateForm
@@ -19,8 +19,7 @@ class CommunicationTemplateForm
         return $schema
             ->columns(1)
             ->components([
-                Section::make(__('app.communication.template_content'))
-                    ->columns(3)
+                Grid::make(['default' => 1, 'sm' => 2])
                     ->schema([
                         TextInput::make('name')
                             ->label(__('app.fields.name'))
@@ -35,15 +34,11 @@ class CommunicationTemplateForm
                             ->live()
                             ->disabled(fn (?CommunicationTemplate $record): bool => self::isEventLocked($record))
                             ->dehydrated(fn (?CommunicationTemplate $record): bool => ! self::isEventLocked($record)),
-                        TextInput::make('channel')
-                            ->label(__('app.communication.fields.channel'))
-                            ->default('email')
-                            ->disabled()
-                            ->dehydrated(),
                         TextInput::make('subject')
                             ->label(__('app.communication.fields.subject'))
                             ->required()
                             ->maxLength(150)
+                            ->extraInputAttributes(['data-template-field' => 'subject'])
                             ->columnSpanFull(),
                         MarkdownEditor::make('body')
                             ->label(__('app.communication.fields.body'))
@@ -56,14 +51,12 @@ class CommunicationTemplateForm
                             ])
                             ->minHeight('14rem')
                             ->maxHeight('28rem')
+                            ->extraFieldWrapperAttributes(['data-template-field' => 'body'])
                             ->columnSpanFull(),
-                        TextEntry::make('available_variables')
-                            ->label(__('app.communication.fields.variables'))
-                            ->state(fn (Get $get): array => collect(self::eventFromState($get('event'))?->variables() ?? [])
-                                ->map(fn (string $variable): string => "{{ {$variable} }}")
-                                ->all())
-                            ->badge()
-                            ->placeholder(__('app.communication.select_event_for_variables'))
+                        View::make('filament.communication.variable-picker')
+                            ->viewData(fn (Get $get): array => [
+                                'variables' => self::eventFromState($get('event'))?->variables() ?? [],
+                            ])
                             ->columnSpanFull(),
                     ]),
             ]);

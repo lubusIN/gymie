@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
-use Illuminate\Foundation\Auth\User as AuthUser;
 use App\Models\CommunicationDelivery;
 use Illuminate\Auth\Access\HandlesAuthorization;
+use Illuminate\Foundation\Auth\User as AuthUser;
 
 class CommunicationDeliveryPolicy
 {
     use HandlesAuthorization;
-    
+
     public function viewAny(AuthUser $authUser): bool
     {
         return $authUser->can('ViewAny:CommunicationDelivery');
@@ -34,7 +34,13 @@ class CommunicationDeliveryPolicy
 
     public function delete(AuthUser $authUser, CommunicationDelivery $communicationDelivery): bool
     {
-        return $authUser->can('Delete:CommunicationDelivery');
+        return $communicationDelivery->canBeDeleted()
+            && $authUser->can('Delete:CommunicationDelivery');
+    }
+
+    public function deleteAny(AuthUser $authUser): bool
+    {
+        return false;
     }
 
     public function restore(AuthUser $authUser, CommunicationDelivery $communicationDelivery): bool
@@ -44,12 +50,12 @@ class CommunicationDeliveryPolicy
 
     public function forceDelete(AuthUser $authUser, CommunicationDelivery $communicationDelivery): bool
     {
-        return $authUser->can('ForceDelete:CommunicationDelivery');
+        return false;
     }
 
     public function forceDeleteAny(AuthUser $authUser): bool
     {
-        return $authUser->can('ForceDeleteAny:CommunicationDelivery');
+        return false;
     }
 
     public function restoreAny(AuthUser $authUser): bool
@@ -66,5 +72,4 @@ class CommunicationDeliveryPolicy
     {
         return $authUser->can('Reorder:CommunicationDelivery');
     }
-
 }

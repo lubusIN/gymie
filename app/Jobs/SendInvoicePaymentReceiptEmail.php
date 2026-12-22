@@ -6,19 +6,17 @@ use App\Services\Communication\CommunicationDeliveryTracker;
 use App\Services\Email\InvoiceEmailSender;
 use App\Support\Invoices\InvoiceDocumentNotRenderable;
 use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 use Throwable;
 
 /**
  * Send the "payment received" receipt email (queued).
  */
-class SendInvoicePaymentReceiptEmail implements ShouldBeUnique, ShouldQueue
+class SendInvoicePaymentReceiptEmail implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
@@ -30,11 +28,6 @@ class SendInvoicePaymentReceiptEmail implements ShouldBeUnique, ShouldQueue
     public int $timeout = 60;
 
     public bool $failOnTimeout = true;
-
-    /**
-     * Prevent the same delivery record from being queued twice during the retry window.
-     */
-    public int $uniqueFor = 3600;
 
     /** @var list<int> */
     public array $backoff = [10, 60, 300];
@@ -49,6 +42,7 @@ class SendInvoicePaymentReceiptEmail implements ShouldBeUnique, ShouldQueue
         public readonly ?string $note = null,
         public readonly ?int $actorId = null,
         public readonly ?int $deliveryId = null,
+        public readonly ?int $attemptVersion = null,
     ) {}
 
     /**
@@ -63,9 +57,10 @@ class SendInvoicePaymentReceiptEmail implements ShouldBeUnique, ShouldQueue
                 toEmail: $this->toEmail,
                 note: $this->note,
                 deliveryId: $this->deliveryId,
+                attemptVersion: $this->attemptVersion,
             );
         } catch (InvoiceDocumentNotRenderable $exception) {
-            app(CommunicationDeliveryTracker::class)->failed($this->deliveryId, $exception);
+            app(CommunicationDeliveryTracker::class)->failed($this->deliveryId, $exception, $this->attemptVersion);
             Log::warning('Skipping payment receipt email: missing required invoice data.', [
                 'invoice_id' => $this->invoiceId,
                 'invoice_transaction_id' => $this->invoiceTransactionId,
@@ -74,21 +69,9 @@ class SendInvoicePaymentReceiptEmail implements ShouldBeUnique, ShouldQueue
         }
     }
 
-    /**
-     * Identify the tracked delivery, with a fallback for untracked jobs.
-     */
-    public function uniqueId(): string
-    {
-        if ($this->deliveryId !== null) {
-            return "delivery:{$this->deliveryId}";
-        }
-
-        return "{$this->invoiceTransactionId}:".Str::lower(trim($this->toEmail));
-    }
-
     public function failed(?Throwable $exception): void
     {
-        app(CommunicationDeliveryTracker::class)->failed($this->deliveryId, $exception);
+        app(CommunicationDeliveryTracker::class)->failed($this->deliveryId, $exception, $this->attemptVersion);
 
         Log::error('Invoice payment receipt email job failed permanently.', [
             'invoice_id' => $this->invoiceId,

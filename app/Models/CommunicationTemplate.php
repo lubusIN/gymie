@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Enums\CommunicationTemplateKey;
 use Database\Factories\CommunicationTemplateFactory;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -100,6 +102,73 @@ class CommunicationTemplate extends Model
     }
 
     /**
+     * Scope templates that are currently selected for their event.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeInUse(Builder $query): Builder
+    {
+        return $query->where(function (Builder $inUseQuery): void {
+            $inUseQuery
+                ->whereHas('automations')
+                ->orWhere(function (Builder $defaultQuery): void {
+                    $defaultQuery
+                        ->whereIn('key', self::systemKeyValues())
+                        ->whereDoesntHave('eventConfiguration');
+                });
+        });
+    }
+
+    /**
+     * Scope templates that are available to be selected for their event.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeAvailable(Builder $query): Builder
+    {
+        return $query
+            ->whereDoesntHave('automations')
+            ->where(function (Builder $availableQuery): void {
+                $availableQuery
+                    ->whereNotIn('key', self::systemKeyValues())
+                    ->orWhereHas('eventConfiguration');
+            });
+    }
+
+    /**
+     * Scope built-in system templates.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeSystem(Builder $query): Builder
+    {
+        return $query->whereIn('key', self::systemKeyValues());
+    }
+
+    /**
+     * Scope custom templates.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeCustom(Builder $query): Builder
+    {
+        return $query->whereNotIn('key', self::systemKeyValues());
+    }
+
+    /** @return list<string> */
+    private static function systemKeyValues(): array
+    {
+        return array_map(
+            fn (CommunicationTemplateKey $key): string => $key->value,
+            CommunicationTemplateKey::cases(),
+        );
+    }
+
+    /**
      * Return the protected system key when this is a built-in template.
      */
     public function systemKey(): ?CommunicationTemplateKey
@@ -130,6 +199,10 @@ class CommunicationTemplate extends Model
             if (blank($template->key)) {
                 $template->key = 'custom_'.Str::lower((string) Str::ulid());
             }
+
+            if (blank($template->channel)) {
+                $template->channel = 'email';
+            }
         });
 
         static::saving(function (CommunicationTemplate $template): void {
@@ -152,7 +225,8 @@ class CommunicationTemplate extends Model
 
             foreach (['subject', 'body'] as $field) {
                 preg_match_all('/\{\{\s*([a-z_]+)\s*\}\}/i', (string) $template->{$field}, $matches);
-                $unsupportedVariables = array_values(array_diff(array_unique($matches[1]), $allowedVariables));
+                $matchedVariables = array_map('strtolower', $matches[1]);
+                $unsupportedVariables = array_values(array_diff(array_unique($matchedVariables), $allowedVariables));
 
                 if ($unsupportedVariables !== []) {
                     throw ValidationException::withMessages([
@@ -165,6 +239,10 @@ class CommunicationTemplate extends Model
         });
 
         static::deleting(function (CommunicationTemplate $template): void {
+            if ($template->isSystem()) {
+                throw new AuthorizationException(__('app.communication.validation.system_template_protected'));
+            }
+
             foreach ($template->automations as $automation) {
                 $defaultTemplateId = self::query()
                     ->where('key', $automation->event->value)

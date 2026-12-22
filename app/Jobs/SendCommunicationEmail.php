@@ -24,6 +24,7 @@ class SendCommunicationEmail implements ShouldQueue
 
     public function __construct(
         public readonly int $deliveryId,
+        public readonly ?int $attemptVersion = null,
     ) {}
 
     /**
@@ -33,13 +34,14 @@ class SendCommunicationEmail implements ShouldQueue
     {
         $service->send(
             deliveryId: $this->deliveryId,
+            attemptVersion: $this->attemptVersion,
         );
     }
 
     /** Record a permanent queue failure without exposing message content. */
     public function failed(?Throwable $exception): void
     {
-        app(CommunicationDeliveryTracker::class)->failed($this->deliveryId, $exception);
+        app(CommunicationDeliveryTracker::class)->failed($this->deliveryId, $exception, $this->attemptVersion);
 
         Log::error('Communication email job failed permanently.', [
             'delivery_id' => $this->deliveryId,

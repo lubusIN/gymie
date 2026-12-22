@@ -11,7 +11,6 @@ use App\Models\CommunicationDelivery;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
-use Throwable;
 
 final class CommunicationService
 {
@@ -59,6 +58,7 @@ final class CommunicationService
 
         SendCommunicationEmail::dispatch(
             deliveryId: (int) $delivery->getKey(),
+            attemptVersion: (int) ($delivery->attempt_version ?: 1),
         )->afterCommit();
 
         return $delivery;
@@ -69,51 +69,40 @@ final class CommunicationService
      *
      * @param  array<string, scalar|null>  $variables
      */
-    public function send(int $deliveryId, array $variables = []): void
+    public function send(int $deliveryId, array $variables = [], ?int $attemptVersion = null): void
     {
-        $delivery = CommunicationDelivery::query()
-            ->with(['template', 'related'])
-            ->find($deliveryId);
+        $this->deliveryTracker->withQueuedDeliveryLock($deliveryId, function (CommunicationDelivery $delivery) use ($deliveryId, $variables, $attemptVersion): void {
+            $optOutReason = $this->preferenceService->emailOptOutReason($delivery->related);
 
-        if (
-            $delivery === null
-            || in_array($delivery->status, [CommunicationDeliveryStatus::Sent, CommunicationDeliveryStatus::Skipped], true)
-        ) {
-            return;
-        }
+            if ($delivery->channel === 'email' && $optOutReason !== null) {
+                $this->deliveryTracker->skipped($deliveryId, $optOutReason, $attemptVersion);
 
-        $optOutReason = $this->preferenceService->emailOptOutReason($delivery->related);
+                return;
+            }
 
-        if ($delivery->channel === 'email' && $optOutReason !== null) {
-            $this->deliveryTracker->skipped($deliveryId, $optOutReason);
+            if ($variables === []) {
+                $storedVariables = data_get($delivery->retry_payload, 'variables', []);
+                $variables = is_array($storedVariables) ? $storedVariables : [];
+            }
 
-            return;
-        }
+            $recipient = $delivery->recipient;
 
-        if ($variables === []) {
-            $storedVariables = data_get($delivery->retry_payload, 'variables', []);
-            $variables = is_array($storedVariables) ? $storedVariables : [];
-        }
+            if (! $this->emailContext->isDeliveryConfigured()) {
+                $this->deliveryTracker->skipped($deliveryId, $this->emailContext->unavailableReason(), $attemptVersion);
 
-        $recipient = $delivery->recipient;
+                return;
+            }
 
-        if (! $this->emailContext->isDeliveryConfigured()) {
-            $this->deliveryTracker->skipped($deliveryId, $this->emailContext->unavailableReason());
+            if (filter_var($recipient, FILTER_VALIDATE_EMAIL) === false) {
+                $this->deliveryTracker->skipped($deliveryId, 'Recipient email is invalid.', $attemptVersion);
+                Log::warning('Skipping communication email: invalid recipient email.', ['delivery_id' => $deliveryId]);
 
-            return;
-        }
+                return;
+            }
 
-        if (filter_var($recipient, FILTER_VALIDATE_EMAIL) === false) {
-            $this->deliveryTracker->skipped($deliveryId, 'Recipient email is invalid.');
-            Log::warning('Skipping communication email: invalid recipient email.', ['delivery_id' => $deliveryId]);
+            $settings = $this->emailContext->settings();
 
-            return;
-        }
-
-        $settings = $this->emailContext->settings();
-
-        try {
-            $this->emailContext->withLocale($settings, function () use ($delivery, $deliveryId, $recipient, $variables, $settings): void {
+            $this->emailContext->withLocale($settings, function () use ($delivery, $deliveryId, $recipient, $variables, $settings, $attemptVersion): void {
                 $identity = $this->emailContext->identity($settings);
                 $rendered = $this->templateRenderer->render($delivery->template, [
                     ...$variables,
@@ -132,12 +121,8 @@ final class CommunicationService
                     gymContact: $identity['contact'],
                 ));
 
-                $this->deliveryTracker->sent($deliveryId, $subject);
+                $this->deliveryTracker->sent($deliveryId, $subject, $attemptVersion);
             });
-        } catch (Throwable $exception) {
-            $this->deliveryTracker->failed($deliveryId, $exception);
-
-            throw $exception;
-        }
+        }, $attemptVersion);
     }
 }

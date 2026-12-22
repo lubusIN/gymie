@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
-use Illuminate\Foundation\Auth\User as AuthUser;
 use App\Models\CommunicationTemplate;
 use Illuminate\Auth\Access\HandlesAuthorization;
+use Illuminate\Foundation\Auth\User as AuthUser;
 
 class CommunicationTemplatePolicy
 {
     use HandlesAuthorization;
-    
+
     public function viewAny(AuthUser $authUser): bool
     {
         return $authUser->can('ViewAny:CommunicationTemplate');
@@ -34,7 +34,8 @@ class CommunicationTemplatePolicy
 
     public function delete(AuthUser $authUser, CommunicationTemplate $communicationTemplate): bool
     {
-        return $authUser->can('Delete:CommunicationTemplate');
+        return $communicationTemplate->canBeDeleted()
+            && $authUser->can('Delete:CommunicationTemplate');
     }
 
     public function restore(AuthUser $authUser, CommunicationTemplate $communicationTemplate): bool
@@ -44,7 +45,8 @@ class CommunicationTemplatePolicy
 
     public function forceDelete(AuthUser $authUser, CommunicationTemplate $communicationTemplate): bool
     {
-        return $authUser->can('ForceDelete:CommunicationTemplate');
+        return $communicationTemplate->canBeDeleted()
+            && $authUser->can('ForceDelete:CommunicationTemplate');
     }
 
     public function forceDeleteAny(AuthUser $authUser): bool
@@ -66,5 +68,4 @@ class CommunicationTemplatePolicy
     {
         return $authUser->can('Reorder:CommunicationTemplate');
     }
-
 }

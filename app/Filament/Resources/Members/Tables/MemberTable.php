@@ -351,6 +351,8 @@ class MemberTable
             ->modalHeading(__('app.actions.add_subscription'))
             ->modalSubmitActionLabel(__('filament-actions::create.single.modal.actions.create.label'))
             ->modalWidth(Width::SixExtraLarge)
+            ->stickyModalHeader()
+            ->stickyModalFooter()
             ->closeModalByClickingAway(false)
             ->authorize(fn (): bool => auth()->user()?->can('create', Subscription::class) ?? false)
             ->visible(function (?Member $record, $livewire): bool {

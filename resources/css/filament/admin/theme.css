@@ -299,17 +299,54 @@ html:has(.fi-sc-actions.fi-sticky) {
 }
 
 .fi-page .fi-sc-actions.fi-sticky {
-    min-height: 4rem;
+    min-height: 5.5rem;
+    padding-bottom: 1.5rem;
 
     & > .fi-ac {
         width: fit-content !important;
         min-width: min(22.5rem, calc(100vw - 3rem));
         max-width: calc(100vw - 3rem);
         inset-inline-end: 1.5rem;
+        bottom: max(1.5rem, env(safe-area-inset-bottom, 1.5rem));
 
-        @apply fixed bottom-6 z-20 mx-0 rounded-xl bg-gray-50/90 px-4 py-3 shadow-md ring-1 ring-gray-950/10 backdrop-blur-sm dark:bg-gray-800/90 dark:ring-white/15;
+        @apply fixed z-20 mx-0 rounded-xl bg-gray-50/90 px-4 py-3 shadow-md ring-1 ring-gray-950/10 backdrop-blur-sm dark:bg-gray-800/90 dark:ring-white/15;
 
         animation: gymie-floating-actions-in 200ms ease-out;
+    }
+}
+
+@media (max-width: 47.999rem), (max-height: 45rem) {
+    .fi-page .fi-sc-actions.fi-sticky {
+        min-height: 0;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+
+        & > .fi-ac {
+            position: static;
+            inset-inline-end: auto;
+            bottom: auto;
+            width: fit-content !important;
+            min-width: min(16rem, 100%);
+            max-width: 100%;
+            margin-inline-start: auto;
+            margin-top: 1.5rem;
+            animation: none;
+        }
+    }
+}
+
+@media (max-width: 63.999rem) {
+    .fi-modal:has(.fi-modal-has-sticky-header.fi-modal-has-sticky-footer) {
+        & .fi-modal-window {
+            max-height: calc(100dvh - 2rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+        }
+
+        & .fi-modal-content {
+            overscroll-behavior: contain;
+        }
+
+        & .fi-modal-footer {
+            padding-bottom: max(1rem, env(safe-area-inset-bottom, 1rem));
+        }
     }
 }
 

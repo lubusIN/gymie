@@ -365,6 +365,8 @@ final class SubscriptionForm
             ->modalHeading(__('app.actions.new', ['resource' => mb_strtolower(__('app.resources.subscriptions.singular'))]))
             ->modalIcon(null)
             ->modalWidth(Width::SixExtraLarge)
+            ->stickyModalHeader()
+            ->stickyModalFooter()
             ->closeModalByClickingAway(false)
             ->schema(fn (Schema $schema): Schema => self::configure($schema->model(Subscription::class)))
             ->action(function (CreateAction $action, array $data, Schema $schema, $livewire): void {

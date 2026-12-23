@@ -105,7 +105,10 @@ class ViewSubscription extends ViewRecord
                         $this->dispatch('subscriptions-changed');
                     }),
                 DeleteAction::make()
-                    ->color('danger'),
+                    ->color('danger')
+                    ->visible(fn (Subscription $record): bool => ! $record->trashed()
+                        && ! $record->hasAssociatedInvoice()
+                        && (auth()->user()?->can('delete', $record) ?? false)),
             ]),
         ];
     }

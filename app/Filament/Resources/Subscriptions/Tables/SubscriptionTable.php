@@ -18,6 +18,7 @@ use App\Support\Filament\TableUi;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
@@ -34,6 +35,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\HtmlString;
 
 class SubscriptionTable
@@ -248,6 +250,19 @@ class SubscriptionTable
                         self::editAction(),
                         DeleteAction::make()
                             ->color('danger')
+                            ->visible(fn (Subscription $record): bool => ! $record->trashed()
+                                && ! $record->hasAssociatedInvoice()
+                                && (auth()->user()?->can('delete', $record) ?? false))
+                            ->before(function (Subscription $record, DeleteAction $action): void {
+                                if ($record->hasAssociatedInvoice()) {
+                                    Notification::make()
+                                        ->title(__('app.validation.subscription_has_invoice'))
+                                        ->danger()
+                                        ->send();
+
+                                    $action->halt();
+                                }
+                            })
                             ->after(fn ($livewire) => $livewire->dispatch('subscriptions-changed')),
                     ])->dropdown(false),
                 ]),
@@ -255,8 +270,28 @@ class SubscriptionTable
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make()
+                        ->before(function (Collection $records, BulkAction $action): void {
+                            if (self::bulkSelectionHasInvoices($records)) {
+                                Notification::make()
+                                    ->title(__('app.validation.subscription_has_invoice'))
+                                    ->danger()
+                                    ->send();
+
+                                $action->halt();
+                            }
+                        })
                         ->after(fn ($livewire) => $livewire->dispatch('subscriptions-changed')),
                     ForceDeleteBulkAction::make()
+                        ->before(function (Collection $records, BulkAction $action): void {
+                            if (self::bulkSelectionHasInvoices($records)) {
+                                Notification::make()
+                                    ->title(__('app.validation.subscription_has_invoice'))
+                                    ->danger()
+                                    ->send();
+
+                                $action->halt();
+                            }
+                        })
                         ->after(fn ($livewire) => $livewire->dispatch('subscriptions-changed')),
                     RestoreBulkAction::make()
                         ->after(fn ($livewire) => $livewire->dispatch('subscriptions-changed')),
@@ -356,5 +391,25 @@ class SubscriptionTable
         }
 
         return null;
+    }
+
+    /**
+     * Determine whether any selected subscription has an associated invoice (including trashed).
+     *
+     * @param  Collection<int, Subscription>  $records
+     */
+    private static function bulkSelectionHasInvoices(Collection $records): bool
+    {
+        $ids = $records->modelKeys();
+
+        if ($ids === []) {
+            return false;
+        }
+
+        return Subscription::query()
+            ->withTrashed()
+            ->whereIn('id', $ids)
+            ->whereHas('invoices', fn (Builder $query): Builder => $query->withTrashed())
+            ->exists();
     }
 }

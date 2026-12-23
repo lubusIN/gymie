@@ -46,6 +46,8 @@ return [
         'payment_amount_precision' => 'Utilisez la précision décimale autorisée pour la devise de cette facture.',
         'payment_invoice_closed' => 'Cette facture n’accepte plus de paiements.',
         'invoice_has_financial_history' => 'Les factures comportant des paiements ou des remboursements enregistrés ne peuvent pas être supprimées.',
+        'invoice_belongs_to_subscription' => 'Cette facture ne peut pas être supprimée car elle appartient à un abonnement.',
+        'subscription_has_invoice' => 'Cet abonnement ne peut pas être supprimé car il est associé à une facture.',
         'admission_fee_non_negative' => 'Les frais d’inscription ne peuvent pas être négatifs.',
         'admission_fee_exceeds_configured' => 'Les frais d’inscription ne peuvent pas dépasser les frais configurés.',
         'admission_fee_unauthorized' => 'Vous n’êtes pas autorisé à réduire ou annuler les frais d’inscription.',

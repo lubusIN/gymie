@@ -78,7 +78,7 @@ it('excludes soft-deleted invoices from default listing, All tab, status tabs, a
         'due_date' => now()->addDays(10)->toDateString(),
         'status' => Status::Issued->value,
     ]);
-    $deletedInvoice->delete();
+    $deletedInvoice->deleteQuietly();
 
     $list = Livewire::test(ListInvoices::class)
         ->assertCanSeeTableRecords([$activeInvoice])
@@ -108,7 +108,7 @@ it('excludes soft-deleted invoices from default listing, All tab, status tabs, a
 
 it('restricts deleted invoice visibility, direct URLs, and restoration to authorised users', function (): void {
     $invoice = Invoice::factory()->create(['subscription_fee' => 1000, 'paid_amount' => 0, 'status' => Status::Issued->value]);
-    $invoice->delete();
+    $invoice->deleteQuietly();
 
     $basicViewer = User::factory()->create();
     $basicViewer->givePermissionTo(['ViewAny:Invoice', 'View:Invoice', 'Update:Invoice']);
@@ -150,7 +150,7 @@ it('blocks stale Livewire actions, API mutations, and overdue jobs on deleted in
         ->mountAction('add_payment')
         ->set('mountedActions.0.data.amount', 200);
 
-    $invoice->delete();
+    $invoice->deleteQuietly();
 
     $livewire->callMountedAction();
     expect($invoice->fresh()->transactions()->count())->toBe(0)
@@ -207,7 +207,7 @@ it('protects invoices with recorded payments or refunds from soft-delete and for
         ->and(fn () => $paidInvoice->delete())->toThrow(ValidationException::class)
         ->and(AdmissionFee::isMemberEligible($member))->toBeFalse();
 
-    // Unpaid invoice without transactions can be deleted and restored without breaking analytics.
+    // Historical soft-deleted unpaid invoice can still be restored cleanly.
     $unpaidSub = Subscription::factory()->create(['member_id' => $member->id, 'plan_id' => $plan->id]);
     $unpaidInvoice = Invoice::factory()->create([
         'subscription_id' => $unpaidSub->id,
@@ -216,7 +216,7 @@ it('protects invoices with recorded payments or refunds from soft-delete and for
         'status' => Status::Issued->value,
     ]);
 
-    $unpaidInvoice->delete();
+    $unpaidInvoice->deleteQuietly();
     expect($unpaidInvoice->trashed())->toBeTrue()
         ->and((float) app(AnalyticsService::class)->invoiceStatusTotals()['outstanding'])->toBe(0.0);
 
@@ -225,7 +225,7 @@ it('protects invoices with recorded payments or refunds from soft-delete and for
         ->and((float) app(AnalyticsService::class)->invoiceStatusTotals()['outstanding'])->toBe(1000.0);
 });
 
-it('preserves linked active subscriptions and admission eligibility when unpaid, complimentary, or discounted invoices are deleted', function (): void {
+it('prevents independent soft-delete and permanent delete of unpaid, complimentary, or discounted invoices linked to subscriptions', function (): void {
     Helpers::setTestSettingsOverride(['general' => ['currency' => 'INR', 'timezone' => 'UTC'], 'charges' => ['taxes' => 0, 'admission_fee' => 500]]);
 
     $service = Service::factory()->create();
@@ -243,12 +243,10 @@ it('preserves linked active subscriptions and admission eligibility when unpaid,
         'due_date' => now()->addDays(10)->toDateString(),
     ]);
 
-    expect($complimentaryInvoice->delete())->toBeTrue()
+    expect(fn () => $complimentaryInvoice->delete())->toThrow(ValidationException::class)
+        ->and(fn () => $complimentaryInvoice->forceDelete())->toThrow(ValidationException::class)
+        ->and($complimentaryInvoice->fresh()->trashed())->toBeFalse()
         ->and($complimentarySub->fresh()->trashed())->toBeFalse()
-        ->and(AdmissionFee::isMemberEligible($member))->toBeFalse();
-
-    $complimentaryInvoice->forceDelete();
-    expect($complimentarySub->fresh()->trashed())->toBeFalse()
         ->and(AdmissionFee::isMemberEligible($member))->toBeFalse();
 
     // 2. Fully discounted invoice with waived admission fee.
@@ -263,7 +261,9 @@ it('preserves linked active subscriptions and admission eligibility when unpaid,
         'due_date' => now()->addDays(10)->toDateString(),
     ]);
 
-    expect($discountedInvoice->delete())->toBeTrue()
+    expect(fn () => $discountedInvoice->delete())->toThrow(ValidationException::class)
+        ->and(fn () => $discountedInvoice->forceDelete())->toThrow(ValidationException::class)
+        ->and($discountedInvoice->fresh()->trashed())->toBeFalse()
         ->and($discountedSub->fresh()->trashed())->toBeFalse()
         ->and(AdmissionFee::isMemberEligible($member))->toBeFalse();
 });

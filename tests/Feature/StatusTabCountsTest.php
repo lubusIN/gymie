@@ -145,7 +145,7 @@ it('excludes soft-deleted invoices from ListInvoices All and status tab counts b
         'paid_amount' => 0,
         'due_date' => now()->addDays(7)->toDateString(),
     ]);
-    $trashed->delete();
+    $trashed->deleteQuietly();
 
     $tabs = (new ListInvoices)->getTabs();
 

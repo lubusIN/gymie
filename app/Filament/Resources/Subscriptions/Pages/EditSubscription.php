@@ -24,8 +24,14 @@ class EditSubscription extends EditRecord
     {
         return [
             RecordPageActions::view(),
-            RecordPageActions::delete(),
-            RecordPageActions::forceDelete(),
+            RecordPageActions::delete()
+                ->visible(fn (Subscription $record): bool => ! $record->trashed()
+                    && ! $record->hasAssociatedInvoice()
+                    && (auth()->user()?->can('delete', $record) ?? false)),
+            RecordPageActions::forceDelete()
+                ->visible(fn (Subscription $record): bool => $record->trashed()
+                    && ! $record->hasAssociatedInvoice()
+                    && (auth()->user()?->can('forceDelete', $record) ?? false)),
             RecordPageActions::restore(),
         ];
     }

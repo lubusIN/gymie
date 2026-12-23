@@ -66,8 +66,18 @@ final class InvoiceTableActions
                 self::refundAction()->color('warning'),
                 self::cancelInvoiceAction()->color('danger'),
                 RestoreAction::make()->color('gray'),
-                DeleteAction::make()->color('danger'),
-                ForceDeleteAction::make()->color('danger'),
+                DeleteAction::make()
+                    ->color('danger')
+                    ->visible(fn (Invoice $record): bool => ! $record->trashed()
+                        && ! $record->hasRecordedFinancialActivity()
+                        && ! $record->belongsToSubscription()
+                        && (auth()->user()?->can('delete', $record) ?? false)),
+                ForceDeleteAction::make()
+                    ->color('danger')
+                    ->visible(fn (Invoice $record): bool => $record->trashed()
+                        && ! $record->hasRecordedFinancialActivity()
+                        && ! $record->belongsToSubscription()
+                        && (auth()->user()?->can('forceDelete', $record) ?? false)),
             ])->dropdown(false),
         ])
             ->icon(Heroicon::OutlinedEllipsisVertical)
@@ -122,8 +132,18 @@ final class InvoiceTableActions
                 self::refundAction()->color('warning'),
                 self::cancelInvoiceAction()->color('danger'),
                 RestoreAction::make()->color('gray'),
-                DeleteAction::make()->color('danger'),
-                ForceDeleteAction::make()->color('danger'),
+                DeleteAction::make()
+                    ->color('danger')
+                    ->visible(fn (Invoice $record): bool => ! $record->trashed()
+                        && ! $record->hasRecordedFinancialActivity()
+                        && ! $record->belongsToSubscription()
+                        && (auth()->user()?->can('delete', $record) ?? false)),
+                ForceDeleteAction::make()
+                    ->color('danger')
+                    ->visible(fn (Invoice $record): bool => $record->trashed()
+                        && ! $record->hasRecordedFinancialActivity()
+                        && ! $record->belongsToSubscription()
+                        && (auth()->user()?->can('forceDelete', $record) ?? false)),
             ])->dropdown(false),
         ];
     }

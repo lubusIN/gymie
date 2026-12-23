@@ -100,7 +100,7 @@ test('dashboard demo seeder avoids invoice number collisions with trashed invoic
         'paid_amount' => 0,
     ]);
 
-    $trashedInvoice->delete();
+    $trashedInvoice->deleteQuietly();
 
     $seeder = new DashboardDemoSeeder;
 

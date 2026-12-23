@@ -410,11 +410,11 @@ it('does not re-enable admission fee after refund or soft-deletion of a qualifyi
     Invoice::factory()->create(['subscription_id' => $refundedSub->id, 'status' => Status::Refund->value]);
     expect(AdmissionFee::isMemberEligible($refundedMember))->toBeFalse();
 
-    // Soft-deleted qualifying subscription still consumes eligibility.
+    // Historically soft-deleted qualifying subscription still consumes eligibility.
     $deletedSubMember = Member::factory()->create(['status' => Status::Active]);
     $deletedSub = Subscription::factory()->create(['member_id' => $deletedSubMember->id, 'plan_id' => $plan->id]);
     Invoice::factory()->create(['subscription_id' => $deletedSub->id, 'status' => Status::Paid->value]);
-    $deletedSub->delete();
+    $deletedSub->deleteQuietly();
     expect(AdmissionFee::isMemberEligible($deletedSubMember))->toBeFalse();
 
     // Negative subscription_fee is rejected rather than settled as a $0 Paid invoice.

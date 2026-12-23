@@ -21,6 +21,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Spatie\Activitylog\Models\Activity;
 
 /**
@@ -121,6 +123,39 @@ class Subscription extends Model
             $subscription->recordActivity(SubscriptionActivityType::SubscriptionStatusChanged, $properties);
             $subscription->member?->recordActivity(MemberActivityType::SubscriptionStatusChanged, $properties);
         });
+
+        static::deleting(function (self $subscription): void {
+            $lockedSubscription = self::query()
+                ->withTrashed()
+                ->lockForUpdate()
+                ->find($subscription->getKey());
+
+            if ($lockedSubscription?->hasAssociatedInvoice() ?? $subscription->hasAssociatedInvoice()) {
+                throw ValidationException::withMessages([
+                    'subscription' => __('app.validation.subscription_has_invoice'),
+                ]);
+            }
+        });
+    }
+
+    /**
+     * Serialize subscription deletion against concurrent invoice creation.
+     */
+    public function delete(): ?bool
+    {
+        try {
+            return DB::transaction(fn (): ?bool => parent::delete(), 3);
+        } finally {
+            $this->forceDeleting = false;
+        }
+    }
+
+    /**
+     * Determine whether any invoice (including soft-deleted) exists for this subscription.
+     */
+    public function hasAssociatedInvoice(): bool
+    {
+        return $this->invoices()->withTrashed()->exists();
     }
 
     /**

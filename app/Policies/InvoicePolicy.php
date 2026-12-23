@@ -35,7 +35,8 @@ class InvoicePolicy
     public function delete(AuthUser $authUser, Invoice $invoice): bool
     {
         return $authUser->can('Delete:Invoice')
-            && ! $invoice->hasRecordedFinancialActivity();
+            && ! $invoice->hasRecordedFinancialActivity()
+            && ! $invoice->belongsToSubscription();
     }
 
     public function restore(AuthUser $authUser, Invoice $invoice): bool
@@ -46,7 +47,8 @@ class InvoicePolicy
     public function forceDelete(AuthUser $authUser, Invoice $invoice): bool
     {
         return $authUser->can('ForceDelete:Invoice')
-            && ! $invoice->hasRecordedFinancialActivity();
+            && ! $invoice->hasRecordedFinancialActivity()
+            && ! $invoice->belongsToSubscription();
     }
 
     public function forceDeleteAny(AuthUser $authUser): bool

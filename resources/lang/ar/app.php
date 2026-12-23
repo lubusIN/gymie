@@ -46,6 +46,8 @@ return [
         'payment_amount_precision' => 'استخدم الدقة العشرية المسموح بها لعملة هذه الفاتورة.',
         'payment_invoice_closed' => 'لم تعد هذه الفاتورة تقبل المدفوعات.',
         'invoice_has_financial_history' => 'لا يمكن حذف الفواتير التي تحتوي على مدفوعات أو مبالغ مستردة مسجلة.',
+        'invoice_belongs_to_subscription' => 'لا يمكن حذف هذه الفاتورة لأنها تابعة لاشتراك.',
+        'subscription_has_invoice' => 'لا يمكن حذف هذا الاشتراك لوجود فاتورة مرتبطة به.',
         'admission_fee_non_negative' => 'لا يمكن أن تكون رسوم التسجيل سالبة.',
         'admission_fee_exceeds_configured' => 'لا يمكن أن تتجاوز رسوم التسجيل الرسوم المحددة في الإعدادات.',
         'admission_fee_unauthorized' => 'غير مصرح لك بتخفيض رسوم التسجيل أو الإعفاء منها.',

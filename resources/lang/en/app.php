@@ -46,6 +46,8 @@ return [
         'payment_amount_precision' => 'Use the decimal precision allowed for this invoice’s currency.',
         'payment_invoice_closed' => 'This invoice no longer accepts payments.',
         'invoice_has_financial_history' => 'Invoices with recorded payments or refunds cannot be deleted.',
+        'invoice_belongs_to_subscription' => 'This invoice cannot be deleted because it belongs to a subscription.',
+        'subscription_has_invoice' => 'This subscription cannot be deleted because it has an associated invoice.',
         'admission_fee_non_negative' => 'Admission fee cannot be negative.',
         'admission_fee_exceeds_configured' => 'Admission fee cannot exceed the configured workspace admission fee.',
         'admission_fee_unauthorized' => 'You are not authorized to reduce or waive the admission fee.',

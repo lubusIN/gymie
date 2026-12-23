@@ -252,3 +252,82 @@ it('serializes concurrent payment recording against invoice deletion on MySQL', 
             ->and((float) $fresh->paid_amount)->toBe(100.0);
     }
 });
+
+it('serializes concurrent subscription deletion against invoice creation on MySQL', function (): void {
+    if (
+        getenv('GYMIE_INTEGRITY_MYSQL') !== '1'
+            || DB::getDefaultConnection() !== 'mysql'
+            || ! str_starts_with((string) config('database.connections.mysql.database'), 'gymie_integrity')
+            || ! function_exists('pcntl_fork')
+    ) {
+        $this->markTestSkipped('Run only against a migrated disposable MySQL database with pcntl.');
+    }
+
+    $service = Service::factory()->create();
+    $plan = Plan::factory()->create(['service_id' => $service->id, 'amount' => 1000, 'days' => 30]);
+    $member = Member::factory()->create(['status' => Status::Active]);
+    $subscription = Subscription::factory()->create(['member_id' => $member->id, 'plan_id' => $plan->id]);
+    $subscriptionId = $subscription->id;
+    DB::disconnect();
+
+    $workers = [];
+    for ($i = 0; $i < 2; $i++) {
+        [$parent, $child] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
+        $pid = pcntl_fork();
+        if ($pid === 0) {
+            fclose($parent);
+            if (fread($child, 1) !== '1') {
+                exit(3);
+            }
+            fclose($child);
+
+            try {
+                if ($i === 0) {
+                    Invoice::create([
+                        'subscription_id' => $subscriptionId,
+                        'date' => now()->toDateString(),
+                        'due_date' => now()->addDays(10)->toDateString(),
+                        'subscription_fee' => 1000,
+                        'paid_amount' => 0,
+                        'status' => Status::Issued->value,
+                    ]);
+                } else {
+                    Subscription::findOrFail($subscriptionId)->delete();
+                }
+                exit(0);
+            } catch (ValidationException|ModelNotFoundException) {
+                exit(2);
+            } catch (Throwable) {
+                exit(1);
+            }
+        }
+        expect($pid)->toBeGreaterThan(0);
+        fclose($child);
+        $workers[$pid] = $parent;
+    }
+
+    DB::transaction(function () use ($subscriptionId, $workers): void {
+        Subscription::query()->lockForUpdate()->findOrFail($subscriptionId);
+        foreach ($workers as $socket) {
+            fwrite($socket, '1');
+            fclose($socket);
+        }
+    });
+
+    $outcomes = [];
+    foreach (array_keys($workers) as $pid) {
+        pcntl_waitpid($pid, $status);
+        $outcomes[] = pcntl_wexitstatus($status);
+    }
+    sort($outcomes);
+
+    $freshSubscription = Subscription::withTrashed()->findOrFail($subscriptionId);
+    $invoiceCount = Invoice::withTrashed()->where('subscription_id', $subscriptionId)->count();
+
+    expect($outcomes)->toBe([0, 2]);
+    if ($freshSubscription->trashed()) {
+        expect($invoiceCount)->toBe(0);
+    } else {
+        expect($invoiceCount)->toBe(1);
+    }
+});

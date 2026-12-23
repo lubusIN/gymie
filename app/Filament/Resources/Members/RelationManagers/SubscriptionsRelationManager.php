@@ -139,6 +139,9 @@ class SubscriptionsRelationManager extends RelationManager
                             ->url(fn (Subscription $record): string => SubscriptionResource::getUrl('edit', ['record' => $record])),
                         DeleteAction::make()
                             ->color('danger')
+                            ->visible(fn (Subscription $record): bool => ! $record->trashed()
+                                && ! $record->hasAssociatedInvoice()
+                                && (auth()->user()?->can('delete', $record) ?? false))
                             ->after(fn ($livewire) => $livewire->dispatch('members-changed')),
                     ])->dropdown(false),
                 ]),

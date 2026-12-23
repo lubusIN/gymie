@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Policies;
 
-use Illuminate\Foundation\Auth\User as AuthUser;
 use App\Models\Subscription;
 use Illuminate\Auth\Access\HandlesAuthorization;
+use Illuminate\Foundation\Auth\User as AuthUser;
 
 class SubscriptionPolicy
 {
     use HandlesAuthorization;
-    
+
     public function viewAny(AuthUser $authUser): bool
     {
         return $authUser->can('ViewAny:Subscription');
@@ -34,7 +34,8 @@ class SubscriptionPolicy
 
     public function delete(AuthUser $authUser, Subscription $subscription): bool
     {
-        return $authUser->can('Delete:Subscription');
+        return $authUser->can('Delete:Subscription')
+            && ! $subscription->hasAssociatedInvoice();
     }
 
     public function restore(AuthUser $authUser, Subscription $subscription): bool
@@ -44,7 +45,8 @@ class SubscriptionPolicy
 
     public function forceDelete(AuthUser $authUser, Subscription $subscription): bool
     {
-        return $authUser->can('ForceDelete:Subscription');
+        return $authUser->can('ForceDelete:Subscription')
+            && ! $subscription->hasAssociatedInvoice();
     }
 
     public function forceDeleteAny(AuthUser $authUser): bool
@@ -66,5 +68,4 @@ class SubscriptionPolicy
     {
         return $authUser->can('Reorder:Subscription');
     }
-
 }

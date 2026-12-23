@@ -46,6 +46,8 @@ return [
         'payment_amount_precision' => 'از دقت اعشاری مجاز برای ارز این فاکتور استفاده کنید.',
         'payment_invoice_closed' => 'این فاکتور دیگر پرداختی نمی‌پذیرد.',
         'invoice_has_financial_history' => 'فاکتورهای دارای پرداخت یا بازپرداخت ثبت‌شده قابل حذف نیستند.',
+        'invoice_belongs_to_subscription' => 'این فاکتور به دلیل تعلق به یک اشتراک قابل حذف نیست.',
+        'subscription_has_invoice' => 'این اشتراک به دلیل داشتن فاکتور مرتبط قابل حذف نیست.',
         'admission_fee_non_negative' => 'هزینه ثبت‌نام نمی‌تواند منفی باشد.',
         'admission_fee_exceeds_configured' => 'هزینه ثبت‌نام نمی‌تواند از مبلغ تنظیم‌شده بیشتر باشد.',
         'admission_fee_unauthorized' => 'شما مجاز به کاهش یا معافیت هزینه ثبت‌نام نیستید.',

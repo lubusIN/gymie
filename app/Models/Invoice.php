@@ -191,6 +191,12 @@ class Invoice extends Model
             || $this->transactions()->exists();
     }
 
+    public function belongsToSubscription(): bool
+    {
+        return $this->subscription_id !== null
+            || $this->subscription()->withTrashed()->exists();
+    }
+
     /**
      * Get the transactions for the invoice.
      *
@@ -261,9 +267,17 @@ class Invoice extends Model
                 ->lockForUpdate()
                 ->find($invoice->getKey());
 
-            if ($lockedInvoice?->hasRecordedFinancialActivity() ?? $invoice->hasRecordedFinancialActivity()) {
+            $target = $lockedInvoice ?? $invoice;
+
+            if ($target->hasRecordedFinancialActivity()) {
                 throw ValidationException::withMessages([
                     'invoice' => __('app.validation.invoice_has_financial_history'),
+                ]);
+            }
+
+            if ($target->belongsToSubscription()) {
+                throw ValidationException::withMessages([
+                    'invoice' => __('app.validation.invoice_belongs_to_subscription'),
                 ]);
             }
         });
@@ -274,12 +288,29 @@ class Invoice extends Model
      */
     public function delete(): ?bool
     {
-        return DB::transaction(fn (): ?bool => parent::delete(), 3);
+        try {
+            return DB::transaction(fn (): ?bool => parent::delete(), 3);
+        } finally {
+            $this->forceDeleting = false;
+        }
     }
 
     /** Normalize generated identifiers and financial totals before persistence. */
     private function prepareForSaving(): void
     {
+        if (! $this->exists && $this->subscription_id !== null) {
+            $lockedSubscription = Subscription::query()
+                ->withTrashed()
+                ->lockForUpdate()
+                ->find($this->subscription_id);
+
+            if (! $lockedSubscription instanceof Subscription || $lockedSubscription->trashed()) {
+                throw ValidationException::withMessages([
+                    'subscription_id' => __('validation.exists', ['attribute' => 'subscription']),
+                ]);
+            }
+        }
+
         if (! $this->number) {
             $this->number = Helpers::generateLastNumber('invoice', self::class, $this->date);
         }

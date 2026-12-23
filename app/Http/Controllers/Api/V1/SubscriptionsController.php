@@ -14,7 +14,6 @@ use App\Models\Plan;
 use App\Models\Subscription;
 use App\Services\Api\QueryFilters;
 use App\Services\Subscriptions\SubscriptionRenewalService;
-use App\Support\AppConfig;
 use App\Support\Billing\AdmissionFee;
 use App\Support\Billing\PaymentMethod;
 use App\Support\Data;
@@ -56,20 +55,13 @@ class SubscriptionsController extends ApiController
 
         $data = $request->validated();
 
-        $timezone = AppConfig::timezone();
-        $today = Carbon::today($timezone);
-
         $plan = Plan::findOrFail(Data::int($data['plan_id'] ?? null));
 
         $startDate = Carbon::parse(Data::string($data['start_date'] ?? null))->toDateString();
         $endDate = Data::string($data['end_date'] ?? null) ?: Helpers::calculateSubscriptionEndDate($startDate, Data::int($plan->id));
         $endDate = Carbon::parse($endDate)->toDateString();
 
-        $status = $data['status'] ?? match (true) {
-            Carbon::parse($startDate)->gt($today) => 'upcoming',
-            Carbon::parse($endDate)->lt($today) => 'expired',
-            default => 'ongoing',
-        };
+        $status = $data['status'] ?? Subscription::resolveInitialStatus($startDate, $endDate)->value;
 
         $invoiceData = $data['invoice'] ?? null;
         unset($data['invoice'], $data['status'], $data['end_date'], $data['start_date']);

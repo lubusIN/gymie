@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\MemberActivityType;
 use App\Enums\Status;
 use App\Enums\SubscriptionActivityType;
+use App\Helpers\Helpers;
 use App\Observers\SubscriptionCommunicationObserver;
 use App\Support\AppConfig;
 use Carbon\CarbonInterface;
@@ -108,6 +109,15 @@ class Subscription extends Model
      */
     protected static function booted(): void
     {
+        static::creating(function (self $subscription): void {
+            if ($subscription->status === null && $subscription->start_date !== null) {
+                $subscription->status = self::resolveInitialStatus(
+                    $subscription->start_date,
+                    $subscription->end_date,
+                );
+            }
+        });
+
         static::created(function (self $subscription): void {
             $subscriptionEvent = $subscription->renewed_from_subscription_id
                 ? SubscriptionActivityType::SubscriptionRenewed
@@ -226,6 +236,54 @@ class Subscription extends Model
         } finally {
             $this->forceDeleting = false;
         }
+    }
+
+    /**
+     * Determine the initial lifecycle status for a newly created subscription.
+     */
+    public static function resolveInitialStatus(CarbonInterface|string $startDate, CarbonInterface|string|null $endDate = null): Status
+    {
+        $timezone = AppConfig::timezone();
+        $today = Carbon::today($timezone)->toDateString();
+        $start = self::normalizeBusinessDate($startDate, $timezone);
+
+        if ($start !== null && $start > $today) {
+            return Status::Upcoming;
+        }
+
+        if ($endDate !== null) {
+            $end = self::normalizeBusinessDate($endDate, $timezone);
+
+            if ($end !== null) {
+                if ($end < $today) {
+                    return Status::Expired;
+                }
+
+                $expiringThreshold = Carbon::today($timezone)
+                    ->addDays(Helpers::getSubscriptionExpiringDays())
+                    ->toDateString();
+
+                if ($end <= $expiringThreshold) {
+                    return Status::Expiring;
+                }
+            }
+        }
+
+        return Status::Ongoing;
+    }
+
+    private static function normalizeBusinessDate(CarbonInterface|string $date, string $timezone): ?string
+    {
+        if ($date instanceof CarbonInterface) {
+            return $date->toDateString();
+        }
+
+        $trimmed = trim($date);
+        if ($trimmed === '') {
+            return null;
+        }
+
+        return Carbon::parse($trimmed, $timezone)->toDateString();
     }
 
     /**

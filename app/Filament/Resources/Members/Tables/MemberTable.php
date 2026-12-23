@@ -56,14 +56,23 @@ class MemberTable
                         ->where('visited_on', '>=', Carbon::now(AppConfig::timezone())->subDays(29)->toDateString()),
                 ]))
             ->columns([
-                TableUi::identityColumn('name', __('app.resources.members.singular'), fn (Member $record): string => $record->code)
+                TableUi::identityColumn(
+                    'name',
+                    __('app.resources.members.singular'),
+                    fn (Member $record): HtmlString => new HtmlString(
+                        filled($record->contact)
+                            ? '<span>'.e($record->code).'</span><span class="block sm:hidden">'.e($record->contact).'</span>'
+                            : e($record->code),
+                    ),
+                )
                     ->searchable(['name', 'code', 'contact', 'email'])
                     ->sortable(),
                 TextColumn::make('contact')
                     ->label(__('app.fields.phone'))
                     ->placeholder('—')
                     ->wrap(false)
-                    ->toggleable(),
+                    ->toggleable()
+                    ->visibleFrom('sm'),
                 TextColumn::make('subscription_summary')
                     ->label(__('app.resources.subscriptions.singular'))
                     ->state(fn (Member $record): HtmlString|string|null => self::subscriptionSummary($record))
@@ -87,7 +96,7 @@ class MemberTable
                     ->numeric()
                     ->sortable()
                     ->toggleable()
-                    ->visibleFrom('lg'),
+                    ->visibleFrom('xl'),
                 TextColumn::make('status')
                     ->badge()
                     ->label(__('app.fields.status')),

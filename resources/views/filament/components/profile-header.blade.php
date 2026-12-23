@@ -17,13 +17,11 @@
                 <img
                     src="{{ $avatarUrl }}"
                     alt="{{ $name }}"
-                    style="width: 80px; height: 80px;"
-                    class="shrink-0 rounded-full object-cover ring-1 ring-gray-950/5 dark:ring-white/10"
+                    class="size-14 shrink-0 rounded-full object-cover ring-1 ring-gray-950/5 sm:size-20 dark:ring-white/10"
                 />
             @else
                 <span
-                    style="width: 80px; height: 80px;"
-                    class="inline-flex shrink-0 items-center justify-center rounded-full bg-gray-100 text-xl font-medium text-gray-700 ring-1 ring-gray-950/5 dark:bg-white/10 dark:text-gray-200 dark:ring-white/10"
+                    class="inline-flex size-14 shrink-0 items-center justify-center rounded-full bg-gray-100 text-base font-medium text-gray-700 ring-1 ring-gray-950/5 sm:size-20 sm:text-xl dark:bg-white/10 dark:text-gray-200 dark:ring-white/10"
                 >
                     {{ $initials }}
                 </span>

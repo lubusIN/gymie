@@ -684,4 +684,44 @@ html:has(.fi-sc-actions.fi-sticky) {
         justify-content: space-between;
         gap: 0.75rem;
     }
+
+    .gymie-member-photo-field .filepond--root {
+        max-width: 7.5rem;
+    }
+
+    .gymie-member-tabs {
+        & > .fi-tabs {
+            gap: 1rem;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            scrollbar-width: none;
+            scroll-snap-type: x proximity;
+            padding-inline-end: 1.5rem;
+            -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent 100%);
+            mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent 100%);
+
+            &::-webkit-scrollbar {
+                display: none;
+            }
+        }
+
+        & .fi-tabs-item {
+            flex-shrink: 0;
+            white-space: nowrap;
+            scroll-snap-align: start;
+            scroll-margin-inline: 1.5rem;
+        }
+    }
+
+    [dir='rtl'] .gymie-member-tabs > .fi-tabs,
+    :dir(rtl) .gymie-member-tabs > .fi-tabs {
+        -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 2rem), transparent 100%);
+        mask-image: linear-gradient(to left, #000 calc(100% - 2rem), transparent 100%);
+    }
+}
+
+@media (min-width: 40rem) and (max-width: 63.999rem) {
+    .gymie-member-photo-field .filepond--root {
+        max-width: 8.25rem;
+    }
 }

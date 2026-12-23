@@ -35,7 +35,7 @@ class MemberInfolist
                 Tabs::make(__('app.resources.members.singular'))
                     ->key('member_sections')
                     ->contained(false)
-                    ->extraAttributes(['class' => 'gymie-enquiry-tabs'])
+                    ->extraAttributes(['class' => 'gymie-enquiry-tabs gymie-member-tabs'])
                     ->persistTabInQueryString()
                     ->tabs([
                         Tab::make('details')

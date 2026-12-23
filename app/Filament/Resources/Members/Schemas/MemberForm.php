@@ -40,13 +40,14 @@ class MemberForm
                             ->disk('public')
                             ->directory('images')
                             ->image()
-                            ->placeholder(__('app.placeholders.upload_logo'))
+                            ->placeholder(__('app.placeholders.upload_photo'))
                             ->loadingIndicatorPosition('left')
                             ->panelAspectRatio('6:7')
                             ->panelLayout('integrated')
                             ->removeUploadedFileButtonPosition('right')
                             ->uploadButtonPosition('left')
-                            ->uploadProgressIndicatorPosition('left'),
+                            ->uploadProgressIndicatorPosition('left')
+                            ->extraFieldWrapperAttributes(['class' => 'gymie-member-photo-field'], merge: true),
 
                         Grid::make()
                             ->schema([

@@ -534,7 +534,7 @@ html:has(.fi-sc-actions.fi-sticky) {
         }
 
         & .fi-global-search,
-        & .gymie-mobile-search-close-ctn {
+        & .gymie-mobile-search-back-btn {
             display: none;
         }
     }
@@ -565,15 +565,15 @@ html:has(.fi-sc-actions.fi-sticky) {
             display: none;
         }
 
+        & .gymie-mobile-search-back-btn {
+            display: inline-flex;
+            flex-shrink: 0;
+        }
+
         & .fi-global-search {
             display: block;
             flex: 1 1 0%;
             min-width: 0;
-        }
-
-        & .gymie-mobile-search-close-ctn {
-            display: inline-flex;
-            flex-shrink: 0;
         }
 
         & .fi-global-search-results-ctn {
@@ -584,7 +584,7 @@ html:has(.fi-sc-actions.fi-sticky) {
     }
 
     .gymie-mobile-search-open-btn,
-    .gymie-mobile-search-close-btn {
+    .gymie-mobile-search-back-btn {
         @apply size-9 rounded-lg bg-white ring-1 ring-gray-950/10;
     }
 
@@ -619,12 +619,14 @@ html:has(.fi-sc-actions.fi-sticky) {
         }
     }
 
-    .fi-ta-header-toolbar .fi-dropdown-panel:has(.fi-ta-filters) {
-        max-height: min(72dvh, calc(100dvh - 10rem));
+    .fi-ta-header-toolbar .fi-dropdown-panel:has(.fi-ta-filters, .fi-ta-col-manager) {
         overflow-y: auto;
         overscroll-behavior: contain;
         width: calc(100vw - 2rem);
         max-width: 24rem;
+    }
+
+    .fi-ta-header-toolbar .fi-dropdown-panel:has(.fi-ta-filters) {
         padding-bottom: 0 !important;
     }
 

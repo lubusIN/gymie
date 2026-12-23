@@ -65,6 +65,7 @@ final class FilamentDefaultsServiceProvider extends ServiceProvider
             Js::make('form-validation', resource_path('js/filament/form-validation.js')),
             Js::make('cashflow-chart', resource_path('js/filament/cashflow-chart.js')),
             Js::make('header-breadcrumbs', resource_path('js/filament/header-breadcrumbs.js')),
+            Js::make('table-dropdown-containment', resource_path('js/filament/table-dropdown-containment.js')),
         ], 'filament/gymie');
 
         $this->configureActions();

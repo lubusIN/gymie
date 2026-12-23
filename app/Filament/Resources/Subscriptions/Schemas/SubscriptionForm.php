@@ -39,8 +39,11 @@ final class SubscriptionForm
 {
     public static function configure(Schema $schema, ?Member $fixedMember = null): Schema
     {
+        if ($schema->getRecord() === null) {
+            $schema->model(Subscription::class);
+        }
+
         return $schema
-            ->model(Subscription::class)
             ->columns(1)
             ->components([
                 Hidden::make('submission_key')
@@ -76,6 +79,7 @@ final class SubscriptionForm
                         ->placeholder(__('app.placeholders.select_member'))
                         ->getOptionLabelFromRecordUsing(fn (Member $record): string => "{$record->code} - {$record->name}")
                         ->hiddenOn([SubscriptionsRelationManager::class, CreateMember::class])
+                        ->disabled(fn (?Subscription $record): bool => $record instanceof Subscription && $record->exists && $record->hasAssociatedInvoice())
                         ->live()
                         ->afterStateUpdated(function (Get $get, Set $set, mixed $state): void {
                             $member = is_numeric($state) ? Member::find((int) $state) : null;
@@ -123,6 +127,7 @@ final class SubscriptionForm
                         ->relationship('plan', 'name')
                         ->placeholder(__('app.placeholders.select_plan'))
                         ->searchable(['code', 'name'])
+                        ->disabled(fn (?Subscription $record): bool => $record instanceof Subscription && $record->exists && $record->hasAssociatedInvoice())
                         ->live()
                         ->getOptionLabelFromRecordUsing(fn (Plan $record): string => SubscriptionFormSupport::planOptionLabel($record))
                         ->afterStateUpdated(function (Get $get, Set $set): void {
@@ -427,6 +432,7 @@ final class SubscriptionForm
                 ->relationship('member', 'name')
                 ->placeholder(__('app.placeholders.select_member'))
                 ->getOptionLabelFromRecordUsing(fn (Member $record): string => "{$record->code} - {$record->name}")
+                ->disabled(fn (?Subscription $record): bool => $record instanceof Subscription && $record->exists && $record->hasAssociatedInvoice())
                 ->columnSpanFull()
                 ->required(),
             Select::make('plan_id')
@@ -434,6 +440,7 @@ final class SubscriptionForm
                 ->relationship('plan', 'name')
                 ->placeholder(__('app.placeholders.select_plan'))
                 ->searchable(['code', 'name'])
+                ->disabled(fn (?Subscription $record): bool => $record instanceof Subscription && $record->exists && $record->hasAssociatedInvoice())
                 ->live()
                 ->getOptionLabelFromRecordUsing(fn (Plan $record): string => SubscriptionFormSupport::planOptionLabel($record))
                 ->afterStateUpdated(fn (Get $get, Set $set) => SubscriptionFormSupport::updateEndDate($get, $set))

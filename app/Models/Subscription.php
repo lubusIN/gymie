@@ -124,6 +124,36 @@ class Subscription extends Model
             $subscription->member?->recordActivity(MemberActivityType::SubscriptionStatusChanged, $properties);
         });
 
+        static::updating(function (self $subscription): void {
+            $memberChanged = $subscription->isDirty('member_id')
+                && (int) $subscription->getRawOriginal('member_id') !== (int) $subscription->member_id;
+            $planChanged = $subscription->isDirty('plan_id')
+                && (int) $subscription->getRawOriginal('plan_id') !== (int) $subscription->plan_id;
+
+            if (! $memberChanged && ! $planChanged) {
+                return;
+            }
+
+            $lockedSubscription = self::query()
+                ->withTrashed()
+                ->lockForUpdate()
+                ->find($subscription->getKey());
+
+            if (! ($lockedSubscription?->hasAssociatedInvoice() ?? $subscription->hasAssociatedInvoice())) {
+                return;
+            }
+
+            $errors = [];
+            if ($memberChanged) {
+                $errors['member_id'] = __('app.validation.subscription_member_locked_after_invoice');
+            }
+            if ($planChanged) {
+                $errors['plan_id'] = __('app.validation.subscription_plan_locked_after_invoice');
+            }
+
+            throw ValidationException::withMessages($errors);
+        });
+
         static::deleting(function (self $subscription): void {
             $lockedSubscription = self::query()
                 ->withTrashed()
@@ -136,6 +166,20 @@ class Subscription extends Model
                 ]);
             }
         });
+    }
+
+    /**
+     * Serialize subscription updates against concurrent invoice creation.
+     *
+     * @param  array<string, mixed>  $options
+     */
+    public function save(array $options = []): bool
+    {
+        if (! $this->exists) {
+            return parent::save($options);
+        }
+
+        return DB::transaction(fn (): bool => parent::save($options), 3);
     }
 
     /**

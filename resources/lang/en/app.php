@@ -48,6 +48,8 @@ return [
         'invoice_has_financial_history' => 'Invoices with recorded payments or refunds cannot be deleted.',
         'invoice_belongs_to_subscription' => 'This invoice cannot be deleted because it belongs to a subscription.',
         'subscription_has_invoice' => 'This subscription cannot be deleted because it has an associated invoice.',
+        'subscription_member_locked_after_invoice' => 'The member cannot be changed after an invoice has been issued.',
+        'subscription_plan_locked_after_invoice' => 'The plan cannot be changed after an invoice has been issued.',
         'admission_fee_non_negative' => 'Admission fee cannot be negative.',
         'admission_fee_exceeds_configured' => 'Admission fee cannot exceed the configured workspace admission fee.',
         'admission_fee_unauthorized' => 'You are not authorized to reduce or waive the admission fee.',

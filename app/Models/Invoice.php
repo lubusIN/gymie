@@ -284,6 +284,16 @@ class Invoice extends Model
     }
 
     /**
+     * Serialize invoice persistence against concurrent subscription deletion or updates.
+     *
+     * @param  array<string, mixed>  $options
+     */
+    public function save(array $options = []): bool
+    {
+        return DB::transaction(fn (): bool => parent::save($options), 3);
+    }
+
+    /**
      * Serialize invoice soft-delete and force-delete against concurrent payment writes.
      */
     public function delete(): ?bool

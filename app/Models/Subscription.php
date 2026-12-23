@@ -86,6 +86,23 @@ class Subscription extends Model
             ->whereIn('status', [Status::Ongoing->value, Status::Expiring->value]);
     }
 
+    /** Exclude discarded enrolments (manually expired without payment after invoice cancellation). */
+    #[Scope]
+    protected function notDiscarded(Builder $query): Builder
+    {
+        return $query->whereNot(function (Builder $discarded): void {
+            $discarded
+                ->where('status', Status::Expired->value)
+                ->whereDoesntHave('renewals')
+                ->whereHas('invoices', function (Builder $invoices): void {
+                    $invoices->withTrashed()
+                        ->where('status', Status::Cancelled->value)
+                        ->where('paid_amount', '<=', 0)
+                        ->whereDoesntHave('transactions');
+                });
+        });
+    }
+
     /**
      * Record subscription lifecycle changes on both relevant timelines.
      */
@@ -125,6 +142,23 @@ class Subscription extends Model
         });
 
         static::updating(function (self $subscription): void {
+            if ($subscription->isDirty('status')
+                && $subscription->status === Status::Expired
+                && $subscription->getRawOriginal('status') === Status::Upcoming->value) {
+                $lockedSubscription = self::query()
+                    ->withTrashed()
+                    ->lockForUpdate()
+                    ->find($subscription->getKey());
+
+                $target = $lockedSubscription ?? $subscription;
+
+                if ($target->renewals()->exists() || ! $target->hasCancelledInvoiceWithoutFinancialActivity()) {
+                    throw ValidationException::withMessages([
+                        'status' => __('app.validation.upcoming_subscription_cannot_expire'),
+                    ]);
+                }
+            }
+
             $memberChanged = $subscription->isDirty('member_id')
                 && (int) $subscription->getRawOriginal('member_id') !== (int) $subscription->member_id;
             $planChanged = $subscription->isDirty('plan_id')
@@ -200,6 +234,42 @@ class Subscription extends Model
     public function hasAssociatedInvoice(): bool
     {
         return $this->invoices()->withTrashed()->exists();
+    }
+
+    /**
+     * Determine whether this subscription's invoice is cancelled with no recorded financial activity.
+     */
+    public function hasCancelledInvoiceWithoutFinancialActivity(): bool
+    {
+        $invoice = $this->invoices()->withTrashed()->first();
+
+        return $invoice instanceof Invoice
+            && $invoice->status === Status::Cancelled
+            && ! $invoice->hasRecordedFinancialActivity();
+    }
+
+    /**
+     * Determine whether this subscription is a discarded enrolment (expired after invoice cancellation without payment).
+     */
+    public function isDiscardedEnrolment(): bool
+    {
+        return $this->status === Status::Expired
+            && ! $this->renewals()->exists()
+            && $this->hasCancelledInvoiceWithoutFinancialActivity();
+    }
+
+    /**
+     * Determine whether this subscription can be manually marked expired.
+     */
+    public function canBeManuallyExpired(): bool
+    {
+        if (in_array($this->status, [Status::Ongoing, Status::Expiring], true)) {
+            return true;
+        }
+
+        return $this->status === Status::Upcoming
+            && ! $this->renewals()->exists()
+            && $this->hasCancelledInvoiceWithoutFinancialActivity();
     }
 
     /**

@@ -50,6 +50,7 @@ return [
         'subscription_has_invoice' => 'لا يمكن حذف هذا الاشتراك لوجود فاتورة مرتبطة به.',
         'subscription_member_locked_after_invoice' => 'لا يمكن تغيير العضو بعد إصدار الفاتورة.',
         'subscription_plan_locked_after_invoice' => 'لا يمكن تغيير الخطة بعد إصدار الفاتورة.',
+        'upcoming_subscription_cannot_expire' => 'لا يمكن وضع علامة منتهي على الاشتراكات القادمة إلا بعد إلغاء فاتورة غير مدفوعة.',
         'admission_fee_non_negative' => 'لا يمكن أن تكون رسوم التسجيل سالبة.',
         'admission_fee_exceeds_configured' => 'لا يمكن أن تتجاوز رسوم التسجيل الرسوم المحددة في الإعدادات.',
         'admission_fee_unauthorized' => 'غير مصرح لك بتخفيض رسوم التسجيل أو الإعفاء منها.',

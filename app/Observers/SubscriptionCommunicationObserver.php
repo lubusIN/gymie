@@ -2,10 +2,13 @@
 
 namespace App\Observers;
 
+use App\Enums\CommunicationDeliveryStatus;
 use App\Enums\CommunicationTemplateKey;
 use App\Enums\Status;
+use App\Models\CommunicationDelivery;
 use App\Models\Subscription;
 use App\Services\Communication\CommunicationAutomationService;
+use App\Services\Communication\CommunicationDeliveryTracker;
 use App\Services\Communication\CommunicationService;
 use Illuminate\Support\Facades\Log;
 
@@ -14,6 +17,7 @@ class SubscriptionCommunicationObserver
     public function __construct(
         private readonly CommunicationAutomationService $automationService,
         private readonly CommunicationService $communicationService,
+        private readonly CommunicationDeliveryTracker $deliveryTracker,
     ) {}
 
     /** Confirm a membership renewal when the replacement subscription is created. */
@@ -43,6 +47,24 @@ class SubscriptionCommunicationObserver
             Status::Expired => CommunicationTemplateKey::MembershipExpired,
             default => null,
         };
+
+        if ($event === CommunicationTemplateKey::MembershipExpired && $subscription->isDiscardedEnrolment()) {
+            CommunicationDelivery::query()
+                ->where('related_type', $subscription->getMorphClass())
+                ->where('related_id', $subscription->getKey())
+                ->where('status', CommunicationDeliveryStatus::Queued->value)
+                ->whereHas('template', fn ($query) => $query->where('key', CommunicationTemplateKey::MembershipExpired->value))
+                ->get()
+                ->each(function (CommunicationDelivery $delivery): void {
+                    $this->deliveryTracker->skipped(
+                        (int) $delivery->getKey(),
+                        'Subscription enrolment was discarded.',
+                        (int) ($delivery->attempt_version ?: 1),
+                    );
+                });
+
+            return;
+        }
 
         if ($event === null || ! $this->automationService->shouldSend($event)) {
             return;

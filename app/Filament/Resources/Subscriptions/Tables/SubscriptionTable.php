@@ -244,7 +244,7 @@ class SubscriptionTable
                                     ->send();
                                 $livewire->dispatch('subscriptions-changed');
                             })
-                            ->visible(fn (Subscription $record): bool => in_array($record->status, [Status::Ongoing, Status::Expiring], true)),
+                            ->visible(fn (Subscription $record): bool => $record->canBeManuallyExpired()),
                     ])->dropdown(false),
                     ActionGroup::make([
                         self::editAction(),
@@ -340,7 +340,7 @@ class SubscriptionTable
                     return false;
                 }
 
-                if (! in_array($subscription->status, [Status::Expiring, Status::Expired], true)) {
+                if (! in_array($subscription->status, [Status::Expiring, Status::Expired], true) || $subscription->isDiscardedEnrolment()) {
                     return false;
                 }
 
@@ -356,6 +356,7 @@ class SubscriptionTable
 
                 return ! Subscription::query()
                     ->where('member_id', $subscription->member_id)
+                    ->where('status', '!=', Status::Expired->value)
                     ->where('start_date', '>', $today)
                     ->exists();
             })

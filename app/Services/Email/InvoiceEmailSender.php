@@ -5,6 +5,7 @@ namespace App\Services\Email;
 use App\Enums\CommunicationDeliveryStatus;
 use App\Enums\CommunicationRetryHandler;
 use App\Enums\CommunicationTemplateKey;
+use App\Enums\Status;
 use App\Mail\InvoiceIssuedMail;
 use App\Mail\InvoicePaymentReceiptMail;
 use App\Models\CommunicationDelivery;
@@ -167,8 +168,18 @@ final class InvoiceEmailSender
         $deliveryId = (int) $delivery->getKey();
         $effectiveAttemptVersion = $attemptVersion ?? (int) ($delivery->attempt_version ?: 1);
 
-        $this->deliveryTracker->withQueuedDeliveryLock($deliveryId, function (CommunicationDelivery $lockedDelivery) use ($invoice, $invoiceId, $toEmail, $note, $templateKey, $deliveryId, $effectiveAttemptVersion): void {
+        $this->deliveryTracker->withQueuedDeliveryLock($deliveryId, function (CommunicationDelivery $lockedDelivery) use ($invoiceId, $toEmail, $note, $templateKey, $deliveryId, $effectiveAttemptVersion): void {
+            $invoice = InvoiceDocument::loadForRendering(Invoice::query()->findOrFail($invoiceId));
             $memberName = $this->memberName($invoice);
+
+            if ($templateKey === CommunicationTemplateKey::InvoiceIssued && $invoice->status === Status::Cancelled) {
+                Log::info('Skipping invoice issued email: invoice has been cancelled.', [
+                    'invoice_id' => $invoiceId,
+                ]);
+                $this->deliveryTracker->skipped($deliveryId, 'Invoice has been cancelled.', $effectiveAttemptVersion);
+
+                return;
+            }
 
             if ($templateKey === CommunicationTemplateKey::PaymentReminder && ! $this->hasOutstandingBalance($invoice)) {
                 Log::info('Skipping payment reminder email: invoice no longer has an outstanding balance.', [

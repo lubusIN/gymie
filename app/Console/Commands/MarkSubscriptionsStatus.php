@@ -72,8 +72,7 @@ class MarkSubscriptionsStatus extends Command
         if ($runAll) {
             $upcomingCount = $this->updateStatusInChunks(Subscription::query()
                 ->where('start_date', '>', $today->toDateString())
-                ->where('status', '!=', 'renewed')
-                ->where('status', '!=', 'upcoming'), Status::Upcoming);
+                ->whereNotIn('status', ['expired', 'renewed', 'upcoming']), Status::Upcoming);
 
             if ($upcomingCount > 0) {
                 $summary[] = "{$upcomingCount} upcoming";

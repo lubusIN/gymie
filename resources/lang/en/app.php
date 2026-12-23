@@ -50,6 +50,7 @@ return [
         'subscription_has_invoice' => 'This subscription cannot be deleted because it has an associated invoice.',
         'subscription_member_locked_after_invoice' => 'The member cannot be changed after an invoice has been issued.',
         'subscription_plan_locked_after_invoice' => 'The plan cannot be changed after an invoice has been issued.',
+        'upcoming_subscription_cannot_expire' => 'Upcoming subscriptions can only be marked expired after cancelling an unpaid invoice.',
         'admission_fee_non_negative' => 'Admission fee cannot be negative.',
         'admission_fee_exceeds_configured' => 'Admission fee cannot exceed the configured workspace admission fee.',
         'admission_fee_unauthorized' => 'You are not authorized to reduce or waive the admission fee.',

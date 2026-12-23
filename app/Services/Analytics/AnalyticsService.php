@@ -248,12 +248,18 @@ class AnalyticsService
     public function membershipMetrics(AnalyticsDateRange $range): array
     {
         $referenceDate = $range->referenceDateString();
+        $today = CarbonImmutable::today(AppConfig::timezone())->toDateString();
 
         $activeMembers = Member::query()
-            ->whereHas('subscriptions', function (Builder $query) use ($referenceDate): void {
+            ->whereHas('subscriptions', function (Builder $query) use ($referenceDate, $today): void {
                 $query
-                    ->where('start_date', '<=', $referenceDate)
-                    ->where('end_date', '>=', $referenceDate);
+                    ->notDiscarded()
+                    ->whereDate('start_date', '<=', $referenceDate)
+                    ->whereDate('end_date', '>=', $referenceDate)
+                    ->when(
+                        $referenceDate >= $today,
+                        fn (Builder $current): Builder => $current->where('status', '!=', Status::Expired->value),
+                    );
             })
             ->count();
 
@@ -267,6 +273,7 @@ class AnalyticsService
             ->count();
 
         $expiredNotRenewed = Subscription::query()
+            ->notDiscarded()
             ->whereBetween('end_date', [$range->start->toDateString(), $range->end->toDateString()])
             ->whereDoesntHave('renewals')
             ->count();

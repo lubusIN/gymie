@@ -8,6 +8,7 @@ use App\Enums\CommunicationTemplateKey;
 use App\Jobs\SendCommunicationEmail;
 use App\Mail\CommunicationMail;
 use App\Models\CommunicationDelivery;
+use App\Models\Subscription;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -72,6 +73,14 @@ final class CommunicationService
     public function send(int $deliveryId, array $variables = [], ?int $attemptVersion = null): void
     {
         $this->deliveryTracker->withQueuedDeliveryLock($deliveryId, function (CommunicationDelivery $delivery) use ($deliveryId, $variables, $attemptVersion): void {
+            if ($delivery->related instanceof Subscription
+                && $delivery->template?->key === CommunicationTemplateKey::MembershipExpired
+                && $delivery->related->isDiscardedEnrolment()) {
+                $this->deliveryTracker->skipped($deliveryId, 'Subscription enrolment was discarded.', $attemptVersion);
+
+                return;
+            }
+
             $optOutReason = $this->preferenceService->emailOptOutReason($delivery->related);
 
             if ($delivery->channel === 'email' && $optOutReason !== null) {

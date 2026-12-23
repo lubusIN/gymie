@@ -63,10 +63,12 @@ class SubscriptionRenewalService
 
             if (
                 ! in_array($record->status, [Status::Ongoing, Status::Expiring, Status::Expired], true)
+                || $record->isDiscardedEnrolment()
                 || $record->start_date?->toDateString() > $today->toDateString()
                 || $record->end_date === null
                 || $record->end_date->toDateString() > $today->copy()->addDays(Helpers::getSubscriptionExpiringDays())->toDateString()
                 || Subscription::query()->where('member_id', $record->member_id)
+                    ->where('status', '!=', Status::Expired->value)
                     ->where('start_date', '>=', $today->copy()->addDay()->toDateString())->exists()
             ) {
                 throw ValidationException::withMessages(['renewal' => __('app.validation.renewal_not_eligible')]);

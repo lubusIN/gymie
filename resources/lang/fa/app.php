@@ -50,6 +50,7 @@ return [
         'subscription_has_invoice' => 'این اشتراک به دلیل داشتن فاکتور مرتبط قابل حذف نیست.',
         'subscription_member_locked_after_invoice' => 'پس از صدور فاکتور امکان تغییر عضو وجود ندارد.',
         'subscription_plan_locked_after_invoice' => 'پس از صدور فاکتور امکان تغییر پلن وجود ندارد.',
+        'upcoming_subscription_cannot_expire' => 'اشتراک‌های پیش‌رو فقط پس از لغو فاکتور پرداخت‌نشده قابل منقضی شدن هستند.',
         'admission_fee_non_negative' => 'هزینه ثبت‌نام نمی‌تواند منفی باشد.',
         'admission_fee_exceeds_configured' => 'هزینه ثبت‌نام نمی‌تواند از مبلغ تنظیم‌شده بیشتر باشد.',
         'admission_fee_unauthorized' => 'شما مجاز به کاهش یا معافیت هزینه ثبت‌نام نیستید.',

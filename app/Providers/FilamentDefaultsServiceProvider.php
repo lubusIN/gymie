@@ -166,18 +166,24 @@ final class FilamentDefaultsServiceProvider extends ServiceProvider
                 ->filtersTriggerAction(fn (Action $action): Action => $action
                     ->button()
                     ->label(__('app.actions.filter'))
+                    ->tooltip(__('app.actions.filter'))
                     ->icon(Heroicon::OutlinedFunnel)
                     ->color('gray')
                     ->extraAttributes(function (Action $action): array {
                         $hasActiveFilters = $action->getTable()->getActiveFiltersCount() > 0;
+                        $classes = $hasActiveFilters
+                            ? 'gymie-table-trigger-compact'
+                            : 'gymie-table-trigger-compact [&_.fi-btn-badge-ctn]:hidden';
 
-                        return $hasActiveFilters ? [] : ['class' => '[&_.fi-btn-badge-ctn]:hidden'];
+                        return ['class' => $classes];
                     }, merge: true))
                 ->columnManagerTriggerAction(fn (Action $action): Action => $action
                     ->button()
                     ->label(__('app.actions.columns'))
+                    ->tooltip(__('app.actions.columns'))
                     ->icon(Heroicon::OutlinedViewColumns)
-                    ->color('gray'));
+                    ->color('gray')
+                    ->extraAttributes(['class' => 'gymie-table-trigger-compact'], merge: true));
         });
 
         Select::configureUsing(function (Select $select): void {

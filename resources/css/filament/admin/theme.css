@@ -516,3 +516,133 @@ html:has(.fi-sc-actions.fi-sticky) {
 .fi-page:has(.gymie-staff-form) .fi-sc-actions.fi-sticky > .fi-ac {
     min-width: 0;
 }
+
+@media (max-width: 63.999rem) {
+    .fi-global-search-field .fi-input-wrp-suffix {
+        display: none;
+    }
+}
+
+@media (max-width: 39.999rem) {
+    .fi-topbar:not(.gymie-mobile-search-open) {
+        & > .fi-topbar-end > .fi-global-search-ctn {
+            flex: 0 0 auto;
+            width: auto;
+            max-width: none;
+            margin-inline-start: auto;
+            margin-inline-end: 0;
+        }
+
+        & .fi-global-search,
+        & .gymie-mobile-search-close-ctn {
+            display: none;
+        }
+    }
+
+    .fi-topbar.gymie-mobile-search-open {
+        & > .fi-topbar-open-sidebar-btn,
+        & > .fi-topbar-close-sidebar-btn,
+        & > .fi-topbar-start,
+        & > .fi-topbar-end > :not(.fi-global-search-ctn) {
+            display: none;
+        }
+
+        & > .fi-topbar-end {
+            width: 100%;
+        }
+
+        & > .fi-topbar-end > .fi-global-search-ctn {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex: 1 1 0%;
+            width: 100%;
+            max-width: none;
+            margin: 0;
+        }
+
+        & .gymie-mobile-search-open-btn {
+            display: none;
+        }
+
+        & .fi-global-search {
+            display: block;
+            flex: 1 1 0%;
+            min-width: 0;
+        }
+
+        & .gymie-mobile-search-close-ctn {
+            display: inline-flex;
+            flex-shrink: 0;
+        }
+
+        & .fi-global-search-results-ctn {
+            inset-inline: 0;
+            width: 100%;
+            max-width: none;
+        }
+    }
+
+    .gymie-mobile-search-open-btn,
+    .gymie-mobile-search-close-btn {
+        @apply size-9 rounded-lg bg-white ring-1 ring-gray-950/10;
+    }
+
+    .fi-ta-header-toolbar:has([data-table-tabs]) > :nth-child(2) {
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+
+    .fi-ta-header-toolbar .fi-ta-search-field {
+        flex: 1 1 0%;
+        min-width: 0;
+    }
+
+    .fi-ta-header-toolbar .gymie-table-trigger-compact {
+        min-width: 2.25rem;
+        min-height: 2.25rem;
+        padding-inline: 0.625rem;
+        gap: 0;
+        font-size: 0 !important;
+        line-height: 0 !important;
+
+        & .fi-icon {
+            width: 1.25rem;
+            height: 1.25rem;
+            margin: 0;
+        }
+
+        & .fi-btn-badge-ctn {
+            font-size: 0.75rem;
+            line-height: 1rem;
+            margin-inline-start: 0.25rem;
+        }
+    }
+
+    .fi-ta-header-toolbar .fi-dropdown-panel:has(.fi-ta-filters) {
+        max-height: min(72dvh, calc(100dvh - 10rem));
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        width: calc(100vw - 2rem);
+        max-width: 24rem;
+        padding-bottom: 0 !important;
+    }
+
+    .fi-ta-header-toolbar .fi-ta-filters-actions-ctn {
+        position: sticky;
+        bottom: 0;
+        z-index: 10;
+        margin-top: 0.5rem;
+        padding-block: 0.75rem;
+        background-color: #ffffff;
+        border-top: 1px solid #e5e7eb;
+    }
+
+    .fi-header:has(.gymie-members-mobile-actions) {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+    }
+}

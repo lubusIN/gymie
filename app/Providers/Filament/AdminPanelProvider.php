@@ -121,6 +121,14 @@ class AdminPanelProvider extends PanelProvider
                 fn (): View => view('filament.topbar.breadcrumbs'),
             )
             ->renderHook(
+                PanelsRenderHook::GLOBAL_SEARCH_START,
+                fn (): View => view('filament.topbar.mobile-search-open'),
+            )
+            ->renderHook(
+                PanelsRenderHook::GLOBAL_SEARCH_END,
+                fn (): View => view('filament.topbar.mobile-search-close'),
+            )
+            ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_AFTER,
                 fn (): HtmlString => new HtmlString(
                     Blade::render('@livewire(\\App\\Filament\\Livewire\\LocaleSwitcher::class, [], key(\'locale-switcher\'))')

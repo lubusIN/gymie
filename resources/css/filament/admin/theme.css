@@ -720,6 +720,62 @@ html:has(.fi-sc-actions.fi-sticky) {
         gap: 0.75rem;
     }
 
+    .fi-header.gymie-date-range-header {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+
+        & > .fi-header-actions-ctn {
+            display: contents;
+        }
+
+        & .gymie-date-range-actions {
+            order: 2;
+            margin-inline-start: auto;
+            flex-shrink: 0;
+        }
+
+        & .gymie-date-range-controls {
+            order: 3;
+            width: 100%;
+            justify-content: stretch;
+
+            & > *,
+            & .fi-sc,
+            & .fi-sc > *,
+            & .fi-sc-component,
+            & .fi-sc-flex,
+            & .fi-sc-flex > *,
+            & .fi-grid,
+            & .fi-grid-col,
+            & .fi-fo-field,
+            & .fi-input-wrp,
+            & .fi-select-input {
+                width: 100% !important;
+                max-width: none !important;
+                flex: 1 1 100% !important;
+            }
+        }
+    }
+
+    .gymie-mobile-icon-action {
+        min-width: 2.25rem;
+        min-height: 2.25rem;
+        padding-inline: 0.625rem;
+        gap: 0;
+        font-size: 0 !important;
+        line-height: 0 !important;
+
+        & .fi-icon {
+            width: 1.25rem;
+            height: 1.25rem;
+            margin: 0;
+        }
+    }
+
     .gymie-member-photo-field .filepond--root {
         max-width: 7.5rem;
     }

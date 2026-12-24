@@ -41,6 +41,7 @@ class ListExpenses extends ListRecordsWithTableTabs
         return view('filament.pages.date-range-header', [
             'page' => $this,
             'dateRangeForm' => $this->dateRangeForm,
+            'twoRowMobileHeader' => true,
         ]);
     }
 
@@ -63,8 +64,14 @@ class ListExpenses extends ListRecordsWithTableTabs
         return [
             Action::make('export_csv')
                 ->label(__('app.actions.export_csv'))
+                ->tooltip(__('app.actions.export_csv'))
                 ->icon('heroicon-o-arrow-down-tray')
                 ->color('gray')
+                ->outlined()
+                ->extraAttributes([
+                    'class' => 'gymie-mobile-icon-action',
+                    'aria-label' => __('app.actions.export_csv'),
+                ], merge: true)
                 ->action(fn (): StreamedResponse => $this->exportCsv()),
             CreateAction::make()
                 ->modalHeading(__('app.actions.new', ['resource' => ExpenseResource::getModelLabel()]))

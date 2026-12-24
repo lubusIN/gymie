@@ -9,6 +9,7 @@ $period = (string) ($page->filters['period'] ?? '7days');
 $actions = $page->getCachedHeaderActions();
 $actionsAlignment = $page->getHeaderActionsAlignment();
 $actionsBeforeForm = (bool) ($actionsBeforeForm ?? false);
+$twoRowMobileHeader = (bool) ($twoRowMobileHeader ?? false);
 
 $beforeActions = \Filament\Support\Facades\FilamentView::renderHook(
 \Filament\View\PanelsRenderHook::PAGE_HEADER_ACTIONS_BEFORE,
@@ -20,8 +21,8 @@ scopes: $page->getRenderHookScopes(),
 );
 @endphp
 
-<header @class(['fi-header', 'fi-header-has-breadcrumbs'=> $breadcrumbs])>
-    <div>
+<header @class(['fi-header', 'gymie-date-range-header' => $twoRowMobileHeader, 'fi-header-has-breadcrumbs'=> $breadcrumbs])>
+    <div class="gymie-date-range-header-title">
         @if ($breadcrumbs)
         <x-filament::breadcrumbs :breadcrumbs="$breadcrumbs" />
         @endif
@@ -48,7 +49,7 @@ scopes: $page->getRenderHookScopes(),
             :alignment="$actionsAlignment" />
         @endif
 
-        <div class="flex flex-wrap items-center justify-end gap-2">
+        <div class="gymie-date-range-controls flex flex-wrap items-center justify-end gap-2">
             {{ $dateRangeForm }}
 
             @if ($period === 'custom')
@@ -59,9 +60,11 @@ scopes: $page->getRenderHookScopes(),
         </div>
 
         @if (! $actionsBeforeForm && $actions)
-        <x-filament::actions
-            :actions="$actions"
-            :alignment="$actionsAlignment" />
+        <div class="gymie-date-range-actions">
+            <x-filament::actions
+                :actions="$actions"
+                :alignment="$actionsAlignment" />
+        </div>
         @endif
 
         {{ $afterActions }}

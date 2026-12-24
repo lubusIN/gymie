@@ -15,18 +15,20 @@
 
     <div class="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
         <div class="flex min-w-0 items-start gap-3 sm:items-center sm:gap-4">
-            @if ($avatarUrl !== null)
-                <img
-                    src="{{ $avatarUrl }}"
-                    alt="{{ $name }}"
-                    class="size-12 shrink-0 rounded-full object-cover ring-1 ring-gray-950/5 sm:size-20 dark:ring-white/10"
-                />
-            @else
-                <span
-                    class="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-gray-100 text-sm font-medium text-gray-700 ring-1 ring-gray-950/5 sm:size-20 sm:text-xl dark:bg-white/10 dark:text-gray-200 dark:ring-white/10"
-                >
-                    {{ $initials }}
-                </span>
+            @if ($showAvatar ?? true)
+                @if ($avatarUrl !== null)
+                    <img
+                        src="{{ $avatarUrl }}"
+                        alt="{{ $name }}"
+                        class="size-12 shrink-0 rounded-full object-cover ring-1 ring-gray-950/5 sm:size-20 dark:ring-white/10"
+                    />
+                @else
+                    <span
+                        class="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-gray-100 text-sm font-medium text-gray-700 ring-1 ring-gray-950/5 sm:size-20 sm:text-xl dark:bg-white/10 dark:text-gray-200 dark:ring-white/10"
+                    >
+                        {{ $initials }}
+                    </span>
+                @endif
             @endif
 
             <div class="flex min-w-0 flex-1 flex-col gap-1.5 sm:gap-3">
@@ -79,11 +81,18 @@
                             <span>{{ __('app.ui.modified_at_date', ['date' => $modifiedDate]) }}</span>
                         </span>
                     @endif
+
+                    @foreach ($extraMetadata ?? [] as $item)
+                        <span class="inline-flex items-center gap-1.5" @if (filled($item['tooltip'] ?? null)) title="{{ $item['tooltip'] }}" @endif>
+                            <x-filament::icon icon="heroicon-o-calendar" class="size-4 shrink-0 text-gray-400 dark:text-gray-500" />
+                            <span>{{ $item['label'] }}</span>
+                        </span>
+                    @endforeach
                 </div>
             </div>
         </div>
 
-        @if ($createdDate !== null || $modifiedDate !== null)
+        @if ($createdDate !== null || $modifiedDate !== null || filled($extraMetadata ?? []))
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-normal text-gray-500 sm:hidden dark:text-gray-400">
                 @if ($createdDate !== null)
                     <span class="inline-flex items-center gap-1.5 whitespace-nowrap">
@@ -98,6 +107,13 @@
                         <span>{{ __('app.ui.modified_at_date', ['date' => $modifiedDate]) }}</span>
                     </span>
                 @endif
+
+                @foreach ($extraMetadata ?? [] as $item)
+                    <span class="inline-flex items-center gap-1.5 whitespace-nowrap" @if (filled($item['tooltip'] ?? null)) title="{{ $item['tooltip'] }}" @endif>
+                        <x-filament::icon icon="heroicon-o-calendar" class="size-4 shrink-0 text-gray-400 dark:text-gray-500" />
+                        <span>{{ $item['label'] }}</span>
+                    </span>
+                @endforeach
             </div>
         @endif
 

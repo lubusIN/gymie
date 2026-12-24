@@ -90,6 +90,7 @@ class EnquiryInfolist
     private static function contactDetailsSection(): Section
     {
         return Section::make(__('app.ui.contact_details'))
+            ->extraAttributes(['class' => 'gymie-adaptive-details'], merge: true)
             ->schema([
                 Grid::make(['default' => 1, 'sm' => 3])->schema([
                     TextEntry::make('contact')
@@ -134,6 +135,7 @@ class EnquiryInfolist
     private static function leadDetailsSection(): Section
     {
         return Section::make(__('app.ui.lead_details'))
+            ->extraAttributes(['class' => 'gymie-adaptive-details'], merge: true)
             ->columns(['default' => 1, 'sm' => 2])
             ->schema([
                 TextEntry::make('user.name')
@@ -149,6 +151,7 @@ class EnquiryInfolist
                 TextEntry::make('lost_reason')
                     ->label(__('app.fields.lost_reason'))
                     ->visible(fn (Enquiry $record): bool => $record->status === Status::Lost)
+                    ->extraAttributes(['class' => 'gymie-infolist-stacked break-words'])
                     ->columnSpanFull(),
             ]);
     }
@@ -156,6 +159,7 @@ class EnquiryInfolist
     private static function preferencesSection(): Section
     {
         return Section::make(__('app.ui.preferences'))
+            ->extraAttributes(['class' => 'gymie-adaptive-details'], merge: true)
             ->columns(['default' => 1, 'sm' => 2])
             ->schema([
                 TextEntry::make('interested_in')

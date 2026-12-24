@@ -20,11 +20,13 @@ class StaffAttendancesTable
             ->columns([
                 TextColumn::make('staff.name')
                     ->label(__('app.staff_attendance.staff_member'))
+                    ->extraAttributes(['class' => 'min-w-[10.5rem] sm:min-w-[12rem]'])
                     ->searchable()
                     ->visible($showStaff),
                 TextColumn::make('checked_in_at')
                     ->label(__('app.fields.checked_in_at'))
                     ->dateTime('d M Y, h:i A', AppConfig::timezone())
+                    ->wrap(false)
                     ->sortable(),
                 TextColumn::make('checkedInBy.name')
                     ->label(__('app.fields.checked_in_by'))

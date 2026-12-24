@@ -51,20 +51,9 @@ class EnquiryTable
                     ->weight(FontWeight::Medium)
                     ->searchable(['name', 'contact', 'email'])
                     ->sortable()
-                    ->description(function (Enquiry $record): ?HtmlString {
-                        $contactLine = filled($record->contact)
-                            ? $record->contact
-                            : (filled($record->email) ? $record->email : null);
-                        $followUpHtml = self::formatNextFollowUp($record)->toHtml();
-
-                        if ($contactLine === null) {
-                            return new HtmlString('<span class="block sm:hidden">'.$followUpHtml.'</span>');
-                        }
-
-                        return new HtmlString(
-                            '<span>'.e($contactLine).'</span><span class="mt-1 block sm:hidden">'.$followUpHtml.'</span>',
-                        );
-                    })
+                    ->description(fn (Enquiry $record): ?string => filled($record->contact)
+                        ? $record->contact
+                        : (filled($record->email) ? $record->email : null))
                     ->extraAttributes(['class' => 'min-w-[10.5rem] sm:min-w-[12.5rem]'])
                     ->wrap(),
                 TextColumn::make('interested_in')
@@ -105,8 +94,7 @@ class EnquiryTable
                     })
                     ->placeholder('—')
                     ->wrap(false)
-                    ->toggleable()
-                    ->visibleFrom('xl'),
+                    ->toggleable(),
                 TextColumn::make('user.name')
                     ->label(__('app.fields.lead_owner'))
                     ->formatStateUsing(fn (?string $state, Enquiry $record): ?HtmlString => self::formatLeadOwner($record->user))
@@ -114,14 +102,12 @@ class EnquiryTable
                     ->sortable()
                     ->placeholder('—')
                     ->wrap(false)
-                    ->toggleable()
-                    ->visibleFrom('lg'),
+                    ->toggleable(),
                 TextColumn::make('next_follow_up_display')
                     ->label(__('app.fields.next_follow_up'))
                     ->state(fn (Enquiry $record): HtmlString => self::formatNextFollowUp($record))
                     ->tooltip(fn (Enquiry $record): ?string => $record->nextFollowUp?->schedule_date?->format('d M Y'))
-                    ->wrap(false)
-                    ->visibleFrom('sm'),
+                    ->wrap(false),
                 TextColumn::make('status')
                     ->badge()
                     ->label(__('app.fields.status')),

@@ -2,13 +2,11 @@
 
 namespace App\Filament\Resources\Attendances\Tables;
 
-use App\Models\Attendance;
 use App\Support\AppConfig;
 use App\Support\Filament\TableUi;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
-use Illuminate\Support\HtmlString;
 
 /**
  * Shared attendance table configuration for the workspace and member profile.
@@ -27,13 +25,9 @@ class AttendanceTable
                     ->label(__('app.fields.member_code'))
                     ->searchable()
                     ->wrap(false)
-                    ->visibleFrom('sm')
                     ->visible($showMember),
                 TextColumn::make('member.name')
                     ->label(__('app.resources.members.singular'))
-                    ->description(fn (Attendance $record): ?HtmlString => $showMember && filled($record->member?->code)
-                        ? new HtmlString('<span class="block sm:hidden">'.e($record->member->code).'</span>')
-                        : null)
                     ->extraAttributes(['class' => 'min-w-[10.5rem] sm:min-w-[12rem]'])
                     ->searchable()
                     ->visible($showMember),

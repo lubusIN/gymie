@@ -59,11 +59,7 @@ class MemberTable
                 TableUi::identityColumn(
                     'name',
                     __('app.resources.members.singular'),
-                    fn (Member $record): HtmlString => new HtmlString(
-                        filled($record->contact)
-                            ? '<span>'.e($record->code).'</span><span class="block sm:hidden">'.e($record->contact).'</span>'
-                            : e($record->code),
-                    ),
+                    fn (Member $record): string => $record->code,
                 )
                     ->searchable(['name', 'code', 'contact', 'email'])
                     ->sortable(),
@@ -71,8 +67,7 @@ class MemberTable
                     ->label(__('app.fields.phone'))
                     ->placeholder('—')
                     ->wrap(false)
-                    ->toggleable()
-                    ->visibleFrom('sm'),
+                    ->toggleable(),
                 TextColumn::make('subscription_summary')
                     ->label(__('app.resources.subscriptions.singular'))
                     ->state(fn (Member $record): HtmlString|string|null => self::subscriptionSummary($record))
@@ -81,8 +76,7 @@ class MemberTable
                     ->visible(fn (): bool => auth()->user()?->can('viewAny', Subscription::class) ?? false)
                     ->extraAttributes(['class' => 'min-w-[11rem]'])
                     ->wrap()
-                    ->toggleable()
-                    ->visibleFrom('md'),
+                    ->toggleable(),
                 TextColumn::make('last_visit_at')
                     ->label(__('app.fields.last_visit'))
                     ->state(fn (Member $record): ?HtmlString => self::formatLastVisit($record->last_visit_at))
@@ -90,14 +84,12 @@ class MemberTable
                     ->placeholder(__('app.attendance.never_visited'))
                     ->sortable()
                     ->wrap(false)
-                    ->toggleable()
-                    ->visibleFrom('md'),
+                    ->toggleable(),
                 TextColumn::make('visits_last_30_days')
                     ->label(__('app.fields.visits_last_30_days'))
                     ->numeric()
                     ->sortable()
-                    ->toggleable()
-                    ->visibleFrom('xl'),
+                    ->toggleable(),
                 TextColumn::make('status')
                     ->badge()
                     ->label(__('app.fields.status')),

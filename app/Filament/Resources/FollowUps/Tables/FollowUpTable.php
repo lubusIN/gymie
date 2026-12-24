@@ -214,20 +214,9 @@ class FollowUpTable
                         ->orWhere('contact', 'like', "%{$search}%")
                         ->orWhere('email', 'like', "%{$search}%"),
                 ))
-                ->description(function (FollowUp $record): HtmlString {
-                    $contactLine = filled($record->enquiry?->contact)
-                        ? $record->enquiry->contact
-                        : (filled($record->enquiry?->email) ? $record->enquiry->email : null);
-                    $methodLabel = self::methodLabel($record->method);
-
-                    if ($contactLine === null) {
-                        return new HtmlString('<span class="block sm:hidden">'.e($methodLabel).'</span>');
-                    }
-
-                    return new HtmlString(
-                        '<span>'.e($contactLine).'</span><span class="block sm:hidden">'.e($methodLabel).'</span>',
-                    );
-                })
+                ->description(fn (FollowUp $record): ?string => filled($record->enquiry?->contact)
+                    ? $record->enquiry->contact
+                    : (filled($record->enquiry?->email) ? $record->enquiry->email : null))
                 ->url(fn (FollowUp $record): ?string => $record->enquiry_id
                     ? EnquiryResource::getUrl('view', ['record' => $record->enquiry_id])
                     : null)
@@ -236,8 +225,7 @@ class FollowUpTable
             TextColumn::make('method')
                 ->label(__('app.fields.method'))
                 ->formatStateUsing(fn (?string $state): string => self::methodLabel($state))
-                ->wrap(false)
-                ->visibleFrom('sm'),
+                ->wrap(false),
             TextColumn::make('schedule_date')
                 ->label(__('app.fields.schedule_date'))
                 ->state(fn (FollowUp $record): HtmlString => self::formatScheduleDate($record))
@@ -250,8 +238,7 @@ class FollowUpTable
                     ? self::formatStaffOwner($record->user)
                     : null)
                 ->placeholder('—')
-                ->wrap(false)
-                ->visibleFrom('md'),
+                ->wrap(false),
             TextColumn::make('status')
                 ->label(__('app.fields.status'))
                 ->badge()

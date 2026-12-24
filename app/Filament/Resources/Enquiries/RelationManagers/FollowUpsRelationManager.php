@@ -61,16 +61,6 @@ class FollowUpsRelationManager extends RelationManager
                 TextColumn::make('schedule_date')
                     ->label(__('app.fields.schedule_date'))
                     ->state(fn (FollowUp $record): HtmlString => TableUi::formatFollowUpDate($record->schedule_date, showUrgency: false))
-                    ->description(function (FollowUp $record): ?HtmlString {
-                        if (blank($record->method)) {
-                            return null;
-                        }
-
-                        $key = 'app.options.follow_up_method.'.$record->method;
-                        $label = Lang::has($key) ? __($key) : Str::headline($record->method);
-
-                        return new HtmlString('<span class="block sm:hidden">'.e($label).'</span>');
-                    })
                     ->tooltip(fn (FollowUp $record): ?string => $record->schedule_date?->format('d M Y'))
                     ->toggleable(false),
                 TextColumn::make('method')
@@ -85,13 +75,11 @@ class FollowUpsRelationManager extends RelationManager
                         return Lang::has($key) ? __($key) : Str::headline($state);
                     })
                     ->wrap(false)
-                    ->visibleFrom('sm')
                     ->toggleable(false),
                 TextColumn::make('user.name')
                     ->label(__('app.fields.handled_by'))
                     ->placeholder(__('app.placeholders.na'))
                     ->wrap(false)
-                    ->visibleFrom('md')
                     ->toggleable(false),
                 TextColumn::make('status')
                     ->label(__('app.fields.status'))

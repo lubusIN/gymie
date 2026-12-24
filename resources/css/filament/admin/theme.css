@@ -712,7 +712,7 @@ html:has(.fi-sc-actions.fi-sticky) {
         border-top: 1px solid #e5e7eb;
     }
 
-    .fi-header:has(.gymie-members-mobile-actions) {
+    .fi-resource-list-records-page .fi-header:has(.fi-header-actions-ctn) {
         flex-direction: row;
         flex-wrap: wrap;
         align-items: center;

@@ -8,6 +8,7 @@ use App\Filament\Resources\Attendances\AttendanceResource;
 use App\Filament\Resources\CommunicationDeliveries\CommunicationDeliveryResource;
 use App\Filament\Resources\CommunicationTemplates\CommunicationTemplateResource;
 use App\Filament\Resources\Enquiries\EnquiryResource;
+use App\Filament\Resources\Enquiries\Pages\ViewEnquiry;
 use App\Filament\Resources\Expenses\ExpenseResource;
 use App\Filament\Resources\FollowUps\FollowUpResource;
 use App\Filament\Resources\Invoices\InvoiceResource;
@@ -123,7 +124,7 @@ class AdminPanelProvider extends PanelProvider
                 function (): View|string {
                     $page = Livewire::current();
 
-                    if (! is_object($page) || in_array($page::class, [ViewMember::class, ViewUser::class], true)) {
+                    if (! is_object($page) || in_array($page::class, [ViewMember::class, ViewUser::class, ViewEnquiry::class], true)) {
                         return '';
                     }
 

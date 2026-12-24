@@ -84,16 +84,16 @@
         </div>
 
         @if ($createdDate !== null || $modifiedDate !== null)
-            <div class="flex flex-col gap-1 text-sm font-normal text-gray-500 sm:hidden dark:text-gray-400">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-normal text-gray-500 sm:hidden dark:text-gray-400">
                 @if ($createdDate !== null)
-                    <span class="inline-flex items-center gap-1.5">
+                    <span class="inline-flex items-center gap-1.5 whitespace-nowrap">
                         <x-filament::icon icon="heroicon-o-calendar" class="size-4 shrink-0 text-gray-400 dark:text-gray-500" />
                         <span>{{ __('app.ui.created_at_date', ['date' => $createdDate]) }}</span>
                     </span>
                 @endif
 
                 @if ($modifiedDate !== null)
-                    <span class="inline-flex items-center gap-1.5">
+                    <span class="inline-flex items-center gap-1.5 whitespace-nowrap">
                         <x-filament::icon icon="heroicon-o-calendar" class="size-4 shrink-0 text-gray-400 dark:text-gray-500" />
                         <span>{{ __('app.ui.modified_at_date', ['date' => $modifiedDate]) }}</span>
                     </span>

@@ -791,7 +791,7 @@ html:has(.fi-sc-actions.fi-sticky) {
 
     .gymie-adaptive-details .fi-in-entry:not(.gymie-infolist-stacked):not(:has(.gymie-infolist-stacked)) {
         display: grid;
-        grid-template-columns: minmax(7.25rem, 38%) minmax(0, 1fr);
+        grid-template-columns: minmax(0, 45fr) minmax(0, 55fr);
         align-items: start;
         column-gap: 0.75rem;
 

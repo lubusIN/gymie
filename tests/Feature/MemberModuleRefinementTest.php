@@ -288,8 +288,9 @@ it('renders member view header, underline tabs, invoices tab, and timezone-aware
         ->assertSee('Kabir Singh')
         ->assertDontSee('Member Kabir Singh')
         ->assertSee('Code: GYM-500')
-        ->assertSeeHtml('size-14')
+        ->assertSeeHtml('size-12')
         ->assertSeeHtml('sm:size-20')
+        ->assertSee('Back to members')
         ->assertSee('Subscriptions (1)')
         ->assertSee('Invoices (1)')
         ->assertSee('Total visits');

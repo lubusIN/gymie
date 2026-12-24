@@ -501,6 +501,7 @@ return [
         'lead_details' => 'جزئیات سرنخ',
         'contact_details' => 'اطلاعات تماس',
         'created_at_date' => 'ایجاد: :date',
+        'back_to' => 'بازگشت به :target',
         'joined_at_date' => 'تاریخ پیوستن: :date',
         'modified_at_date' => 'ویرایش: :date',
         'converted_at_date' => 'تبدیل: :date',

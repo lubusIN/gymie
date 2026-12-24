@@ -501,6 +501,7 @@ return [
         'lead_details' => 'Détails du prospect',
         'contact_details' => 'Coordonnées',
         'created_at_date' => 'Créé : :date',
+        'back_to' => 'Retour à :target',
         'joined_at_date' => 'Rejoint : :date',
         'modified_at_date' => 'Modifié : :date',
         'converted_at_date' => 'Converti : :date',

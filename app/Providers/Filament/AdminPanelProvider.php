@@ -12,10 +12,12 @@ use App\Filament\Resources\Expenses\ExpenseResource;
 use App\Filament\Resources\FollowUps\FollowUpResource;
 use App\Filament\Resources\Invoices\InvoiceResource;
 use App\Filament\Resources\Members\MemberResource;
+use App\Filament\Resources\Members\Pages\ViewMember;
 use App\Filament\Resources\Plans\PlanResource;
 use App\Filament\Resources\Services\ServiceResource;
 use App\Filament\Resources\StaffLeaves\StaffLeaveResource;
 use App\Filament\Resources\Subscriptions\SubscriptionResource;
+use App\Filament\Resources\Users\Pages\ViewUser;
 use App\Filament\Resources\Users\UserResource;
 use App\Http\Middleware\RedirectToWorkspaceSetup;
 use App\Http\Middleware\SetAppLocale;
@@ -116,6 +118,18 @@ class AdminPanelProvider extends PanelProvider
             ->databaseNotifications()
             ->globalSearchKeyBindings(['command+k', 'ctrl+k'])
             ->globalSearchFieldKeyBindingSuffix()
+            ->renderHook(
+                PanelsRenderHook::PAGE_HEADER_HEADING_BEFORE,
+                function (): View|string {
+                    $page = Livewire::current();
+
+                    if (! is_object($page) || in_array($page::class, [ViewMember::class, ViewUser::class], true)) {
+                        return '';
+                    }
+
+                    return view('filament.components.mobile-parent-link', ['page' => $page]);
+                },
+            )
             ->renderHook(
                 PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
                 fn (): View => view('filament.topbar.breadcrumbs'),

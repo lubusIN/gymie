@@ -501,6 +501,7 @@ return [
         'lead_details' => 'Lead details',
         'contact_details' => 'Contact details',
         'created_at_date' => 'Created: :date',
+        'back_to' => 'Back to :target',
         'joined_at_date' => 'Joined: :date',
         'modified_at_date' => 'Modified: :date',
         'converted_at_date' => 'Converted: :date',

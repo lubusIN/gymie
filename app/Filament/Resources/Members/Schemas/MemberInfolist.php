@@ -133,7 +133,7 @@ class MemberInfolist
                         TextEntry::make('email')
                             ->label(__('app.fields.email'))
                             ->placeholder('—')
-                            ->extraAttributes(['class' => 'gymie-infolist-stacked break-words']),
+                            ->extraAttributes(['class' => 'break-words']),
                         TextEntry::make('emergency_contact')
                             ->label(__('app.fields.emergency_contact'))
                             ->placeholder('—'),
@@ -145,7 +145,7 @@ class MemberInfolist
                             ->label(__('app.fields.address'))
                             ->placeholder('—')
                             ->columnSpanFull()
-                            ->extraAttributes(['class' => 'gymie-infolist-stacked break-words']),
+                            ->extraAttributes(['class' => 'break-words']),
                         Grid::make(['default' => 1, 'sm' => 2])
                             ->schema([
                                 TextEntry::make('country')

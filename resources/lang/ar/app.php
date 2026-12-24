@@ -501,6 +501,7 @@ return [
         'lead_details' => 'تفاصيل العميل المحتمل',
         'contact_details' => 'بيانات الاتصال',
         'created_at_date' => 'تاريخ الإنشاء: :date',
+        'back_to' => 'العودة إلى :target',
         'joined_at_date' => 'تاريخ الانضمام: :date',
         'modified_at_date' => 'تاريخ التعديل: :date',
         'converted_at_date' => 'تاريخ التحويل: :date',

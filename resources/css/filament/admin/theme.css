@@ -80,7 +80,7 @@
     }
 }
 
-@media (max-width: 63.999rem) {
+@media (min-width: 40rem) and (max-width: 63.999rem) {
     .fi-header .fi-breadcrumbs {
         @apply mb-1 block max-w-full;
     }
@@ -104,6 +104,12 @@
 
     .fi-header .fi-breadcrumbs-item-label {
         @apply truncate;
+    }
+}
+
+@media (max-width: 39.999rem) {
+    .fi-header .fi-breadcrumbs {
+        display: none !important;
     }
 }
 
@@ -743,29 +749,73 @@ html:has(.fi-sc-actions.fi-sticky) {
         }
     }
 
+    .gymie-profile-header {
+        & .gymie-profile-heading {
+            font-size: 1.25rem;
+            line-height: 1.35;
+        }
+
+        & .gymie-mobile-status-badge .gymie-record-status-badge {
+            font-size: 0.75rem;
+            line-height: 1rem;
+            padding: 0.125rem 0.5rem;
+        }
+
+        & .fi-header-actions-ctn > .fi-ac {
+            display: flex;
+            width: 100%;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem;
+
+            & > .fi-btn {
+                flex: 1 1 auto;
+                justify-content: center;
+            }
+
+            & > .fi-btn.fi-color-primary {
+                flex: 1.35 1 auto;
+            }
+
+            & > .fi-dropdown,
+            & > .fi-ac-icon-btn-group {
+                flex: 0 0 auto;
+            }
+
+            & > .fi-dropdown .fi-icon-btn {
+                min-width: 2.5rem;
+                min-height: 2.5rem;
+            }
+        }
+    }
+
     .gymie-adaptive-details .fi-in-entry:not(.gymie-infolist-stacked):not(:has(.gymie-infolist-stacked)) {
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: 0.75rem 1rem;
+        display: grid;
+        grid-template-columns: minmax(7.25rem, 38%) minmax(0, 1fr);
+        align-items: start;
+        column-gap: 0.75rem;
 
         & > .fi-in-entry-label-col {
-            flex: 0 1 auto;
             min-width: 0;
         }
 
+        & .fi-in-entry-label {
+            text-align: start;
+            overflow-wrap: break-word;
+        }
+
         & > .fi-in-entry-content-col {
-            flex: 0 1 auto;
             min-width: 0;
         }
 
         & .fi-in-entry-content-ctn {
-            justify-content: flex-end;
+            justify-content: flex-start;
         }
 
         & .fi-in-entry-content {
-            text-align: end;
+            text-align: start;
             overflow-wrap: anywhere;
+            word-break: normal;
         }
     }
 

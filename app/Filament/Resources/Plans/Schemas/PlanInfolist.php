@@ -18,6 +18,7 @@ class PlanInfolist
             ->columns(1)
             ->components([
                 Grid::make(['default' => 1, 'sm' => 2])
+                    ->extraAttributes(['class' => 'gymie-adaptive-details'])
                     ->schema([
                         TextEntry::make('code')
                             ->label(__('app.fields.code')),
@@ -36,6 +37,7 @@ class PlanInfolist
                         TextEntry::make('description')
                             ->label(__('app.fields.description'))
                             ->placeholder('—')
+                            ->extraAttributes(['class' => 'gymie-infolist-stacked break-words'])
                             ->columnSpanFull(),
                     ]),
             ]);

@@ -26,6 +26,7 @@ class ExpenseInfolist
                     'default' => 1,
                     'sm' => 2,
                 ])
+                    ->extraAttributes(['class' => 'gymie-adaptive-details'])
                     ->schema([
                         TextEntry::make('category')
                             ->label(__('app.fields.category'))
@@ -48,6 +49,7 @@ class ExpenseInfolist
                             ->placeholder(__('app.placeholders.dash')),
                         TextEntry::make('notes')
                             ->label(__('app.fields.note'))
+                            ->extraAttributes(['class' => 'gymie-infolist-stacked break-words'])
                             ->columnSpanFull()
                             ->visible(fn (Expense $record): bool => filled($record->notes)),
                         TextEntry::make('receipt_path')
@@ -72,6 +74,7 @@ class ExpenseInfolist
                     ]),
                 Section::make(__('app.titles.payment_details'))
                     ->compact()
+                    ->extraAttributes(['class' => 'gymie-adaptive-details'], merge: true)
                     ->columns([
                         'default' => 1,
                         'sm' => 2,
@@ -107,6 +110,7 @@ class ExpenseInfolist
                             ->visible(fn (Expense $record): bool => self::latestReversal($record) !== null),
                         TextEntry::make('reversal_reason')
                             ->label(__('app.fields.reversal_reason'))
+                            ->extraAttributes(['class' => 'gymie-infolist-stacked break-words'])
                             ->state(fn (Expense $record): ?string => self::latestReversal($record)?->getExtraProperty('reason'))
                             ->placeholder(__('app.placeholders.dash'))
                             ->columnSpanFull()

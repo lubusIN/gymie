@@ -40,12 +40,14 @@ class ServiceTable
                 TextColumn::make('name')
                     ->label(__('app.fields.name'))
                     ->weight(FontWeight::Medium)
+                    ->extraAttributes(['class' => 'min-w-[9rem]'])
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('description')
                     ->label(__('app.fields.description'))
                     ->limit(60)
                     ->placeholder('—')
+                    ->extraAttributes(['class' => 'min-w-[12rem]'])
                     ->searchable()
                     ->wrap(),
                 TextColumn::make('plans_count')
@@ -77,9 +79,11 @@ class ServiceTable
                     ->label(__('app.fields.created_at'))
                     ->date('d M Y', AppConfig::timezone())
                     ->sortable()
+                    ->wrap(false)
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('id')
                     ->label(__('app.fields.id'))
+                    ->wrap(false)
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->defaultSort('id', 'desc')

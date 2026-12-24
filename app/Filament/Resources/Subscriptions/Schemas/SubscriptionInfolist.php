@@ -73,6 +73,7 @@ class SubscriptionInfolist
     {
         return Section::make()
             ->key('subscription_details')
+            ->extraAttributes(['class' => 'gymie-adaptive-details'], merge: true)
             ->columns(['default' => 1, 'sm' => 3])
             ->schema([
                 TextEntry::make('plan.name')

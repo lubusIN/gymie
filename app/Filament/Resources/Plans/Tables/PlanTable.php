@@ -76,9 +76,11 @@ class PlanTable
                     ->label(__('app.fields.created_at'))
                     ->date('d M Y', AppConfig::timezone())
                     ->sortable()
+                    ->wrap(false)
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('id')
                     ->label(__('app.fields.id'))
+                    ->wrap(false)
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->defaultSort('id', 'desc')

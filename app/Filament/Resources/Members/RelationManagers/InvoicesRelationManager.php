@@ -48,10 +48,12 @@ class InvoicesRelationManager extends RelationManager
             ->columns([
                 TextColumn::make('number')
                     ->label(__('app.fields.invoice_number'))
+                    ->wrap(false)
                     ->toggleable(false),
                 TextColumn::make('date')
                     ->label(__('app.fields.invoice_date'))
                     ->date('d M Y')
+                    ->wrap(false)
                     ->sortable()
                     ->toggleable(false),
                 TextColumn::make('due_date')
@@ -59,24 +61,28 @@ class InvoicesRelationManager extends RelationManager
                     ->date('d M Y')
                     ->description(fn (Invoice $record): ?string => InvoiceDisplay::overdueAge($record))
                     ->color(fn (Invoice $record): ?string => InvoiceDisplay::overdueAge($record) === null ? null : 'danger')
+                    ->wrap(false)
                     ->sortable()
                     ->toggleable(false),
                 TextColumn::make('total_amount')
                     ->label(__('app.fields.total'))
                     ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
                     ->sortable()
+                    ->wrap(false)
                     ->alignEnd()
                     ->toggleable(false),
                 TextColumn::make('paid_amount')
                     ->label(__('app.fields.paid'))
                     ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
                     ->sortable()
+                    ->wrap(false)
                     ->alignEnd()
                     ->toggleable(false),
                 TextColumn::make('due_amount')
                     ->label(__('app.fields.due'))
                     ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
                     ->sortable()
+                    ->wrap(false)
                     ->alignEnd()
                     ->toggleable(false),
                 TextColumn::make('status')

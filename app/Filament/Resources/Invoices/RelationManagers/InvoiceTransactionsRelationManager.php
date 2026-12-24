@@ -55,10 +55,12 @@ class InvoiceTransactionsRelationManager extends RelationManager
                         ->format('h:i A')),
                 TextColumn::make('payment_method')
                     ->label(__('app.fields.method'))
+                    ->wrap(false)
                     ->formatStateUsing(fn (?string $state): string => $state ? PaymentMethod::channelLabel($state) : __('app.placeholders.dash')),
                 TextColumn::make('amount')
                     ->label(__('app.fields.amount'))
                     ->alignEnd()
+                    ->wrap(false)
                     ->formatStateUsing(fn ($state, InvoiceTransaction $record): string => ($record->type === 'refund' ? '−' : '+').$this->invoice()->formatAmount(abs((float) $state)))
                     ->color(fn (InvoiceTransaction $record): string => $record->type === 'refund' ? 'danger' : 'success')
                     ->weight(FontWeight::SemiBold),
@@ -68,6 +70,7 @@ class InvoiceTransactionsRelationManager extends RelationManager
                         'Initial payment' => __('app.transactions.initial_payment'),
                         default => (string) $state,
                     })
+                    ->extraAttributes(['class' => 'min-w-[10rem]'])
                     ->wrap()
                     ->placeholder(__('app.placeholders.dash')),
             ])

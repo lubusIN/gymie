@@ -52,6 +52,7 @@ class ExpenseTable
                 TextColumn::make('category')
                     ->label(__('app.fields.category'))
                     ->searchable()
+                    ->wrap(false)
                     ->formatStateUsing(fn (?string $state): string => Helpers::getExpenseCategoryLabel($state)
                         ?? (filled($state) ? $state : __('app.placeholders.dash'))),
                 TextColumn::make('date')
@@ -66,6 +67,7 @@ class ExpenseTable
                     ->label(__('app.fields.amount'))
                     ->formatStateUsing(fn ($state): string => Helpers::formatCurrency((float) $state))
                     ->alignEnd()
+                    ->wrap(false)
                     ->sortable(),
                 TextColumn::make('status')
                     ->label(__('app.fields.status'))
@@ -73,10 +75,12 @@ class ExpenseTable
                 TextColumn::make('paid_at')
                     ->label(__('app.fields.paid_at'))
                     ->dateTime('d M Y, h:i A', AppConfig::timezone())
+                    ->wrap(false)
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('payment_method')
                     ->label(__('app.fields.payment_method'))
                     ->formatStateUsing(fn (?string $state): string => ExpensePaymentMethod::tryFrom((string) $state)?->getLabel() ?? __('app.placeholders.dash'))
+                    ->wrap(false)
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('payment_reference')
                     ->label(__('app.fields.payment_reference'))
@@ -84,6 +88,7 @@ class ExpenseTable
                 TextColumn::make('created_at')
                     ->label(__('app.fields.created_at'))
                     ->since()
+                    ->wrap(false)
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([

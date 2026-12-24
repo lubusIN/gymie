@@ -75,7 +75,8 @@ class InvoiceInfolist
     {
         return Section::make(__('app.titles.invoice_details'))
             ->key('invoice_details')
-            ->columns(2)
+            ->extraAttributes(['class' => 'gymie-adaptive-details'], merge: true)
+            ->columns(['default' => 1, 'sm' => 2])
             ->columnSpan([
                 'default' => 1,
                 'xl' => 2,
@@ -120,10 +121,12 @@ class InvoiceInfolist
                         : __('app.placeholders.na')),
                 TextEntry::make('discount_note')
                     ->label(__('app.fields.discount_note'))
+                    ->extraAttributes(['class' => 'gymie-infolist-stacked break-words'])
                     ->columnSpanFull()
                     ->visible(fn (Invoice $record): bool => filled($record->discount_note)),
                 TextEntry::make('admission_fee_adjustment')
                     ->label(__('app.fields.admission_fee_adjustment'))
+                    ->extraAttributes(['class' => 'gymie-infolist-stacked break-words'])
                     ->columnSpanFull()
                     ->visible(fn (Invoice $record): bool => AdmissionFee::canAdjust(auth()->user())
                         && $record->admission_fee_adjusted_at !== null)

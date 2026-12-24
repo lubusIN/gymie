@@ -59,20 +59,17 @@ class SubscriptionTable
                     ->sortable(),
                 TableUi::identityColumn('plan.name', __('app.fields.plan'), fn (Subscription $record): ?string => $record->plan?->code)
                     ->searchable(['name', 'code'])
-                    ->sortable()
-                    ->visibleFrom('sm'),
+                    ->sortable(),
                 TextColumn::make('start_date')
                     ->label(__('app.fields.start_date'))
                     ->state(fn (Subscription $record): HtmlString|string => TableUi::calendarDate($record->start_date))
                     ->sortable()
-                    ->wrap(false)
-                    ->visibleFrom('lg'),
+                    ->wrap(false),
                 TextColumn::make('end_date')
                     ->label(__('app.fields.end_date'))
                     ->state(fn (Subscription $record): HtmlString|string => TableUi::calendarDate($record->end_date))
                     ->sortable()
-                    ->wrap(false)
-                    ->visibleFrom('md'),
+                    ->wrap(false),
                 TextColumn::make('days_remaining')
                     ->label(__('app.fields.days_left'))
                     ->state(fn (Subscription $record): ?int => in_array($record->status, [Status::Ongoing, Status::Expiring], true)
@@ -85,8 +82,7 @@ class SubscriptionTable
                         ? 'warning'
                         : null)
                     ->placeholder('—')
-                    ->wrap(false)
-                    ->visibleFrom('md'),
+                    ->wrap(false),
                 TextColumn::make('status')
                     ->label(__('app.fields.status'))
                     ->badge(),

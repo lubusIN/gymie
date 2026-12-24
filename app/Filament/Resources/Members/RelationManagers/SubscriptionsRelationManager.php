@@ -67,6 +67,8 @@ class SubscriptionsRelationManager extends RelationManager
                 TextColumn::make('plan.name')
                     ->label(__('app.fields.plan'))
                     ->description(fn (Subscription $record): ?string => $record->plan?->code)
+                    ->extraAttributes(['class' => 'min-w-[10.5rem]'])
+                    ->wrap()
                     ->toggleable(false),
                 TextColumn::make('start_date')
                     ->label(__('app.fields.start_date'))
@@ -82,6 +84,7 @@ class SubscriptionsRelationManager extends RelationManager
                     ->label(__('app.widgets.days_left'))
                     ->state(fn (Subscription $record): ?int => $record->daysRemaining())
                     ->placeholder(__('app.placeholders.na'))
+                    ->wrap(false)
                     ->toggleable(false),
                 TextColumn::make('status')
                     ->label(__('app.fields.status'))

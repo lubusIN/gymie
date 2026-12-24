@@ -17,11 +17,13 @@ class ServiceInfolist
             ->columns(1)
             ->components([
                 Section::make('')
+                    ->extraAttributes(['class' => 'gymie-adaptive-details'], merge: true)
                     ->schema([
                         TextEntry::make('name')
                             ->label(__('app.fields.name')),
                         TextEntry::make('description')
-                            ->label(__('app.fields.description')),
+                            ->label(__('app.fields.description'))
+                            ->extraAttributes(['class' => 'gymie-infolist-stacked break-words']),
                     ])->columns(1),
             ]);
     }

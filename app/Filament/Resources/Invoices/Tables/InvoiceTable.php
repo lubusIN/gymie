@@ -39,6 +39,7 @@ final class InvoiceTable
                     ->weight(FontWeight::Medium)
                     ->description(fn (Invoice $record): ?string => $record->trashed() ? __('app.status.deleted') : null)
                     ->color(fn (Invoice $record): ?string => $record->trashed() ? 'danger' : null)
+                    ->wrap(false)
                     ->searchable(),
                 TableUi::identityColumn(
                     'subscription.member.name',
@@ -66,12 +67,14 @@ final class InvoiceTable
                     ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
                     ->weight(FontWeight::Medium)
                     ->sortable()
+                    ->wrap(false)
                     ->alignEnd(),
                 TextColumn::make('due_amount')
                     ->label(__('app.fields.due'))
                     ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
                     ->color(fn (Invoice $record): ?string => (float) ($record->due_amount ?? 0) <= 0 ? 'gray' : null)
                     ->sortable()
+                    ->wrap(false)
                     ->alignEnd(),
                 TextColumn::make('status')
                     ->badge(),
@@ -79,24 +82,28 @@ final class InvoiceTable
                     ->label(__('app.fields.fee'))
                     ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
                     ->sortable()
+                    ->wrap(false)
                     ->alignEnd()
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('discount_amount')
                     ->label(__('app.fields.discount'))
                     ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
                     ->sortable()
+                    ->wrap(false)
                     ->alignEnd()
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('paid_amount')
                     ->label(__('app.fields.paid'))
                     ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
                     ->sortable()
+                    ->wrap(false)
                     ->alignEnd()
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('tax')
                     ->label(__('app.fields.tax'))
                     ->formatStateUsing(fn ($state, Invoice $record): string => $record->formatAmount($state))
                     ->sortable()
+                    ->wrap(false)
                     ->alignEnd()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])

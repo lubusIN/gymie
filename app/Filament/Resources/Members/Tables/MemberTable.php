@@ -79,6 +79,7 @@ class MemberTable
                     ->description(fn (Member $record): ?string => self::subscriptionDescription($record))
                     ->placeholder(__('app.ui.no_active_subscription'))
                     ->visible(fn (): bool => auth()->user()?->can('viewAny', Subscription::class) ?? false)
+                    ->extraAttributes(['class' => 'min-w-[11rem]'])
                     ->wrap()
                     ->toggleable()
                     ->visibleFrom('md'),
@@ -103,34 +104,42 @@ class MemberTable
                 TextColumn::make('email')
                     ->label(__('app.fields.email'))
                     ->placeholder('—')
+                    ->extraAttributes(['class' => 'min-w-[13rem] max-w-[20rem]'])
+                    ->wrap()
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('gender')
                     ->label(__('app.fields.gender'))
                     ->formatStateUsing(fn (?string $state): ?string => self::translatedOption('gender', $state))
                     ->placeholder('—')
+                    ->wrap(false)
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('dob')
                     ->label(__('app.fields.dob'))
                     ->date('d M Y')
                     ->placeholder('—')
+                    ->wrap(false)
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('source')
                     ->label(__('app.fields.source'))
                     ->formatStateUsing(fn (?string $state): ?string => self::translatedOption('source', $state))
                     ->placeholder('—')
+                    ->wrap(false)
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('emergency_contact')
                     ->label(__('app.fields.emergency_contact'))
                     ->placeholder('—')
+                    ->wrap(false)
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('created_at')
                     ->label(__('app.fields.created_at'))
                     ->date('d M Y', AppConfig::timezone())
                     ->sortable()
+                    ->wrap(false)
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('id')
                     ->label(__('app.fields.id'))
                     ->searchable()
+                    ->wrap(false)
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->defaultSort('id', 'desc')

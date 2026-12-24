@@ -98,7 +98,7 @@ final class TableUi
             ->label($label)
             ->weight(FontWeight::Medium)
             ->description($subtitle)
-            ->extraAttributes(['class' => '[&_.fi-ta-text-description]:mt-1'])
+            ->extraAttributes(['class' => 'min-w-[11.5rem] sm:min-w-[13rem] [&_.fi-ta-text-description]:mt-1'])
             ->wrap();
     }
 

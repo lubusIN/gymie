@@ -54,6 +54,7 @@ class EnquiryTable
                     ->description(fn (Enquiry $record): ?string => filled($record->contact)
                         ? $record->contact
                         : (filled($record->email) ? $record->email : null))
+                    ->extraAttributes(['class' => 'min-w-[11.5rem] sm:min-w-[13rem]'])
                     ->wrap(),
                 TextColumn::make('interested_in')
                     ->label(__('app.fields.interested_in'))

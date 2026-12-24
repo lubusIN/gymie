@@ -855,3 +855,62 @@ html:has(.fi-sc-actions.fi-sticky) {
         max-width: 8.25rem;
     }
 }
+
+.fi-ta-table {
+    & .fi-ta-cell:has(.fi-badge) {
+        white-space: nowrap;
+    }
+
+    & > thead > tr > th.fi-ta-actions-header-cell:last-child,
+    & > tbody > tr > td.fi-ta-cell:has(> .fi-ta-actions:not(.fi-ta-actions-before-columns-position)) {
+        position: sticky;
+        inset-inline-end: 0;
+        z-index: 1;
+        background-clip: padding-box;
+    }
+
+    & > thead > tr > th.fi-ta-actions-header-cell:last-child {
+        z-index: 2;
+        background-color: var(--gray-50);
+    }
+
+    & > tbody > tr > td.fi-ta-cell:has(> .fi-ta-actions:not(.fi-ta-actions-before-columns-position)) {
+        background-color: #ffffff;
+        box-shadow: -1px 0 0 0 var(--gray-200);
+    }
+
+    & > tbody > tr:hover > td.fi-ta-cell:has(> .fi-ta-actions:not(.fi-ta-actions-before-columns-position)),
+    & > tbody > tr.fi-selected > td.fi-ta-cell:has(> .fi-ta-actions:not(.fi-ta-actions-before-columns-position)) {
+        background-color: var(--gray-50);
+    }
+
+    & > tbody > tr:has(.fi-ta-actions [aria-expanded='true']) > td.fi-ta-cell:has(> .fi-ta-actions:not(.fi-ta-actions-before-columns-position)),
+    & > tbody > tr > td.fi-ta-cell:has(> .fi-ta-actions:not(.fi-ta-actions-before-columns-position)):focus-within {
+        z-index: 20;
+    }
+}
+
+[dir='rtl'] .fi-ta-table > tbody > tr > td.fi-ta-cell:has(> .fi-ta-actions:not(.fi-ta-actions-before-columns-position)),
+:dir(rtl) .fi-ta-table > tbody > tr > td.fi-ta-cell:has(> .fi-ta-actions:not(.fi-ta-actions-before-columns-position)) {
+    box-shadow: 1px 0 0 0 var(--gray-200);
+}
+
+.dark .fi-ta-table {
+    & > thead > tr > th.fi-ta-actions-header-cell:last-child {
+        background-color: var(--gray-800);
+    }
+
+    & > tbody > tr > td.fi-ta-cell:has(> .fi-ta-actions:not(.fi-ta-actions-before-columns-position)) {
+        background-color: var(--gray-900);
+        box-shadow: -1px 0 0 0 rgba(255, 255, 255, 0.1);
+    }
+
+    & > tbody > tr:hover > td.fi-ta-cell:has(> .fi-ta-actions:not(.fi-ta-actions-before-columns-position)),
+    & > tbody > tr.fi-selected > td.fi-ta-cell:has(> .fi-ta-actions:not(.fi-ta-actions-before-columns-position)) {
+        background-color: var(--gray-800);
+    }
+}
+
+:is(.dark[dir='rtl'], .dark :dir(rtl)) .fi-ta-table > tbody > tr > td.fi-ta-cell:has(> .fi-ta-actions:not(.fi-ta-actions-before-columns-position)) {
+    box-shadow: 1px 0 0 0 rgba(255, 255, 255, 0.1);
+}

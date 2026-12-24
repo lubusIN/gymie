@@ -63,15 +63,10 @@ class ListExpenses extends ListRecordsWithTableTabs
     {
         return [
             Action::make('export_csv')
-                ->label(__('app.actions.export_csv'))
-                ->tooltip(__('app.actions.export_csv'))
+                ->label(__('app.actions.export'))
                 ->icon('heroicon-o-arrow-down-tray')
                 ->color('gray')
                 ->outlined()
-                ->extraAttributes([
-                    'class' => 'gymie-mobile-icon-action',
-                    'aria-label' => __('app.actions.export_csv'),
-                ], merge: true)
                 ->action(fn (): StreamedResponse => $this->exportCsv()),
             CreateAction::make()
                 ->modalHeading(__('app.actions.new', ['resource' => ExpenseResource::getModelLabel()]))

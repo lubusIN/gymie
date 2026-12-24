@@ -35,7 +35,7 @@ class MemberInfolist
                 Tabs::make(__('app.resources.members.singular'))
                     ->key('member_sections')
                     ->contained(false)
-                    ->extraAttributes(['class' => 'gymie-enquiry-tabs gymie-member-tabs'])
+                    ->extraAttributes(['class' => 'gymie-enquiry-tabs'])
                     ->persistTabInQueryString()
                     ->tabs([
                         Tab::make('details')
@@ -123,6 +123,7 @@ class MemberInfolist
     private static function contactDetailsSection(): Section
     {
         return Section::make(__('app.ui.contact_details'))
+            ->extraAttributes(['class' => 'gymie-adaptive-details'], merge: true)
             ->schema([
                 Grid::make(['default' => 1, 'sm' => 3])
                     ->schema([
@@ -132,7 +133,7 @@ class MemberInfolist
                         TextEntry::make('email')
                             ->label(__('app.fields.email'))
                             ->placeholder('—')
-                            ->extraAttributes(['class' => 'break-words']),
+                            ->extraAttributes(['class' => 'gymie-infolist-stacked break-words']),
                         TextEntry::make('emergency_contact')
                             ->label(__('app.fields.emergency_contact'))
                             ->placeholder('—'),
@@ -144,7 +145,7 @@ class MemberInfolist
                             ->label(__('app.fields.address'))
                             ->placeholder('—')
                             ->columnSpanFull()
-                            ->extraAttributes(['class' => 'break-words']),
+                            ->extraAttributes(['class' => 'gymie-infolist-stacked break-words']),
                         Grid::make(['default' => 1, 'sm' => 2])
                             ->schema([
                                 TextEntry::make('country')
@@ -167,6 +168,7 @@ class MemberInfolist
     private static function membershipOverviewSection(): Section
     {
         return Section::make(__('app.ui.membership_overview'))
+            ->extraAttributes(['class' => 'gymie-adaptive-details'], merge: true)
             ->columns(['default' => 1, 'sm' => 2])
             ->schema([
                 TextEntry::make('email_communication_enabled')
@@ -194,6 +196,7 @@ class MemberInfolist
     private static function fitnessProfileSection(): Section
     {
         return Section::make(__('app.ui.fitness_profile'))
+            ->extraAttributes(['class' => 'gymie-adaptive-details'], merge: true)
             ->columns(['default' => 1, 'sm' => 3])
             ->schema([
                 TextEntry::make('gender')
@@ -212,13 +215,14 @@ class MemberInfolist
                     ->label(__('app.fields.health_issues'))
                     ->placeholder('—')
                     ->columnSpanFull()
-                    ->extraAttributes(['class' => 'break-words']),
+                    ->extraAttributes(['class' => 'gymie-infolist-stacked break-words']),
             ]);
     }
 
     private static function attendanceSummarySection(): Section
     {
         return Section::make()
+            ->extraAttributes(['class' => 'gymie-adaptive-details'], merge: true)
             ->columns(['default' => 1, 'sm' => 3])
             ->schema([
                 TextEntry::make('last_visit_summary')

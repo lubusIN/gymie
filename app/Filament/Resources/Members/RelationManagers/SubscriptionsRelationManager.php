@@ -102,6 +102,9 @@ class SubscriptionsRelationManager extends RelationManager
                             ->modalHeading(__('app.actions.renew'))
                             ->modalSubmitActionLabel(__('app.actions.renew'))
                             ->modalWidth(Width::SixExtraLarge)
+                            ->extraModalWindowAttributes(['class' => 'gymie-mobile-fullscreen-modal'])
+                            ->stickyModalHeader()
+                            ->stickyModalFooter()
                             ->closeModalByClickingAway(false)
                             ->visible(function (Subscription $record): bool {
                                 if (! in_array($record->status?->value, ['expiring', 'expired'], true)) {

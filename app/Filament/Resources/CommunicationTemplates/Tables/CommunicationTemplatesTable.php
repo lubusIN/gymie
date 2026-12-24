@@ -294,6 +294,9 @@ class CommunicationTemplatesTable
                             ->modalAlignment(Alignment::Start)
                             ->modalHeading(__('app.actions.edit', ['resource' => Str::lower(CommunicationTemplateResource::getModelLabel())]))
                             ->modalWidth(Width::ThreeExtraLarge)
+                            ->extraModalWindowAttributes(['class' => 'gymie-mobile-fullscreen-modal'])
+                            ->stickyModalHeader()
+                            ->stickyModalFooter()
                             ->closeModalByClickingAway(false)
                             ->schema(fn (Schema $schema): Schema => CommunicationTemplateForm::configure($schema)),
                         DeleteAction::make()

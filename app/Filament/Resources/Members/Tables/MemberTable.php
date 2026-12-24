@@ -360,6 +360,7 @@ class MemberTable
             ->modalHeading(__('app.actions.add_subscription'))
             ->modalSubmitActionLabel(__('filament-actions::create.single.modal.actions.create.label'))
             ->modalWidth(Width::SixExtraLarge)
+            ->extraModalWindowAttributes(['class' => 'gymie-mobile-fullscreen-modal'])
             ->stickyModalHeader()
             ->stickyModalFooter()
             ->closeModalByClickingAway(false)

@@ -332,6 +332,9 @@ class SubscriptionTable
             ->modalHeading(__('app.actions.renew'))
             ->modalSubmitActionLabel(__('app.actions.renew'))
             ->modalWidth(Width::SixExtraLarge)
+            ->extraModalWindowAttributes(['class' => 'gymie-mobile-fullscreen-modal'])
+            ->stickyModalHeader()
+            ->stickyModalFooter()
             ->closeModalByClickingAway(false)
             ->visible(function (?Subscription $record, $livewire): bool {
                 $subscription = self::resolveTargetSubscription($record, $livewire);

@@ -102,6 +102,9 @@ class ExpiringSoonSubscriptionsTableWidget extends TableWidget
                         ->modalHeading(__('app.titles.renew_subscription'))
                         ->modalSubmitActionLabel(__('app.actions.renew'))
                         ->modalWidth(Width::SixExtraLarge)
+                        ->extraModalWindowAttributes(['class' => 'gymie-mobile-fullscreen-modal'])
+                        ->stickyModalHeader()
+                        ->stickyModalFooter()
                         ->closeModalByClickingAway(false)
                         ->visible(function (Subscription $record): bool {
                             if ($record->renewals()->exists()) {

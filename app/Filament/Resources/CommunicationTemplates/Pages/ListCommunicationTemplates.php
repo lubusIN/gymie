@@ -27,6 +27,9 @@ class ListCommunicationTemplates extends ListRecordsWithTableTabs
                 ->modalAlignment(Alignment::Start)
                 ->modalHeading(__('app.actions.new', ['resource' => Str::lower(CommunicationTemplateResource::getModelLabel())]))
                 ->modalWidth(Width::ThreeExtraLarge)
+                ->extraModalWindowAttributes(['class' => 'gymie-mobile-fullscreen-modal'])
+                ->stickyModalHeader()
+                ->stickyModalFooter()
                 ->closeModalByClickingAway(false)
                 ->schema(fn (Schema $schema): Schema => CommunicationTemplateForm::configure($schema)),
         ];

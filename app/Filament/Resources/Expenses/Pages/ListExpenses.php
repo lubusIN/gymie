@@ -72,6 +72,9 @@ class ListExpenses extends ListRecordsWithTableTabs
                 ->modalAlignment(Alignment::Start)
                 ->createAnother(false)
                 ->modalWidth(Width::FourExtraLarge)
+                ->extraModalWindowAttributes(['class' => 'gymie-mobile-fullscreen-modal'])
+                ->stickyModalHeader()
+                ->stickyModalFooter()
                 ->closeModalByClickingAway(false)
                 ->after(fn (?Component $livewire = null) => $livewire?->dispatch('expenses-changed'))
                 ->hidden(! Expense::exists()),

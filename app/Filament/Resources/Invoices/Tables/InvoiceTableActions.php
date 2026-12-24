@@ -159,6 +159,9 @@ final class InvoiceTableActions
             ->modalHeading(fn (Invoice $record): string => __('app.titles.edit_invoice_number', ['number' => $record->number]))
             ->modalSubmitActionLabel(__('app.actions.save_changes'))
             ->modalWidth(Width::FiveExtraLarge)
+            ->extraModalWindowAttributes(['class' => 'gymie-mobile-fullscreen-modal'])
+            ->stickyModalHeader()
+            ->stickyModalFooter()
             ->fillForm(function (Invoice $record): array {
                 $data = $record->attributesToArray();
 

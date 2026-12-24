@@ -179,6 +179,9 @@ class ExpenseTable
                             ->modalAlignment(Alignment::Start)
                             ->modalHeading(__('app.actions.edit', ['resource' => __('app.resources.expenses.singular')]))
                             ->modalWidth(Width::FourExtraLarge)
+                            ->extraModalWindowAttributes(['class' => 'gymie-mobile-fullscreen-modal'])
+                            ->stickyModalHeader()
+                            ->stickyModalFooter()
                             ->closeModalByClickingAway(false)
                             ->using(fn (Expense $record, array $data): Expense => $record->applyChanges($data))
                             ->after(fn (?Component $livewire = null) => $livewire?->dispatch('expenses-changed')),
@@ -224,6 +227,9 @@ class ExpenseTable
                     ->modalAlignment(Alignment::Start)
                     ->createAnother(false)
                     ->modalWidth(Width::FourExtraLarge)
+                    ->extraModalWindowAttributes(['class' => 'gymie-mobile-fullscreen-modal'])
+                    ->stickyModalHeader()
+                    ->stickyModalFooter()
                     ->closeModalByClickingAway(false)
                     ->after(fn (?Component $livewire = null) => $livewire?->dispatch('expenses-changed'))
                     ->visible(fn () => ! Expense::exists()),

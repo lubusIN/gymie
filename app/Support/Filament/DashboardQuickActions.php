@@ -304,6 +304,9 @@ final class DashboardQuickActions
             ->modalHeading(__('app.actions.add_expense'))
             ->createAnother(false)
             ->modalWidth(Width::FourExtraLarge)
+            ->extraModalWindowAttributes(['class' => 'gymie-mobile-fullscreen-modal'])
+            ->stickyModalHeader()
+            ->stickyModalFooter()
             ->closeModalByClickingAway(false)
             ->schema(fn (Schema $schema): Schema => ExpenseForm::configure($schema));
     }

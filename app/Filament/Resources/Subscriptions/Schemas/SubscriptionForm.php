@@ -365,6 +365,7 @@ final class SubscriptionForm
             ->modalHeading(__('app.actions.new', ['resource' => mb_strtolower(__('app.resources.subscriptions.singular'))]))
             ->modalIcon(null)
             ->modalWidth(Width::SixExtraLarge)
+            ->extraModalWindowAttributes(['class' => 'gymie-mobile-fullscreen-modal'])
             ->stickyModalHeader()
             ->stickyModalFooter()
             ->closeModalByClickingAway(false)

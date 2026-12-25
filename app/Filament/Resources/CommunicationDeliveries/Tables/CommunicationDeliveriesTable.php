@@ -43,6 +43,8 @@ class CommunicationDeliveriesTable
                 TextColumn::make('recipient')
                     ->label(__('app.communication.fields.recipient'))
                     ->searchable()
+                    ->extraAttributes(['class' => 'min-w-[12rem] max-w-[18rem] [overflow-wrap:anywhere]'])
+                    ->wrap()
                     ->placeholder('—'),
                 TextColumn::make('status')
                     ->label(__('app.fields.status'))

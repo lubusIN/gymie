@@ -18,6 +18,7 @@ class StaffLeaveInfolist
             ->columns(1)
             ->components([
                 Grid::make(['default' => 1, 'sm' => 2])
+                    ->extraAttributes(['class' => 'gymie-adaptive-details'], merge: true)
                     ->schema([
                         TextEntry::make('type')
                             ->label(__('app.fields.leave_type')),
@@ -38,11 +39,13 @@ class StaffLeaveInfolist
                             ->placeholder(__('app.placeholders.na')),
                         TextEntry::make('reason')
                             ->label(__('app.fields.reason'))
+                            ->extraAttributes(['class' => 'gymie-infolist-stacked'], merge: true)
                             ->columnSpanFull(),
                     ]),
                 Section::make(__('app.staff_leave.review_details'))
                     ->secondary()
                     ->compact()
+                    ->extraAttributes(['class' => 'gymie-adaptive-details'], merge: true)
                     ->schema([
                         TextEntry::make('reviewedBy.name')
                             ->label(__('app.fields.reviewed_by'))
@@ -54,6 +57,7 @@ class StaffLeaveInfolist
                         TextEntry::make('review_note')
                             ->label(__('app.fields.review_note'))
                             ->placeholder(__('app.placeholders.na'))
+                            ->extraAttributes(['class' => 'gymie-infolist-stacked'], merge: true)
                             ->columnSpanFull(),
                     ])
                     ->columns(2)
@@ -61,6 +65,7 @@ class StaffLeaveInfolist
                 Section::make(__('app.staff_leave.cancellation_details'))
                     ->secondary()
                     ->compact()
+                    ->extraAttributes(['class' => 'gymie-adaptive-details'], merge: true)
                     ->schema([
                         TextEntry::make('cancelledBy.name')
                             ->label(__('app.fields.cancelled_by'))
@@ -72,6 +77,7 @@ class StaffLeaveInfolist
                         TextEntry::make('cancellation_reason')
                             ->label(__('app.fields.cancellation_reason'))
                             ->placeholder(__('app.placeholders.na'))
+                            ->extraAttributes(['class' => 'gymie-infolist-stacked'], merge: true)
                             ->columnSpanFull(),
                     ])
                     ->columns(2)

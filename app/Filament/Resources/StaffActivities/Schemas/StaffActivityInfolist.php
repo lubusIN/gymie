@@ -17,6 +17,7 @@ class StaffActivityInfolist
             ->components([
                 Section::make(__('app.staff_activity.details'))
                     ->columns(3)
+                    ->extraAttributes(['class' => 'gymie-adaptive-details'], merge: true)
                     ->schema([
                         TextEntry::make('causer.name')->label(__('app.staff_activity.staff')),
                         TextEntry::make('event')

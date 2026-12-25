@@ -90,6 +90,7 @@ class UserInfolist
     {
         return Section::make(__('app.ui.personal_information'))
             ->columns(3)
+            ->extraAttributes(['class' => 'gymie-adaptive-details'], merge: true)
             ->schema([
                 TextEntry::make('email')->label(__('app.fields.email')),
                 TextEntry::make('contact')->label(__('app.fields.contact')),
@@ -119,8 +120,11 @@ class UserInfolist
     private static function locationSection(): Section
     {
         return Section::make(__('app.ui.location'))
+            ->extraAttributes(['class' => 'gymie-adaptive-details'], merge: true)
             ->schema([
-                TextEntry::make('address')->label(__('app.fields.address')),
+                TextEntry::make('address')
+                    ->label(__('app.fields.address'))
+                    ->extraAttributes(['class' => 'gymie-infolist-stacked'], merge: true),
                 Group::make()
                     ->schema([
                         TextEntry::make('country')->label(__('app.fields.country')),

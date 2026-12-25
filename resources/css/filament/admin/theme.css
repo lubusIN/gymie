@@ -530,7 +530,7 @@ html:has(.fi-sc-actions.fi-sticky) {
         @apply gap-0 p-0;
 
         & > .fi-grid-col {
-            @apply px-6 py-4;
+            @apply px-4 py-4 sm:px-6;
 
             &:not(:last-child) {
                 @apply border-b border-gray-200;

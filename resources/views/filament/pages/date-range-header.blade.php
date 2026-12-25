@@ -10,6 +10,7 @@ $actions = $page->getCachedHeaderActions();
 $actionsAlignment = $page->getHeaderActionsAlignment();
 $actionsBeforeForm = (bool) ($actionsBeforeForm ?? false);
 $twoRowMobileHeader = (bool) ($twoRowMobileHeader ?? false);
+$headerClass = $headerClass ?? null;
 
 $beforeActions = \Filament\Support\Facades\FilamentView::renderHook(
 \Filament\View\PanelsRenderHook::PAGE_HEADER_ACTIONS_BEFORE,
@@ -21,7 +22,7 @@ scopes: $page->getRenderHookScopes(),
 );
 @endphp
 
-<header @class(['fi-header', 'gymie-date-range-header' => $twoRowMobileHeader, 'fi-header-has-breadcrumbs'=> $breadcrumbs])>
+<header @class(['fi-header', 'gymie-date-range-header' => $twoRowMobileHeader, $headerClass => filled($headerClass), 'fi-header-has-breadcrumbs'=> $breadcrumbs])>
     <div class="gymie-date-range-header-title">
         @if ($breadcrumbs)
         <x-filament::breadcrumbs :breadcrumbs="$breadcrumbs" />
@@ -44,18 +45,22 @@ scopes: $page->getRenderHookScopes(),
         {{ $beforeActions }}
 
         @if ($actionsBeforeForm && $actions)
-        <x-filament::actions
-            :actions="$actions"
-            :alignment="$actionsAlignment" />
+        <div class="gymie-date-range-actions">
+            <x-filament::actions
+                :actions="$actions"
+                :alignment="$actionsAlignment" />
+        </div>
         @endif
 
         <div class="gymie-date-range-controls flex flex-wrap items-center justify-end gap-2">
             {{ $dateRangeForm }}
 
             @if ($period === 'custom')
-            <x-filament::button color="gray" outlined size="sm" wire:click="applyCustomRangeFromFilters">
-                {{ __('app.dashboard.actions.apply') }}
-            </x-filament::button>
+            <div class="gymie-date-range-apply">
+                <x-filament::button color="gray" outlined size="sm" wire:click="applyCustomRangeFromFilters">
+                    {{ __('app.dashboard.actions.apply') }}
+                </x-filament::button>
+            </div>
             @endif
         </div>
 

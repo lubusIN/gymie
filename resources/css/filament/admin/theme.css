@@ -595,12 +595,6 @@ html:has(.fi-sc-actions.fi-sticky) {
     }
 }
 
-@media (min-width: 40rem) {
-    .fi-header.gymie-dashboard-date-range-header .gymie-date-range-field .fi-fo-field-label-ctn {
-        display: none;
-    }
-}
-
 @media (max-width: 39.999rem) {
     .fi-topbar:not(.gymie-mobile-search-open) {
         & > .fi-topbar-end > .fi-global-search-ctn {
@@ -774,29 +768,6 @@ html:has(.fi-sc-actions.fi-sticky) {
             & .fi-select-input {
                 width: 100% !important;
                 max-width: none !important;
-                flex: 1 1 100% !important;
-            }
-        }
-    }
-
-    .fi-header.gymie-dashboard-date-range-header {
-        & .gymie-date-range-controls {
-            gap: 0.75rem 0.625rem;
-
-            & .fi-sc.fi-inline {
-                gap: 0.75rem 0.625rem;
-            }
-
-            & .fi-sc.fi-inline > div:has(.gymie-date-range-field) {
-                width: auto !important;
-                flex: 1 1 calc(50% - 0.3125rem) !important;
-                min-width: 9.5rem;
-            }
-
-            & .gymie-date-range-apply {
-                display: flex;
-                justify-content: flex-end;
-                width: 100%;
                 flex: 1 1 100% !important;
             }
         }

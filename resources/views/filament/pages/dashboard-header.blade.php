@@ -3,5 +3,4 @@
     'dateRangeForm' => $this->form,
     'actionsBeforeForm' => true,
     'twoRowMobileHeader' => true,
-    'headerClass' => 'gymie-dashboard-date-range-header',
 ])

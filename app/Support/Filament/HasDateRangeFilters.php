@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Builder;
 trait HasDateRangeFilters
 {
     /** Configure the shared preset and custom date-range controls. */
-    protected function configureDateRangeFilters(Schema $schema, bool $showMobileCustomLabels = false): Schema
+    protected function configureDateRangeFilters(Schema $schema): Schema
     {
         return $schema
             ->inline()
@@ -45,28 +45,22 @@ trait HasDateRangeFilters
                         'class' => 'w-full sm:w-56',
                     ]),
                 DatePicker::make('startDate')
-                    ->label(__('app.fields.from'))
-                    ->hiddenLabel(! $showMobileCustomLabels)
+                    ->hiddenLabel()
                     ->placeholder(__('app.dashboard.filters.start'))
                     ->hidden(fn (Get $get): bool => $get('period') !== 'custom')
                     ->live()
                     ->grow(false)
                     ->extraFieldWrapperAttributes([
-                        'class' => $showMobileCustomLabels
-                            ? 'gymie-date-range-field w-full sm:w-40'
-                            : 'w-full sm:w-40',
+                        'class' => 'w-full sm:w-40',
                     ]),
                 DatePicker::make('endDate')
-                    ->label(__('app.fields.to'))
-                    ->hiddenLabel(! $showMobileCustomLabels)
+                    ->hiddenLabel()
                     ->placeholder(__('app.dashboard.filters.end'))
                     ->hidden(fn (Get $get): bool => $get('period') !== 'custom')
                     ->live()
                     ->grow(false)
                     ->extraFieldWrapperAttributes([
-                        'class' => $showMobileCustomLabels
-                            ? 'gymie-date-range-field w-full sm:w-40'
-                            : 'w-full sm:w-40',
+                        'class' => 'w-full sm:w-40',
                     ]),
             ]);
     }

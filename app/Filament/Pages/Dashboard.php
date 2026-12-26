@@ -77,7 +77,7 @@ class Dashboard extends \Filament\Pages\Dashboard
      */
     public function form(Schema $schema): Schema
     {
-        return $this->configureDateRangeFilters($schema, showMobileCustomLabels: true);
+        return $this->configureDateRangeFilters($schema);
     }
 
     /**

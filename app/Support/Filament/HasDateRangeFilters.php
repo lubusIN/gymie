@@ -45,22 +45,22 @@ trait HasDateRangeFilters
                         'class' => 'w-full sm:w-56',
                     ]),
                 DatePicker::make('startDate')
-                    ->hiddenLabel()
+                    ->label(__('app.fields.from'))
                     ->placeholder(__('app.dashboard.filters.start'))
                     ->hidden(fn (Get $get): bool => $get('period') !== 'custom')
                     ->live()
                     ->grow(false)
                     ->extraFieldWrapperAttributes([
-                        'class' => 'w-full sm:w-40',
+                        'class' => 'gymie-date-range-field w-full sm:w-40',
                     ]),
                 DatePicker::make('endDate')
-                    ->hiddenLabel()
+                    ->label(__('app.fields.to'))
                     ->placeholder(__('app.dashboard.filters.end'))
                     ->hidden(fn (Get $get): bool => $get('period') !== 'custom')
                     ->live()
                     ->grow(false)
                     ->extraFieldWrapperAttributes([
-                        'class' => 'w-full sm:w-40',
+                        'class' => 'gymie-date-range-field w-full sm:w-40',
                     ]),
             ]);
     }

@@ -1,3 +1,8 @@
+/* Collapse empty hidden startDate/endDate schema placeholders when period !== 'custom' across all breakpoints. */
+.fi-header.gymie-date-range-header .gymie-date-range-controls .fi-sc.fi-inline > div:not(:has(*)) {
+    display: none;
+}
+
 /* Hide From/To labels and unwrap Apply wrapper on >= 40rem so tablet/desktop remain single-row inline. */
 @media (min-width: 40rem) {
     .fi-header.gymie-date-range-header .gymie-date-range-field .fi-fo-field-label-ctn {
@@ -44,11 +49,6 @@
 
             & .fi-sc.fi-inline {
                 gap: 0.75rem;
-            }
-
-            /* Collapse empty hidden startDate/endDate schema placeholders when period !== 'custom'. */
-            & .fi-sc.fi-inline > div:not(:has(*)) {
-                display: none;
             }
 
             /* Override Filament's sm:w-56 / sm:w-40 and inline flex sizing for full-width mobile controls. */

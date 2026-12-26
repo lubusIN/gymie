@@ -11,21 +11,6 @@
 ])
 
 <div>
-    @include('filament.communication.partials.view-modal-styles')
-    <style>
-        .gymie-delivery-view-grid {
-            display: grid;
-            grid-template-columns: repeat(1, minmax(0, 1fr));
-            gap: 20px 24px;
-        }
-
-        @media (min-width: 640px) {
-            .gymie-delivery-view-grid {
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-            }
-        }
-    </style>
-
     <div class="gymie-comm-view">
         <div class="gymie-delivery-view-grid">
             <div class="gymie-comm-view-group">

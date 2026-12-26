@@ -1,0 +1,45 @@
+.gymie-enquiry-tabs {
+    & > .fi-tabs {
+        @apply mx-0 w-full justify-start gap-x-6 rounded-none border-b border-gray-200 bg-transparent p-0 shadow-none ring-0 dark:border-white/10 dark:bg-transparent;
+    }
+
+    & .fi-tabs-item {
+        @apply -mb-px rounded-none border-0 border-b-2 border-transparent bg-transparent px-1 py-2.5 shadow-none ring-0 hover:bg-transparent focus-visible:bg-transparent dark:bg-transparent dark:hover:bg-transparent dark:focus-visible:bg-transparent;
+
+        &.fi-active {
+            @apply border-primary-600 bg-transparent shadow-none ring-0 dark:border-primary-400 dark:bg-transparent;
+        }
+    }
+}
+
+@media (max-width: 39.999rem) {
+    .gymie-enquiry-tabs {
+        & > .fi-tabs {
+            gap: 1rem;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            scrollbar-width: none;
+            scroll-snap-type: x proximity;
+            padding-inline-end: 1.5rem;
+            -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent 100%);
+            mask-image: linear-gradient(to right, #000 calc(100% - 2rem), transparent 100%);
+
+            &::-webkit-scrollbar {
+                display: none;
+            }
+        }
+
+        & .fi-tabs-item {
+            flex-shrink: 0;
+            white-space: nowrap;
+            scroll-snap-align: start;
+            scroll-margin-inline: 1.5rem;
+        }
+    }
+
+    [dir='rtl'] .gymie-enquiry-tabs > .fi-tabs,
+    :dir(rtl) .gymie-enquiry-tabs > .fi-tabs {
+        -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 2rem), transparent 100%);
+        mask-image: linear-gradient(to left, #000 calc(100% - 2rem), transparent 100%);
+    }
+}

@@ -8,6 +8,8 @@ use App\Filament\Widgets\Analytics\MembershipOverviewSubscriptionsTableWidget;
 use App\Helpers\Helpers;
 use App\Support\Data;
 use App\Support\Filament\RevalidateFormErrors;
+use BezhanSalleh\FilamentShield\Resources\Roles\Pages\CreateRole;
+use BezhanSalleh\FilamentShield\Resources\Roles\Pages\EditRole;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
@@ -27,7 +29,6 @@ use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Pages\BasePage;
 use Filament\Resources\Pages\CreateRecord;
-use Filament\Support\Assets\Css;
 use Filament\Support\Assets\Js;
 use Filament\Support\Enums\Alignment;
 use Filament\Support\Enums\FontWeight;
@@ -57,10 +58,6 @@ final class FilamentDefaultsServiceProvider extends ServiceProvider
     /** Configure shared Filament assets and component defaults. */
     public function boot(): void
     {
-        FilamentAsset::register([
-            Css::make('gymie-styles', resource_path('css/custom.css')),
-        ]);
-
         FilamentAsset::register([
             Js::make('form-validation', resource_path('js/filament/form-validation.js')),
             Js::make('cashflow-chart', resource_path('js/filament/cashflow-chart.js')),
@@ -162,7 +159,7 @@ final class FilamentDefaultsServiceProvider extends ServiceProvider
         Table::configureUsing(function (Table $table): void {
             $table
                 ->defaultSort('id', 'desc')
-                ->filtersLayout(FiltersLayout::Modal)
+                ->filtersLayout(FiltersLayout::Dropdown)
                 ->searchPlaceholder(__('app.placeholders.search'))
                 ->filtersTriggerAction(fn (Action $action): Action => $action
                     ->button()
@@ -219,6 +216,13 @@ final class FilamentDefaultsServiceProvider extends ServiceProvider
                     ? Helpers::getPhonePlaceholder()
                     : null;
             });
+
+            if ($component->getName() === 'guard_name') {
+                $component
+                    ->hidden(fn ($livewire): bool => $livewire instanceof CreateRole
+                        || $livewire instanceof EditRole)
+                    ->dehydratedWhenHidden();
+            }
         });
     }
 

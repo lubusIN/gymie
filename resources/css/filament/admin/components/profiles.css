@@ -1,0 +1,41 @@
+@media (max-width: 39.999rem) {
+    .gymie-profile-header {
+        & .gymie-profile-heading {
+            font-size: 1.25rem;
+            line-height: 1.35;
+        }
+
+        & .gymie-mobile-status-badge .gymie-record-status-badge {
+            font-size: 0.75rem;
+            line-height: 1rem;
+            padding: 0.125rem 0.5rem;
+        }
+
+        & .fi-header-actions-ctn > .fi-ac {
+            display: flex;
+            width: 100%;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.5rem;
+
+            & > .fi-btn {
+                flex: 1 1 auto;
+                justify-content: center;
+            }
+
+            & > .fi-btn.fi-color-primary {
+                flex: 1.35 1 auto;
+            }
+
+            & > .fi-dropdown,
+            & > .fi-ac-icon-btn-group {
+                flex: 0 0 auto;
+            }
+
+            & > .fi-dropdown .fi-icon-btn {
+                min-width: 2.5rem;
+                min-height: 2.5rem;
+            }
+        }
+    }
+}

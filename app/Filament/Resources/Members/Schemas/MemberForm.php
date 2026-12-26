@@ -163,7 +163,7 @@ class MemberForm
                     ->maxItems(1)
                     ->addable(false)
                     ->deletable(false)
-                    ->extraAttributes(['class' => 'rmv_rept-space'])
+                    ->extraAttributes(['class' => 'gymie-flat-repeater'])
                     ->schema([
                         Section::make(__('app.titles.subscription_details'))
                             ->columnSpanFull()

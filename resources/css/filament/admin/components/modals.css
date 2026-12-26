@@ -1,0 +1,48 @@
+.fi-modal-footer.fi-align-center .fi-modal-footer-actions {
+    @apply grid w-full grid-cols-[repeat(auto-fit,minmax(0,1fr))];
+}
+
+@media (max-width: 63.999rem) {
+    .fi-modal:has(.fi-modal-has-sticky-header.fi-modal-has-sticky-footer) {
+        & .fi-modal-window {
+            max-height: calc(100dvh - 2rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+        }
+
+        & .fi-modal-content {
+            overscroll-behavior: contain;
+        }
+
+        & .fi-modal-footer {
+            padding-bottom: max(1rem, env(safe-area-inset-bottom, 1rem));
+        }
+    }
+}
+
+/* Fullscreen modal on mobile (< 40rem) while keeping desktop modal widths;
+   Filament Width::Screen applies fullscreen across all breakpoints. */
+@media (max-width: 39.999rem) {
+    .fi-modal:has(.gymie-mobile-fullscreen-modal) {
+        & > .fi-modal-window-ctn {
+            padding: 0 !important;
+        }
+
+        & .fi-modal-window.gymie-mobile-fullscreen-modal {
+            width: 100vw;
+            max-width: 100vw;
+            height: 100dvh;
+            max-height: 100dvh;
+            margin: 0;
+            border-radius: 0 !important;
+        }
+
+        & .fi-modal-header {
+            border-radius: 0 !important;
+            padding-top: max(1rem, env(safe-area-inset-top, 1rem));
+        }
+
+        & .fi-modal-footer {
+            border-radius: 0 !important;
+            padding-bottom: max(1rem, env(safe-area-inset-bottom, 1rem));
+        }
+    }
+}

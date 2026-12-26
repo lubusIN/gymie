@@ -1,0 +1,60 @@
+.fi-in-entry .fi-in-entry-label {
+    @apply text-[14px] font-medium text-gray-500 dark:text-gray-400;
+}
+
+.gymie-record-status-badge {
+    @apply px-2.5 py-1.5 text-sm;
+}
+
+.fi-in-entry .fi-in-entry-content-col {
+    @apply gap-y-1;
+}
+
+.gymie-payment-summary {
+    & .fi-in-entry-has-inline-label {
+        grid-template-columns: minmax(0, 1fr) auto;
+
+        @apply items-center gap-x-4;
+    }
+
+    & .fi-in-entry-has-inline-label .fi-in-entry-content-col {
+        grid-column: auto;
+        min-width: max-content;
+    }
+
+    & .gymie-payment-summary-settlement {
+        @apply mt-2 border-t border-gray-200 pt-5 dark:border-white/10;
+    }
+}
+
+@media (max-width: 39.999rem) {
+    .gymie-adaptive-details .fi-in-entry:not(.gymie-infolist-stacked):not(:has(.gymie-infolist-stacked)) {
+        display: grid;
+        grid-template-columns: minmax(0, 45fr) minmax(0, 55fr);
+        align-items: start;
+        column-gap: 0.75rem;
+
+        & > .fi-in-entry-label-col {
+            min-width: 0;
+        }
+
+        & .fi-in-entry-label {
+            text-align: start;
+            overflow-wrap: break-word;
+        }
+
+        & > .fi-in-entry-content-col {
+            min-width: 0;
+        }
+
+        & .fi-in-entry-content-ctn {
+            justify-content: flex-start;
+        }
+
+        & .fi-in-entry-content {
+            text-align: start;
+            overflow-wrap: anywhere;
+            word-break: normal;
+        }
+    }
+}

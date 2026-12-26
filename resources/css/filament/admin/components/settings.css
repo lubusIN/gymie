@@ -1,0 +1,84 @@
+.fi-page:has(.gymie-settings-form) > .fi-page-header-main-ctn {
+    @apply mx-auto w-full max-w-[840px];
+}
+
+.gymie-settings-form {
+    @apply w-full pb-4;
+
+    & .fi-sc-tabs > .fi-sc-tabs-tab {
+        @apply w-full min-w-0;
+    }
+
+    & > .fi-sc-actions:not(.fi-sticky) > .fi-ac {
+        @apply w-full;
+    }
+}
+
+.gymie-settings-section-group {
+    @apply flex flex-col gap-3;
+
+    & > .fi-sc {
+        @apply gap-3;
+    }
+
+    & > .fi-sc > .fi-grid-col:first-child .fi-sc-text {
+        color: #1F2937;
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        font-weight: 500;
+    }
+}
+
+.gymie-settings-card {
+    & > .fi-section > .fi-section-content-ctn > .fi-section-content {
+        @apply gap-0 p-0;
+
+        & > .fi-grid-col {
+            @apply px-4 py-4 sm:px-6;
+
+            &:not(:last-child) {
+                @apply border-b border-gray-200;
+            }
+        }
+    }
+
+    & .fi-fo-field-has-inline-label,
+    & .fi-in-entry-has-inline-label {
+        @apply sm:grid-cols-[45fr_55fr] sm:items-center sm:gap-x-6;
+
+        & .fi-fo-field-label-col {
+            @apply sm:content-center;
+        }
+
+        & .fi-fo-field-content-col,
+        & .fi-in-entry-content-col {
+            grid-column: auto;
+        }
+    }
+
+    & .fi-fo-field-label-col .fi-sc-text,
+    & .fi-fo-field-content-col .fi-sc-text,
+    & .fi-fo-field-content-col .fi-fo-field-wrp-hint {
+        @apply text-gray-500;
+        font-size: 0.8125rem;
+        line-height: 1.25rem;
+    }
+}
+
+/* Aligns the floating Save bar with the centered 52.5rem (840px) settings container. */
+.fi-page .gymie-settings-form .fi-sc-actions.fi-sticky > .fi-ac {
+    min-width: 0;
+    width: fit-content;
+}
+
+@media (min-width: 48rem) and (max-width: 63.999rem) {
+    .fi-page .gymie-settings-form .fi-sc-actions.fi-sticky > .fi-ac {
+        inset-inline-end: max(1.5rem, calc((100vw - 52.5rem) / 2));
+    }
+}
+
+@media (min-width: 64rem) {
+    .fi-page .gymie-settings-form .fi-sc-actions.fi-sticky > .fi-ac {
+        inset-inline-end: max(2rem, calc((100vw - var(--gymie-sidebar-offset) - 52.5rem) / 2));
+    }
+}

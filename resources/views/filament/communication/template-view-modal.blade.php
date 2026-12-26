@@ -8,33 +8,6 @@
 ])
 
 <div>
-    @include('filament.communication.partials.view-modal-styles')
-    <style>
-        .gymie-template-view-prose {
-            margin: 0;
-            padding: 0;
-            line-height: 1.5;
-        }
-
-        .gymie-template-view-prose > :first-child {
-            margin-top: 0 !important;
-            padding-top: 0 !important;
-        }
-
-        .gymie-template-view-prose > :last-child {
-            margin-bottom: 0 !important;
-            padding-bottom: 0 !important;
-        }
-
-        .gymie-template-view-prose span.inline-flex {
-            margin-block: 0 !important;
-        }
-
-        .gymie-template-view-footer {
-            justify-content: space-between;
-        }
-    </style>
-
     <div class="gymie-comm-view">
         @if (filled($eventLabel))
             <div class="gymie-comm-view-group">

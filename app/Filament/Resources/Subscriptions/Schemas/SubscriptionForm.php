@@ -204,7 +204,7 @@ final class SubscriptionForm
                     ->addable(false)
                     ->deletable(false)
                     ->columns(['default' => 1, 'lg' => 3])
-                    ->extraAttributes(['class' => 'rmv_rept-space'])
+                    ->extraAttributes(['class' => 'gymie-flat-repeater'])
                     ->mutateRelationshipDataBeforeCreateUsing(
                         fn (array $data): array => SubscriptionFormSupport::applyResolvedAdmissionFee($data, $isNewMember),
                     )

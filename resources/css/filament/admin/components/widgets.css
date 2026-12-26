@@ -1,0 +1,76 @@
+.fi-wi-stats-overview-stat .fi-wi-stats-overview-stat-label-ctn > .fi-icon {
+    color: var(--gray-500);
+}
+
+.gymie-workspace-overview-stat .fi-wi-stats-overview-stat-value {
+    @apply text-2xl;
+}
+
+.fi-wi-table:has(.gymie-memberships-widget-header) {
+    &,
+    & .fi-ta,
+    & .fi-ta-ctn,
+    & .fi-ta-main {
+        @apply flex h-full flex-col;
+    }
+
+    & .fi-ta-content-ctn {
+        @apply flex flex-1 flex-col;
+    }
+
+    & .fi-ta-main:has(.fi-ta-empty-state) > .fi-ta-content-ctn {
+        @apply hidden;
+    }
+
+    & .fi-ta-empty-state {
+        @apply flex flex-1 flex-col items-center justify-center border-t-0;
+    }
+
+    & .fi-ta-table > thead {
+        @apply hidden;
+    }
+
+    & .fi-ta-cell > .fi-ta-col-wrp {
+        @apply py-3;
+    }
+}
+
+.gymie-cashflow-tooltip {
+    @apply pointer-events-none absolute z-20 min-w-44 rounded-lg border border-gray-200 bg-white/95 px-3 py-2 text-xs shadow-md backdrop-blur-sm transition-opacity duration-150 dark:border-white/10 dark:bg-gray-900/95;
+}
+
+.gymie-cashflow-section {
+    @apply flex h-full flex-col;
+
+    & > .fi-section-content-ctn {
+        @apply flex flex-1 flex-col;
+    }
+
+    & > .fi-section-content-ctn > .fi-section-content {
+        @apply flex flex-1 flex-col;
+    }
+
+    & .fi-wi-chart-image {
+        @apply flex flex-1 flex-col;
+    }
+
+    & .fi-wi-chart-frame {
+        @apply w-full md:flex-1;
+    }
+}
+
+.gymie-popular-plans-section {
+    @apply flex h-full flex-col;
+
+    & > .fi-section-content-ctn {
+        @apply flex flex-1 flex-col;
+    }
+
+    & > .fi-section-content-ctn > .fi-section-content {
+        @apply flex flex-1 flex-col justify-center;
+    }
+
+    & > .fi-section-content-ctn > .fi-section-footer {
+        @apply border-t-0 p-0;
+    }
+}

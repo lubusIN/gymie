@@ -1,0 +1,118 @@
+html:has(.fi-sc-actions.fi-sticky) {
+    scroll-padding-bottom: 7.5rem;
+}
+
+@keyframes gymie-floating-actions-in {
+    from {
+        opacity: 0;
+        transform: translateY(0.5rem);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.fi-page .fi-sc-actions[x-data="filamentActionsSchemaComponent()"] {
+    height: auto;
+
+    & > .fi-ac {
+        transition: opacity 200ms ease-out, transform 200ms ease-out, box-shadow 200ms ease-out, background-color 200ms ease-out;
+
+        & .fi-btn {
+            @apply px-4;
+        }
+    }
+}
+
+/* Overrides Filament's w-full sticky action bar to float as a compact right-aligned pill on desktop. */
+.fi-page .fi-sc-actions.fi-sticky {
+    min-height: 5.5rem;
+    padding-bottom: 1.5rem;
+
+    & > .fi-ac {
+        width: fit-content !important;
+        min-width: 16rem;
+        inset-inline-start: auto;
+        inset-inline-end: 1.5rem;
+        bottom: 1.5rem;
+        padding: 0.75rem 1rem;
+        border-radius: 0.75rem;
+        background-color: rgba(255, 255, 255, 0.96);
+        backdrop-filter: blur(8px);
+        animation: gymie-floating-actions-in 200ms ease-out;
+    }
+}
+
+/* Short-height / mobile fallback: revert sticky floating bar to static flow so inputs stay unobstructed. */
+@media (max-width: 47.999rem), (max-height: 45rem) {
+    .fi-page .fi-sc-actions.fi-sticky {
+        min-height: 0;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+
+        & > .fi-ac {
+            position: static;
+            inset-inline-end: auto;
+            bottom: auto;
+            width: fit-content !important;
+            min-width: min(16rem, 100%);
+            max-width: 100%;
+            margin-inline-start: auto;
+            margin-top: 1.5rem;
+            animation: none;
+        }
+    }
+}
+
+@media (min-width: 48rem) {
+    .fi-page .fi-sc-actions.fi-sticky > .fi-ac {
+        inset-inline-end: 2rem;
+    }
+}
+
+@media (min-width: 64rem) {
+    .fi-page .fi-sc-actions.fi-sticky > .fi-ac {
+        inset-inline-end: max(2.5rem, calc((100vw - var(--gymie-sidebar-offset) - 80rem) / 2 + 2.5rem));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .fi-page .fi-sc-actions[x-data="filamentActionsSchemaComponent()"] > .fi-ac,
+    .fi-page .fi-sc-actions.fi-sticky > .fi-ac {
+        animation: none;
+        transition: none;
+    }
+}
+
+.gymie-staff-top-row > .fi-grid {
+    @media (min-width: 48rem) {
+        grid-template-columns: 132px minmax(0, 1fr) !important;
+        gap: 1.5rem;
+    }
+}
+
+.fi-page:has(.gymie-staff-form) .fi-sc-actions.fi-sticky > .fi-ac {
+    min-width: 0;
+}
+
+/* Flush single-item relationship repeater without nested card chrome/padding (Member & Subscription forms). */
+.gymie-flat-repeater li {
+    box-shadow: none;
+}
+
+.gymie-flat-repeater .fi-fo-repeater-item-content {
+    padding: 0;
+}
+
+@media (max-width: 39.999rem) {
+    .gymie-member-photo-field .filepond--root {
+        max-width: 7.5rem;
+    }
+}
+
+@media (min-width: 40rem) and (max-width: 63.999rem) {
+    .gymie-member-photo-field .filepond--root {
+        max-width: 8.25rem;
+    }
+}

@@ -71,7 +71,6 @@ class ViewEnquiry extends ViewRecord
     {
         return [
             EditAction::make()
-                ->outlined()
                 ->color('gray'),
             EnquiryPipelineActions::scheduleFollowUp()
                 ->outlined()

@@ -66,7 +66,6 @@ class ListExpenses extends ListRecordsWithTableTabs
                 ->label(__('app.actions.export'))
                 ->icon('heroicon-o-arrow-down-tray')
                 ->color('gray')
-                ->outlined()
                 ->action(fn (): StreamedResponse => $this->exportCsv()),
             CreateAction::make()
                 ->modalHeading(__('app.actions.new', ['resource' => ExpenseResource::getModelLabel()]))

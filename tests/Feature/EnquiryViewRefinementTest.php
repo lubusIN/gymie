@@ -64,7 +64,7 @@ it('arranges header actions and overflow menu items without duplication', functi
     expect(array_map(fn ($action): string => $action instanceof ActionGroup ? 'group' : $action->getName(), $headerActions))
         ->toBe(['edit', 'schedule_follow_up', 'convert_to_member', 'view_member', 'group']);
 
-    expect($page->getAction('edit')?->isOutlined())->toBeTrue()
+    expect($page->getAction('edit')?->isOutlined())->toBeFalse()
         ->and($page->getAction('edit')?->getColor())->toBe('gray')
         ->and($page->getAction('schedule_follow_up')?->isOutlined())->toBeTrue()
         ->and($page->getAction('schedule_follow_up')?->getColor())->toBe('primary')

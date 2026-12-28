@@ -56,7 +56,7 @@ scopes: $page->getRenderHookScopes(),
 
             @if ($period === 'custom')
             <div class="gymie-date-range-apply">
-                <x-filament::button color="gray" outlined size="sm" wire:click="applyCustomRangeFromFilters">
+                <x-filament::button color="gray" size="sm" wire:click="applyCustomRangeFromFilters">
                     {{ __('app.dashboard.actions.apply') }}
                 </x-filament::button>
             </div>

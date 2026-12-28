@@ -69,7 +69,6 @@ class ViewMember extends ViewRecord
     {
         return [
             EditAction::make()
-                ->outlined()
                 ->color('gray'),
             MemberTable::addSubscriptionAction()
                 ->color('primary'),

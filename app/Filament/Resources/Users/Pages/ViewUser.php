@@ -65,7 +65,6 @@ class ViewUser extends ViewRecord
     {
         return [
             EditAction::make()
-                ->outlined()
                 ->color('gray'),
             ActionGroup::make([
                 ActionGroup::make([

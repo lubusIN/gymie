@@ -61,7 +61,6 @@ class ListInvoices extends ListRecordsWithTableTabs
                 ->label(__('app.actions.export'))
                 ->icon('heroicon-o-arrow-down-tray')
                 ->color('gray')
-                ->outlined()
                 ->action(fn (): StreamedResponse => $this->exportCsv()),
         ];
     }

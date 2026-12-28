@@ -33,7 +33,6 @@ html:has(.fi-sc-actions.fi-sticky) {
 
     & > .fi-ac {
         width: fit-content !important;
-        min-width: 16rem;
         inset-inline-start: auto;
         inset-inline-end: 1.5rem;
         bottom: 1.5rem;
@@ -56,7 +55,6 @@ html:has(.fi-sc-actions.fi-sticky) {
             inset-inline-end: auto;
             bottom: auto;
             width: fit-content !important;
-            min-width: min(16rem, 100%);
             max-width: 100%;
             margin-inline-start: auto;
             margin-top: 1.5rem;
@@ -90,10 +88,6 @@ html:has(.fi-sc-actions.fi-sticky) {
         grid-template-columns: 132px minmax(0, 1fr) !important;
         gap: 1.5rem;
     }
-}
-
-.fi-page:has(.gymie-staff-form) .fi-sc-actions.fi-sticky > .fi-ac {
-    min-width: 0;
 }
 
 /* Flush single-item relationship repeater without nested card chrome/padding (Member & Subscription forms). */

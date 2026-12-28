@@ -181,6 +181,66 @@ it('renews a subscription from the subscriptions table', function (): void {
         ->and((float) $invoice->total_amount)->toBe(224.99);
 });
 
+it('reuses simplified discount layout without invoice details section or admission fee on renewal', function (): void {
+    Helpers::setTestSettingsOverride([
+        'general' => ['currency' => 'INR'],
+        'charges' => ['taxes' => 0, 'discounts' => [10], 'admission_fee' => 500],
+    ]);
+
+    $member = Member::factory()->create();
+    $plan = Plan::factory()->create(['amount' => 1000, 'days' => 30]);
+    $subscription = Subscription::factory()->for($member)->for($plan)->create([
+        'start_date' => '2026-08-28',
+        'end_date' => '2026-09-27',
+        'status' => Status::Expired,
+    ]);
+
+    $component = Livewire::test(ListSubscriptions::class)
+        ->mountTableAction('renew', $subscription)
+        ->assertDontSee(__('app.titles.invoice_details'))
+        ->assertDontSee(__('app.actions.adjust_fee'))
+        ->assertSeeInOrder([
+            __('app.fields.plan'),
+            __('app.fields.start_date'),
+            __('app.fields.end_date'),
+            __('app.fields.invoice_number'),
+            __('app.fields.invoice_date'),
+            __('app.fields.invoice_due_date'),
+            __('app.fields.discount'),
+            __('app.fields.paid_amount'),
+            __('app.fields.payment_method'),
+        ])
+        ->assertFormFieldIsHidden('discount_amount')
+        ->assertFormFieldIsHidden('discount_note')
+        ->setTableActionData(['discount' => '10'])
+        ->assertFormFieldIsHidden('discount_amount')
+        ->assertFormFieldIsHidden('discount_note')
+        ->assertTableActionDataSet(['discount_amount' => 100.0, 'total_amount' => 900.0])
+        ->setTableActionData(['discount' => 'custom'])
+        ->assertFormFieldIsVisible('discount_amount')
+        ->assertFormFieldIsVisible('discount_note')
+        ->assertTableActionDataSet(['discount_amount' => 0.0, 'total_amount' => 1000.0])
+        ->setTableActionData([
+            'discount_amount' => 250,
+            'discount_note' => 'Renewal loyalty',
+        ])
+        ->assertTableActionDataSet(['total_amount' => 750.0])
+        ->callMountedTableAction()
+        ->assertHasNoTableActionErrors();
+
+    $renewal = Subscription::query()
+        ->where('renewed_from_subscription_id', $subscription->getKey())
+        ->sole();
+    $invoice = Invoice::query()
+        ->where('subscription_id', $renewal->getKey())
+        ->sole();
+
+    expect($invoice->discount)->toBeNull()
+        ->and((float) $invoice->discount_amount)->toBe(250.0)
+        ->and($invoice->discount_note)->toBe('Renewal loyalty')
+        ->and((float) $invoice->total_amount)->toBe(750.0);
+});
+
 it('rejects a stale retry without creating a second renewal or invoice', function (): void {
     $subscription = Subscription::factory()->create([
         'start_date' => '2026-08-28',

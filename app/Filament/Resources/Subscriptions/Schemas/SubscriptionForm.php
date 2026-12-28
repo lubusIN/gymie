@@ -12,14 +12,12 @@ use App\Models\Subscription;
 use App\Support\Billing\AdmissionFee;
 use App\Support\Billing\PaymentMethod;
 use App\Support\Data;
-use App\Support\Filament\DiscountSelect;
 use Filament\Actions\CreateAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
@@ -267,54 +265,11 @@ final class SubscriptionForm
                             ->placeholder(null)
                             ->required()
                             ->live(),
-                        DiscountSelect::make('discount')
-                            ->placeholder(__('app.placeholders.no_discount'))
-                            ->options(fn (): array => Helpers::getDiscounts() + [
-                                'custom' => __('app.options.custom_discount'),
-                            ])
-                            ->dehydrateStateUsing(
-                                fn (mixed $state): ?float => ($state === 'custom' || blank($state)) ? null : Data::float($state),
-                            )
-                            ->afterStateUpdated(function (Get $get, Set $set, mixed $state): void {
-                                if ($state !== 'custom') {
-                                    $set('discount_note', null);
-                                }
-
-                                if ($state === 'custom' || blank($state)) {
-                                    $set('discount_amount', 0);
-                                } else {
-                                    $fee = SubscriptionFormSupport::floatState($get, 'subscription_fee');
-                                    $discountPct = SubscriptionFormSupport::floatState($get, 'discount');
-                                    $discountAmount = SubscriptionFormSupport::percentageDiscount($fee, $discountPct);
-                                    $set('discount_amount', $discountAmount);
-                                }
-
-                                SubscriptionFormSupport::recalculateInvoiceSummary($get, $set);
-                            }),
-                        TextInput::make('discount_amount')
-                            ->label(__('app.fields.discount_amount'))
-                            ->numeric()
-                            ->minValue(0)
-                            ->debounce(300)
-                            ->default(0)
-                            ->prefix(Helpers::getCurrencySymbol())
-                            ->visible(fn (Get $get): bool => $get('discount') === 'custom')
-                            ->dehydratedWhenHidden()
-                            ->maxValue(fn (Get $get): float => SubscriptionFormSupport::floatState($get, 'subscription_fee'))
-                            ->afterStateUpdated(function (Get $get, Set $set, $livewire, TextInput $component): void {
-                                $livewire->validateOnly($component->getStatePath());
-
-                                $fee = SubscriptionFormSupport::floatState($get, 'subscription_fee');
-                                $entered = SubscriptionFormSupport::floatState($get, 'discount_amount');
-                                $set('discount_amount', min(max($entered, 0), $fee));
-
-                                SubscriptionFormSupport::recalculateInvoiceSummary($get, $set);
-                            }),
-                        Textarea::make('discount_note')
-                            ->label(__('app.fields.discount_note'))
-                            ->placeholder(__('app.placeholders.discount_note_example'))
-                            ->rows(2)
-                            ->visible(fn (Get $get): bool => $get('discount') === 'custom'),
+                        ...SubscriptionFormSupport::discountFields(
+                            resolveFee: static fn (Get $get): float => SubscriptionFormSupport::floatState($get, 'subscription_fee'),
+                            recalculateSummary: static fn (Get $get, Set $set) => SubscriptionFormSupport::recalculateInvoiceSummary($get, $set),
+                            notePlaceholder: __('app.placeholders.discount_note_example'),
+                        ),
                         TextInput::make('paid_amount')
                             ->label(__('app.fields.paid_amount'))
                             ->numeric()

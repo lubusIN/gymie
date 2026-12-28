@@ -11,20 +11,17 @@ use App\Services\Subscriptions\SubscriptionRenewalService;
 use App\Support\AppConfig;
 use App\Support\Billing\PaymentMethod;
 use App\Support\Data;
-use App\Support\Filament\DiscountSelect;
 use Carbon\Carbon;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Group;
-use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Illuminate\Validation\ValidationException;
@@ -102,8 +99,7 @@ final class SubscriptionRenewalForm
                         ->default(fn (Get $get): string => SubscriptionFormSupport::subscriptionEndDate($get))
                         ->required(),
                 ]),
-            Section::make(__('app.titles.invoice_details'))
-                ->columns(['default' => 1, 'lg' => 3])
+            Grid::make(['default' => 1, 'lg' => 3])
                 ->columnSpanFull()
                 ->schema([
                     Group::make()
@@ -151,37 +147,15 @@ final class SubscriptionRenewalForm
                                 })
                                 ->required(),
                             DatePicker::make('invoice_due_date')
-                                ->label(__('app.fields.due_date'))
+                                ->label(__('app.fields.invoice_due_date'))
                                 ->placeholder(null)
                                 ->default($today)
                                 ->required(),
-                            DiscountSelect::make('discount')
-                                ->afterStateUpdated(function (Get $get, Set $set): void {
-                                    $fee = SubscriptionFormSupport::planFee($get);
-                                    $discountPct = SubscriptionFormSupport::floatState($get, 'discount');
-                                    $discountAmount = SubscriptionFormSupport::percentageDiscount($fee, $discountPct);
-                                    $set('discount_amount', $discountAmount);
-
-                                    self::recalculateInvoiceSummary($get, $set);
-                                }),
-                            TextInput::make('discount_amount')
-                                ->label(__('app.fields.discount_amount'))
-                                ->numeric()
-                                ->minValue(0)
-                                ->maxValue(fn (Get $get): float => SubscriptionFormSupport::planFee($get))
-                                ->debounce(300)
-                                ->default(0)
-                                ->prefix(Helpers::getCurrencySymbol())
-                                ->afterStateUpdated(function (Get $get, Set $set, $livewire, TextInput $component): void {
-                                    $livewire->validateOnly($component->getStatePath());
-
-                                    $fee = SubscriptionFormSupport::planFee($get);
-                                    $entered = SubscriptionFormSupport::floatState($get, 'discount_amount');
-                                    $set('discount', null);
-                                    $set('discount_amount', min(max($entered, 0), $fee));
-
-                                    self::recalculateInvoiceSummary($get, $set);
-                                }),
+                            ...SubscriptionFormSupport::discountFields(
+                                resolveFee: static fn (Get $get): float => SubscriptionFormSupport::planFee($get),
+                                recalculateSummary: static fn (Get $get, Set $set) => self::recalculateInvoiceSummary($get, $set),
+                                notePlaceholder: __('app.placeholders.discount_note_renewal_example'),
+                            ),
                             TextInput::make('paid_amount')
                                 ->label(__('app.fields.paid_amount'))
                                 ->numeric()
@@ -193,32 +167,21 @@ final class SubscriptionRenewalForm
                                 ->afterStateUpdated(function (Get $get, Set $set): void {
                                     self::recalculateInvoiceSummary($get, $set);
                                 }),
-                            Grid::make(['default' => 1, 'sm' => 2])
-                                ->columnSpanFull()
-                                ->extraAttributes(['class' => 'items-start'])
-                                ->schema([
-                                    Textarea::make('discount_note')
-                                        ->label(__('app.fields.discount_note'))
-                                        ->placeholder(__('app.placeholders.discount_note_renewal_example'))
-                                        ->rows(2)
-                                        ->visible(fn (Get $get): bool => SubscriptionFormSupport::floatState($get, 'discount') > 0
-                                            || SubscriptionFormSupport::floatState($get, 'discount_amount') > 0),
-                                    Radio::make('payment_method')
-                                        ->label(__('app.fields.payment_method'))
-                                        ->options(PaymentMethod::options())
-                                        ->default('cash')
-                                        ->inline()
-                                        ->inlineLabel(false)
-                                        ->live()
-                                        ->afterStateUpdated(function (Get $get, Set $set, ?string $state): void {
-                                            if (PaymentMethod::isOnline($state)) {
-                                                $set('paid_amount', 0);
-                                            }
+                            Radio::make('payment_method')
+                                ->label(__('app.fields.payment_method'))
+                                ->options(PaymentMethod::options())
+                                ->default('cash')
+                                ->inline()
+                                ->inlineLabel(false)
+                                ->live()
+                                ->afterStateUpdated(function (Get $get, Set $set, ?string $state): void {
+                                    if (PaymentMethod::isOnline($state)) {
+                                        $set('paid_amount', 0);
+                                    }
 
-                                            self::recalculateInvoiceSummary($get, $set);
-                                        })
-                                        ->required(),
-                                ]),
+                                    self::recalculateInvoiceSummary($get, $set);
+                                })
+                                ->required(),
                         ]),
                     SubscriptionFormSupport::summaryFieldset(),
                 ]),

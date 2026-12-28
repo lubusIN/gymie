@@ -13,11 +13,14 @@ use App\Support\Billing\InvoiceBreakdown;
 use App\Support\Billing\InvoiceCalculator;
 use App\Support\Billing\PaymentMethod;
 use App\Support\Data;
+use App\Support\Filament\DiscountSelect;
+use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
@@ -385,6 +388,70 @@ final class SubscriptionFormSupport
                         ? Helpers::formatCurrency(self::floatState($get, 'due_amount'))
                         : __('app.placeholders.dash')),
             ]);
+    }
+
+    /**
+     * Build the shared discount dropdown, conditional custom amount, and discount note fields.
+     *
+     * @param  Closure(Get): float  $resolveFee
+     * @param  Closure(Get, Set): void  $recalculateSummary
+     * @return list<Component>
+     */
+    public static function discountFields(
+        Closure $resolveFee,
+        Closure $recalculateSummary,
+        string $notePlaceholder,
+    ): array {
+        return [
+            DiscountSelect::make('discount')
+                ->placeholder(__('app.placeholders.no_discount'))
+                ->options(fn (): array => Helpers::getDiscounts() + [
+                    'custom' => __('app.options.custom_discount'),
+                ])
+                ->dehydrateStateUsing(
+                    fn (mixed $state): ?float => ($state === 'custom' || blank($state)) ? null : Data::float($state),
+                )
+                ->afterStateUpdated(function (Get $get, Set $set, mixed $state) use ($resolveFee, $recalculateSummary): void {
+                    if ($state !== 'custom') {
+                        $set('discount_note', null);
+                    }
+
+                    if ($state === 'custom' || blank($state)) {
+                        $set('discount_amount', 0);
+                    } else {
+                        $fee = $resolveFee($get);
+                        $discountPct = self::floatState($get, 'discount');
+                        $discountAmount = self::percentageDiscount($fee, $discountPct);
+                        $set('discount_amount', $discountAmount);
+                    }
+
+                    $recalculateSummary($get, $set);
+                }),
+            TextInput::make('discount_amount')
+                ->label(__('app.fields.discount_amount'))
+                ->numeric()
+                ->minValue(0)
+                ->debounce(300)
+                ->default(0)
+                ->prefix(Helpers::getCurrencySymbol())
+                ->visible(fn (Get $get): bool => $get('discount') === 'custom')
+                ->dehydratedWhenHidden()
+                ->maxValue(fn (Get $get): float => $resolveFee($get))
+                ->afterStateUpdated(function (Get $get, Set $set, $livewire, TextInput $component) use ($resolveFee, $recalculateSummary): void {
+                    $livewire->validateOnly($component->getStatePath());
+
+                    $fee = $resolveFee($get);
+                    $entered = self::floatState($get, 'discount_amount');
+                    $set('discount_amount', min(max($entered, 0), $fee));
+
+                    $recalculateSummary($get, $set);
+                }),
+            Textarea::make('discount_note')
+                ->label(__('app.fields.discount_note'))
+                ->placeholder($notePlaceholder)
+                ->rows(2)
+                ->visible(fn (Get $get): bool => $get('discount') === 'custom'),
+        ];
     }
 
     private static function hasSelectedPlan(Get $get, bool $nestedInvoice = false): bool

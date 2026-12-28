@@ -37,7 +37,7 @@ it('localizes Filament resource labels', function (string $locale, array $expect
         'cannot_delete_invoice' => 'Suppression impossible Invoice',
     ]],
     'ar' => ['ar', [
-        'panel_direction' => 'ltr',
+        'panel_direction' => 'rtl',
         'plan_singular' => 'خطة',
         'plan_plural' => 'الخطط',
         'service_singular' => 'خدمة',

@@ -1,5 +1,6 @@
 <?php
 
+use App\Contracts\SettingsRepository;
 use App\Enums\EnquiryActivityType;
 use App\Enums\Status;
 use App\Filament\Resources\Enquiries\Pages\CreateEnquiry;
@@ -379,26 +380,35 @@ it('cancels pending follow-ups without deleting history when an enquiry is lost'
 });
 
 it('filters outstanding follow-ups relative to the workspace day', function (): void {
-    config()->set('app.timezone', 'Asia/Kolkata');
-    $this->travelTo(Carbon::parse('2026-12-09 19:00:00', 'UTC'));
+    $repository = app(SettingsRepository::class);
+    $previousSettings = $repository->get();
+    $settings = $previousSettings;
+    data_set($settings, 'general.timezone', 'Asia/Kolkata');
+    $repository->put($settings);
 
-    $yesterday = Enquiry::factory()->create(['status' => Status::Lead]);
-    $today = Enquiry::factory()->create(['status' => Status::Lead]);
-    $future = Enquiry::factory()->create(['status' => Status::Lead]);
+    try {
+        $this->travelTo(Carbon::parse('2026-12-09 19:00:00', 'UTC'));
 
-    $yesterday->scheduleFollowUp('call', '2026-12-09');
-    $today->scheduleFollowUp('call', '2026-12-10');
-    $future->scheduleFollowUp('call', '2026-12-11');
+        $yesterday = Enquiry::factory()->create(['status' => Status::Lead]);
+        $today = Enquiry::factory()->create(['status' => Status::Lead]);
+        $future = Enquiry::factory()->create(['status' => Status::Lead]);
 
-    Livewire::test(ListEnquiries::class)
-        ->filterTable('follow_up_timing', ['period' => 'overdue'])
-        ->assertCanSeeTableRecords([$yesterday])
-        ->assertCanNotSeeTableRecords([$today, $future]);
+        $yesterday->scheduleFollowUp('call', '2026-12-09');
+        $today->scheduleFollowUp('call', '2026-12-10');
+        $future->scheduleFollowUp('call', '2026-12-11');
 
-    Livewire::test(ListEnquiries::class)
-        ->filterTable('follow_up_timing', ['period' => 'today'])
-        ->assertCanSeeTableRecords([$today])
-        ->assertCanNotSeeTableRecords([$yesterday, $future]);
+        Livewire::test(ListEnquiries::class)
+            ->filterTable('follow_up_timing', ['period' => 'overdue'])
+            ->assertCanSeeTableRecords([$yesterday])
+            ->assertCanNotSeeTableRecords([$today, $future]);
+
+        Livewire::test(ListEnquiries::class)
+            ->filterTable('follow_up_timing', ['period' => 'today'])
+            ->assertCanSeeTableRecords([$today])
+            ->assertCanNotSeeTableRecords([$yesterday, $future]);
+    } finally {
+        $repository->put($previousSettings);
+    }
 });
 
 it('keeps the enquiry pipeline aligned with pending follow-ups', function (): void {

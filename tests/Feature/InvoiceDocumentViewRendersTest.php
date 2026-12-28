@@ -184,3 +184,29 @@ test('invoice pdf renderer positions notes 24pt above footer on single page and 
     expect($longMargin)->toBe(18.0)
         ->and($renderer->render($longInvoice))->toStartWith('%PDF');
 });
+
+test('invoice document sets rtl direction for arabic and persian and ltr for english and french', function (string $locale, string $expectedDir): void {
+    $previousLocale = app()->getLocale();
+    app()->setLocale($locale);
+
+    try {
+        $invoice = Invoice::factory()->create([
+            'total_amount' => 1000,
+            'due_amount' => 1000,
+        ]);
+
+        $html = view('invoices.document', InvoiceDocument::viewData($invoice))->render();
+
+        expect($html)
+            ->toContain(sprintf('<html lang="%s" dir="%s">', $locale, $expectedDir))
+            ->and(app(InvoicePdfRenderer::class)->render($invoice))
+            ->toStartWith('%PDF');
+    } finally {
+        app()->setLocale($previousLocale);
+    }
+})->with([
+    'english' => ['en', 'ltr'],
+    'french' => ['fr', 'ltr'],
+    'arabic' => ['ar', 'rtl'],
+    'persian' => ['fa', 'rtl'],
+]);

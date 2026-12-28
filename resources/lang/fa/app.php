@@ -119,6 +119,7 @@ return [
         'prior_payment' => 'پرداخت قبلی',
         'start_by' => 'شروع توسط',
         'due_date' => 'تاریخ سررسید',
+        'invoice_due_date' => 'تاریخ سررسید فاکتور',
         'invoice_date' => 'تاریخ فاکتور',
         'paid_at' => 'تاریخ پرداخت',
         'refunded_at' => 'تاریخ بازپرداخت',
@@ -246,6 +247,7 @@ return [
         'select_invoice' => 'انتخاب یک فاکتور',
         'select_plan' => 'انتخاب یک طرح',
         'select_discount' => 'انتخاب تخفیف',
+        'no_discount' => 'بدون تخفیف',
         'member_code' => 'کد عضویت کاربر',
         'date_example' => '۱۴۰۲/۰۱/۰۱',
         'date_time_example' => '۱۴۰۲/۰۱/۰۱ ۱۲:۰۰',
@@ -361,6 +363,7 @@ return [
         'new_label' => 'جدید',
         'import' => 'ورود',
         'export' => 'خروجی',
+        'adjust_fee' => 'تنظیم هزینه',
         'retry' => 'تلاش دوباره',
         'approve' => 'تأیید',
         'reject' => 'رد',
@@ -595,6 +598,7 @@ return [
         ],
     ],
     'options' => [
+        'custom_discount' => 'تخفیف سفارشی',
         'gender' => [
             'male' => 'مرد',
             'female' => 'زن',
@@ -742,6 +746,7 @@ return [
             'expiring_days' => 'آستانه انقضای نزدیک',
         ],
         'options' => [
+            'custom_discount' => 'تخفیف سفارشی',
             'name_type' => [
                 'gym_name' => 'نام باشگاه',
                 'gym_logo' => 'لوگوی باشگاه',

@@ -13,13 +13,19 @@ use App\Support\Billing\InvoiceBreakdown;
 use App\Support\Billing\InvoiceCalculator;
 use App\Support\Billing\PaymentMethod;
 use App\Support\Data;
+use Filament\Actions\Action;
+use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Fieldset;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
+use Filament\Support\Enums\Size;
 use Filament\Support\Enums\TextSize;
+use Filament\Support\Enums\Width;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -228,7 +234,7 @@ final class SubscriptionFormSupport
     /**
      * Build the shared read-only financial breakdown fieldset used in subscription and renewal modals.
      */
-    public static function summaryFieldset(): Fieldset
+    public static function summaryFieldset(bool $allowAdmissionFeeAdjustment = false): Fieldset
     {
         return Fieldset::make(__('app.titles.summary'))
             ->columns(1)
@@ -239,37 +245,113 @@ final class SubscriptionFormSupport
                     ->label(__('app.fields.membership_fee'))
                     ->inlineLabel()
                     ->alignEnd()
-                    ->state(fn (Get $get): string => Helpers::formatCurrency(self::floatState($get, 'subscription_fee'))),
+                    ->state(fn (Get $get): string => self::hasSelectedPlan($get, $allowAdmissionFeeAdjustment)
+                        ? Helpers::formatCurrency(self::floatState($get, 'subscription_fee'))
+                        : __('app.placeholders.dash')),
                 TextEntry::make('summary_admission_fee')
                     ->label(__('app.fields.admission_fee'))
                     ->inlineLabel()
                     ->alignEnd()
-                    ->visible(fn (Get $get): bool => self::previewBreakdown($get)->showAdmissionFee())
+                    ->visible(fn (Get $get): bool => self::previewBreakdown($get)->showAdmissionFee()
+                        || ($allowAdmissionFeeAdjustment && self::floatState($get, 'configured_admission_fee') > 0))
+                    ->helperText(function (Get $get) use ($allowAdmissionFeeAdjustment): ?string {
+                        if (! $allowAdmissionFeeAdjustment) {
+                            return null;
+                        }
+
+                        $configured = self::floatState($get, 'configured_admission_fee');
+                        $applied = self::floatState($get, 'admission_fee');
+
+                        if ($configured <= 0 || $applied >= $configured) {
+                            return null;
+                        }
+
+                        return __('app.help.admission_fee_configured', [
+                            'amount' => Helpers::formatCurrency($configured),
+                        ]);
+                    })
+                    ->belowLabel(
+                        Action::make('adjust_admission_fee')
+                            ->label(__('app.actions.adjust_fee'))
+                            ->link()
+                            ->color('gray')
+                            ->size(Size::Small)
+                            ->visible(fn (Get $get): bool => $allowAdmissionFeeAdjustment
+                                && self::floatState($get, 'configured_admission_fee') > 0
+                                && AdmissionFee::canAdjust(auth()->user()))
+                            ->authorize(fn (): bool => AdmissionFee::canAdjust(auth()->user()))
+                            ->modalHeading(__('app.fields.admission_fee_adjustment'))
+                            ->modalWidth(Width::Small)
+                            ->modalSubmitActionLabel(__('app.actions.save_changes'))
+                            ->fillForm(fn (Get $get): array => [
+                                'configured_admission_fee' => self::floatState($get, 'configured_admission_fee'),
+                                'admission_fee' => self::floatState($get, 'admission_fee'),
+                                'admission_fee_adjustment_reason' => self::stringState($get, 'admission_fee_adjustment_reason') ?: null,
+                            ])
+                            ->schema([
+                                Hidden::make('configured_admission_fee')
+                                    ->dehydrated(false),
+                                TextInput::make('admission_fee')
+                                    ->label(__('app.fields.admission_fee'))
+                                    ->numeric()
+                                    ->minValue(0)
+                                    ->maxValue(fn (Get $get): float => self::floatState($get, 'configured_admission_fee'))
+                                    ->prefix(Helpers::getCurrencySymbol())
+                                    ->helperText(fn (Get $get): string => __('app.help.admission_fee_configured', [
+                                        'amount' => Helpers::formatCurrency(self::floatState($get, 'configured_admission_fee')),
+                                    ]))
+                                    ->live()
+                                    ->required(),
+                                Textarea::make('admission_fee_adjustment_reason')
+                                    ->label(__('app.fields.admission_fee_adjustment_reason'))
+                                    ->placeholder(__('app.placeholders.admission_fee_adjustment_reason'))
+                                    ->rows(2)
+                                    ->maxLength(500)
+                                    ->visible(fn (Get $get): bool => self::floatState($get, 'admission_fee') < self::floatState($get, 'configured_admission_fee'))
+                                    ->required(fn (Get $get): bool => self::floatState($get, 'admission_fee') < self::floatState($get, 'configured_admission_fee')),
+                            ])
+                            ->action(function (array $data, Get $get, Set $set): void {
+                                $configured = self::floatState($get, 'configured_admission_fee');
+                                $entered = Data::float($data['admission_fee'] ?? 0);
+                                $clamped = min(max($entered, 0.0), $configured);
+                                $reason = $clamped < $configured
+                                    ? Data::nullableString($data['admission_fee_adjustment_reason'] ?? null)
+                                    : null;
+
+                                $set('admission_fee', $clamped);
+                                $set('admission_fee_adjustment_reason', $reason);
+                                self::recalculateInvoiceSummary($get, $set, admissionFee: $clamped);
+                            }),
+                    )
                     ->state(fn (Get $get): string => Helpers::formatCurrency(self::floatState($get, 'admission_fee'))),
                 TextEntry::make('summary_subtotal')
                     ->label(__('app.invoices.pdf.subtotal'))
                     ->inlineLabel()
                     ->alignEnd()
-                    ->visible(fn (Get $get): bool => self::previewBreakdown($get)->showSubtotal())
+                    ->visible(fn (Get $get): bool => self::hasSelectedPlan($get, $allowAdmissionFeeAdjustment)
+                        && self::previewBreakdown($get)->showSubtotal())
                     ->state(fn (Get $get): string => Helpers::formatCurrency(self::previewBreakdown($get)->subtotal)),
                 TextEntry::make('summary_discount')
                     ->label(fn (Get $get): string => self::previewBreakdown($get)->discountLabel())
                     ->inlineLabel()
                     ->alignEnd()
                     ->color('gray')
-                    ->visible(fn (Get $get): bool => self::previewBreakdown($get)->showDiscount())
+                    ->visible(fn (Get $get): bool => self::hasSelectedPlan($get, $allowAdmissionFeeAdjustment)
+                        && self::previewBreakdown($get)->showDiscount())
                     ->state(fn (Get $get): string => '−'.Helpers::formatCurrency(self::floatState($get, 'discount_amount'))),
                 TextEntry::make('summary_taxable_amount')
                     ->label(__('app.fields.taxable_amount'))
                     ->inlineLabel()
                     ->alignEnd()
-                    ->visible(fn (Get $get): bool => self::previewBreakdown($get)->showTaxableAmount())
+                    ->visible(fn (Get $get): bool => self::hasSelectedPlan($get, $allowAdmissionFeeAdjustment)
+                        && self::previewBreakdown($get)->showTaxableAmount())
                     ->state(fn (Get $get): string => Helpers::formatCurrency(self::previewBreakdown($get)->taxableAmount)),
                 TextEntry::make('summary_tax')
                     ->label(fn (Get $get): string => self::previewBreakdown($get)->taxLabel())
                     ->inlineLabel()
                     ->alignEnd()
-                    ->visible(fn (Get $get): bool => self::previewBreakdown($get)->showTax())
+                    ->visible(fn (Get $get): bool => self::hasSelectedPlan($get, $allowAdmissionFeeAdjustment)
+                        && self::previewBreakdown($get)->showTax())
                     ->state(fn (Get $get): string => Helpers::formatCurrency(self::floatState($get, 'tax'))),
                 TextEntry::make('summary_total_amount')
                     ->label(__('app.fields.total'))
@@ -277,12 +359,15 @@ final class SubscriptionFormSupport
                     ->alignEnd()
                     ->weight(FontWeight::SemiBold)
                     ->extraEntryWrapperAttributes(['class' => 'gymie-payment-summary-settlement'])
-                    ->state(fn (Get $get): string => Helpers::formatCurrency(self::floatState($get, 'total_amount'))),
+                    ->state(fn (Get $get): string => self::hasSelectedPlan($get, $allowAdmissionFeeAdjustment)
+                        ? Helpers::formatCurrency(self::floatState($get, 'total_amount'))
+                        : __('app.placeholders.dash')),
                 TextEntry::make('summary_paid_amount')
                     ->label(__('app.invoices.pdf.amount_paid'))
                     ->inlineLabel()
                     ->alignEnd()
-                    ->visible(fn (Get $get): bool => self::previewBreakdown($get)->showPaidAmount())
+                    ->visible(fn (Get $get): bool => self::hasSelectedPlan($get, $allowAdmissionFeeAdjustment)
+                        && self::previewBreakdown($get)->showPaidAmount())
                     ->state(fn (Get $get): string => Helpers::formatCurrency(self::previewBreakdown($get)->paidAmount)),
                 TextEntry::make('summary_due_amount')
                     ->label(__('app.fields.amount_due'))
@@ -291,11 +376,19 @@ final class SubscriptionFormSupport
                     ->weight(FontWeight::Bold)
                     ->size(TextSize::Large)
                     ->color('primary')
-                    ->helperText(fn (Get $get): ?string => self::previewBreakdown($get)->isComplimentary()
+                    ->helperText(fn (Get $get): ?string => self::hasSelectedPlan($get, $allowAdmissionFeeAdjustment)
+                        && self::previewBreakdown($get)->isComplimentary()
                         ? __('app.invoices.pdf.no_payment_required')
                         : null)
                     ->extraEntryWrapperAttributes(['class' => 'gymie-payment-summary-settlement'])
-                    ->state(fn (Get $get): string => Helpers::formatCurrency(self::floatState($get, 'due_amount'))),
+                    ->state(fn (Get $get): string => self::hasSelectedPlan($get, $allowAdmissionFeeAdjustment)
+                        ? Helpers::formatCurrency(self::floatState($get, 'due_amount'))
+                        : __('app.placeholders.dash')),
             ]);
+    }
+
+    private static function hasSelectedPlan(Get $get, bool $nestedInvoice = false): bool
+    {
+        return filled($get($nestedInvoice ? '../../plan_id' : 'plan_id'));
     }
 }

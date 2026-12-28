@@ -119,6 +119,7 @@ return [
         'prior_payment' => 'الدفعة السابقة',
         'start_by' => 'يبدا قبل',
         'due_date' => 'تاريخ الاستحقاق',
+        'invoice_due_date' => 'تاريخ استحقاق الفاتورة',
         'invoice_date' => 'تاريخ الفاتورة',
         'paid_at' => 'تاريخ الدفع',
         'refunded_at' => 'تاريخ الاسترداد',
@@ -246,6 +247,7 @@ return [
         'select_invoice' => 'اختر الفاتورة',
         'select_plan' => 'اختر الخطة',
         'select_discount' => 'اختر الخصم',
+        'no_discount' => 'بدون خصم',
         'member_code' => 'رمز للعضو',
         'date_example' => '01-01-2001',
         'date_time_example' => '01-01-2001 12:00',
@@ -361,6 +363,7 @@ return [
         'new_label' => 'جديد',
         'import' => 'استيراد',
         'export' => 'تصدير',
+        'adjust_fee' => 'تعديل الرسوم',
         'retry' => 'إعادة المحاولة',
         'approve' => 'اعتماد',
         'reject' => 'رفض',
@@ -595,6 +598,7 @@ return [
         ],
     ],
     'options' => [
+        'custom_discount' => 'خصم مخصص',
         'gender' => [
             'male' => 'ذكر',
             'female' => 'انثى',
@@ -742,6 +746,7 @@ return [
             'expiring_days' => 'حد قرب الانتهاء',
         ],
         'options' => [
+            'custom_discount' => 'خصم مخصص',
             'name_type' => [
                 'gym_name' => 'اسم النادي',
                 'gym_logo' => 'شعار النادي',

@@ -119,6 +119,7 @@ return [
         'prior_payment' => 'Paiement précédent',
         'start_by' => 'Commencer avant',
         'due_date' => 'Date d\'échéance',
+        'invoice_due_date' => 'Date d\'échéance de facture',
         'invoice_date' => 'Date de facture',
         'paid_at' => 'Payé le',
         'refunded_at' => 'Remboursé le',
@@ -246,6 +247,7 @@ return [
         'select_invoice' => 'Sélectionner une facture',
         'select_plan' => 'Sélectionner un forfait',
         'select_discount' => 'Sélectionner une remise',
+        'no_discount' => 'Aucune remise',
         'member_code' => 'Code du membre',
         'date_example' => '01-01-2001',
         'date_time_example' => '01-01-2001 12:00',
@@ -361,6 +363,7 @@ return [
         'new_label' => 'Nouveau',
         'import' => 'Importer',
         'export' => 'Exporter',
+        'adjust_fee' => 'Ajuster les frais',
         'retry' => 'Réessayer',
         'approve' => 'Approuver',
         'reject' => 'Refuser',
@@ -595,6 +598,7 @@ return [
         ],
     ],
     'options' => [
+        'custom_discount' => 'Remise personnalisée',
         'gender' => [
             'male' => 'Homme',
             'female' => 'Femme',
@@ -742,6 +746,7 @@ return [
             'expiring_days' => 'Seuil d’expiration proche',
         ],
         'options' => [
+            'custom_discount' => 'Remise personnalisée',
             'name_type' => [
                 'gym_name' => 'Nom de la salle',
                 'gym_logo' => 'Logo de la salle',

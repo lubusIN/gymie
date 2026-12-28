@@ -119,6 +119,7 @@ return [
         'prior_payment' => 'Prior payment',
         'start_by' => 'Start by',
         'due_date' => 'Due date',
+        'invoice_due_date' => 'Invoice due date',
         'invoice_date' => 'Invoice Date',
         'paid_at' => 'Paid at',
         'refunded_at' => 'Refunded at',
@@ -246,6 +247,7 @@ return [
         'select_invoice' => 'Select an invoice',
         'select_plan' => 'Select a plan',
         'select_discount' => 'Select discount',
+        'no_discount' => 'No discount',
         'member_code' => 'Code for the member',
         'date_example' => '01-01-2001',
         'date_time_example' => '01-01-2001 12:00',
@@ -361,6 +363,7 @@ return [
         'new_label' => 'New',
         'import' => 'Import',
         'export' => 'Export',
+        'adjust_fee' => 'Adjust fee',
         'retry' => 'Retry',
         'approve' => 'Approve',
         'reject' => 'Reject',
@@ -595,6 +598,7 @@ return [
         ],
     ],
     'options' => [
+        'custom_discount' => 'Custom discount',
         'gender' => [
             'male' => 'Male',
             'female' => 'Female',
@@ -742,6 +746,7 @@ return [
             'expiring_days' => 'Expiring soon threshold',
         ],
         'options' => [
+            'custom_discount' => 'Custom discount',
             'name_type' => [
                 'gym_name' => 'Gym name',
                 'gym_logo' => 'Gym logo',

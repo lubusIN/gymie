@@ -409,6 +409,7 @@ it('creates a subscription via the wide modal with reactive summary, conditional
     $component
         ->assertFormFieldIsHidden("invoices.{$invoiceKey}.discount_note")
         ->set("mountedActions.0.data.invoices.{$invoiceKey}.due_date", now()->addDays(7)->toDateString())
+        ->set("mountedActions.0.data.invoices.{$invoiceKey}.discount", 'custom')
         ->set("mountedActions.0.data.invoices.{$invoiceKey}.discount_amount", 200)
         ->assertFormFieldIsVisible("invoices.{$invoiceKey}.discount_note")
         ->set("mountedActions.0.data.invoices.{$invoiceKey}.discount_note", 'Seasonal offer')

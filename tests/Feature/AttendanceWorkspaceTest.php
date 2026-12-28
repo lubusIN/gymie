@@ -1,6 +1,8 @@
 <?php
 
+use App\Enums\MemberActivityType;
 use App\Enums\Status;
+use App\Filament\Pages\Dashboard;
 use App\Filament\Resources\Attendances\Pages\ListAttendances;
 use App\Filament\Resources\Members\Pages\ListMembers;
 use App\Filament\Resources\Members\Pages\ViewMember;
@@ -8,15 +10,18 @@ use App\Filament\Resources\Members\RelationManagers\AttendancesRelationManager;
 use App\Filament\Widgets\AttendanceOverviewWidget;
 use App\Helpers\Helpers;
 use App\Models\Attendance;
+use App\Models\Invoice;
 use App\Models\Member;
 use App\Models\StaffAttendance;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\AttendanceService;
 use App\Support\AttendanceAlreadyRecorded;
+use App\Support\Billing\Currency;
 use Database\Seeders\AttendanceSeeder;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -24,6 +29,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
@@ -171,8 +177,7 @@ it('records member visits from the attendance workspace using the server timesta
         Livewire::test(ListAttendances::class)
             ->mountAction('check_in')
             ->assertSchemaComponentDoesNotExist('checked_in_at')
-            ->assertSchemaComponentExists('checked_in_at_display')
-            ->assertSchemaComponentStateSet('checked_in_at_display', '28 Sep 2026, 01:30 PM');
+            ->assertSchemaComponentDoesNotExist('checked_in_at_display');
 
         Livewire::test(ListAttendances::class)
             ->callAction('check_in', [
@@ -341,10 +346,9 @@ it('does not show a plan column in the attendance table', function (): void {
         ->assertTableColumnDoesNotExist('subscription.plan.name');
 });
 
-it('does not expose view or edit actions in the attendance table', function (): void {
+it('does not expose a view action in the attendance table', function (): void {
     Livewire::test(ListAttendances::class)
-        ->assertTableActionDoesNotExist('view')
-        ->assertTableActionDoesNotExist('edit');
+        ->assertTableActionDoesNotExist('view');
 });
 
 it('shows attendance history on the member profile', function (): void {
@@ -461,4 +465,331 @@ it('hides attendance write actions from users without write permission', functio
     $this->actingAs(User::factory()->create()->assignRole($role));
     Livewire::test(ListAttendances::class)
         ->assertActionHidden('check_in');
+});
+
+it('corrects attendance timestamp with required reason, updates business date and subscription, and logs activity atomically', function (): void {
+    $this->travelTo('2026-10-15 12:00:00');
+
+    $originalRecorder = User::factory()->create(['name' => 'Morning Desk']);
+    $member = Member::factory()->create(['status' => Status::Active]);
+
+    $previousSub = Subscription::factory()->for($member)->create([
+        'start_date' => '2026-10-01',
+        'end_date' => '2026-10-10',
+        'status' => Status::Ongoing,
+    ]);
+    $currentSub = Subscription::factory()->for($member)->create([
+        'start_date' => '2026-10-11',
+        'end_date' => '2026-10-31',
+        'status' => Status::Ongoing,
+    ]);
+
+    $attendance = Attendance::factory()->create([
+        'member_id' => $member->id,
+        'subscription_id' => $currentSub->id,
+        'checked_in_by_id' => $originalRecorder->id,
+        'checked_in_at' => '2026-10-15 08:30:00',
+    ]);
+
+    Livewire::test(ListAttendances::class)
+        ->callTableAction('edit', $attendance, [
+            'checked_in_at' => '2026-10-08 09:15:00',
+            'reason' => '',
+        ])
+        ->assertHasTableActionErrors(['reason' => 'required'])
+        ->setTableActionData([
+            'checked_in_at' => '2026-10-08 09:15:00',
+            'reason' => 'Member arrived on 8 Oct; entered on wrong day',
+        ])
+        ->callMountedTableAction()
+        ->assertHasNoTableActionErrors();
+
+    $attendance->refresh();
+
+    expect($attendance->checked_in_at->format('Y-m-d H:i'))->toBe('2026-10-08 09:15')
+        ->and($attendance->visited_on->toDateString())->toBe('2026-10-08')
+        ->and($attendance->subscription_id)->toBe($previousSub->id)
+        ->and($attendance->checked_in_by_id)->toBe($originalRecorder->id);
+
+    $activity = Activity::query()
+        ->where('subject_type', Member::class)
+        ->where('subject_id', $member->id)
+        ->where('event', MemberActivityType::AttendanceCorrected->value)
+        ->sole();
+
+    expect($activity->causer_id)->toBe($this->user->id)
+        ->and($activity->properties['reason'])->toBe('Member arrived on 8 Oct; entered on wrong day')
+        ->and($activity->properties['old_visited_on'])->toBe('2026-10-15')
+        ->and($activity->properties['new_visited_on'])->toBe('2026-10-08');
+});
+
+it('rejects duplicate-day or invalid-subscription attendance corrections without mutating the record', function (): void {
+    $this->travelTo('2026-10-15 12:00:00');
+
+    $member = Member::factory()->create(['status' => Status::Active]);
+    $sub = Subscription::factory()->for($member)->create([
+        'start_date' => '2026-10-10',
+        'end_date' => '2026-10-31',
+        'status' => Status::Ongoing,
+    ]);
+
+    $existing = Attendance::factory()->create([
+        'member_id' => $member->id,
+        'subscription_id' => $sub->id,
+        'checked_in_at' => '2026-10-14 07:30:00',
+    ]);
+    $target = Attendance::factory()->create([
+        'member_id' => $member->id,
+        'subscription_id' => $sub->id,
+        'checked_in_at' => '2026-10-15 08:30:00',
+    ]);
+
+    // Duplicate business day
+    Livewire::test(ListAttendances::class)
+        ->callTableAction('edit', $target, [
+            'checked_in_at' => '2026-10-14 10:00:00',
+            'reason' => 'Move to Oct 14',
+        ])
+        ->assertNotified(__('app.validation.attendance_already_recorded_today'));
+
+    expect($target->fresh()->visited_on->toDateString())->toBe('2026-10-15')
+        ->and($existing->fresh()->visited_on->toDateString())->toBe('2026-10-14');
+
+    // Outside any eligible subscription
+    Livewire::test(ListAttendances::class)
+        ->callTableAction('edit', $target, [
+            'checked_in_at' => '2026-10-05 10:00:00',
+            'reason' => 'Before subscription start',
+        ])
+        ->assertNotified(__('app.validation.attendance_current_membership_required'));
+
+    expect($target->fresh()->visited_on->toDateString())->toBe('2026-10-15');
+});
+
+it('deletes attendance with required reason, logs activity, and updates member visit statistics', function (): void {
+    $this->travelTo('2026-10-15 12:00:00');
+
+    $member = Member::factory()->create(['status' => Status::Active]);
+    $sub = Subscription::factory()->for($member)->create([
+        'start_date' => '2026-10-01',
+        'end_date' => '2026-10-31',
+        'status' => Status::Ongoing,
+    ]);
+
+    $older = Attendance::factory()->create([
+        'member_id' => $member->id,
+        'subscription_id' => $sub->id,
+        'checked_in_at' => '2026-10-10 08:00:00',
+    ]);
+    $erroneous = Attendance::factory()->create([
+        'member_id' => $member->id,
+        'subscription_id' => $sub->id,
+        'checked_in_at' => '2026-10-15 09:00:00',
+    ]);
+
+    Livewire::test(ListAttendances::class)
+        ->callTableAction('delete', $erroneous, ['reason' => ''])
+        ->assertHasTableActionErrors(['reason' => 'required'])
+        ->setTableActionData(['reason' => 'Checked in wrong member'])
+        ->callMountedTableAction()
+        ->assertHasNoTableActionErrors();
+
+    expect(Attendance::query()->find($erroneous->id))->toBeNull()
+        ->and($member->attendances()->count())->toBe(1)
+        ->and($member->attendances()->max('checked_in_at'))->toBe($older->checked_in_at->format('Y-m-d H:i:s'));
+
+    $activity = Activity::query()
+        ->where('subject_type', Member::class)
+        ->where('subject_id', $member->id)
+        ->where('event', MemberActivityType::AttendanceDeleted->value)
+        ->sole();
+
+    expect($activity->causer_id)->toBe($this->user->id)
+        ->and($activity->properties['reason'])->toBe('Checked in wrong member')
+        ->and($activity->properties['visited_on'])->toBe('2026-10-15');
+
+    // Unauthorised viewer cannot see edit or delete actions
+    $viewerRole = Role::findOrCreate('attendance_readonly', 'web');
+    $viewerRole->givePermissionTo([
+        Permission::findOrCreate('ViewAny:Attendance', 'web'),
+        Permission::findOrCreate('View:Attendance', 'web'),
+    ]);
+    $this->actingAs(User::factory()->create()->assignRole($viewerRole));
+
+    Livewire::test(ListAttendances::class)
+        ->call('setPeriod', 'all')
+        ->assertTableActionHidden('edit', $older)
+        ->assertTableActionHidden('delete', $older);
+});
+
+it('displays multi-currency outstanding dues warning in both manual check-in modals without blocking active members', function (): void {
+    $this->travelTo('2026-10-15 12:00:00');
+
+    $member = Member::factory()->create(['status' => Status::Active]);
+    $sub = Subscription::factory()->for($member)->create([
+        'start_date' => '2026-10-01',
+        'end_date' => '2026-10-31',
+        'status' => Status::Ongoing,
+    ]);
+
+    $usdSub = Subscription::factory()->for($member)->create([
+        'start_date' => '2026-10-01',
+        'end_date' => '2026-10-31',
+        'status' => Status::Ongoing,
+    ]);
+    $cancelledSub = Subscription::factory()->for($member)->create([
+        'start_date' => '2026-10-01',
+        'end_date' => '2026-10-31',
+        'status' => Status::Ongoing,
+    ]);
+
+    Invoice::factory()->for($sub)->create([
+        'subscription_fee' => 1500,
+        'total_amount' => 1500,
+        'paid_amount' => 0,
+        'due_amount' => 1500,
+        'currency' => 'INR',
+        'status' => Status::Issued,
+    ]);
+    $usdInvoice = Invoice::factory()->for($usdSub)->create([
+        'subscription_fee' => 50,
+        'total_amount' => 50,
+        'paid_amount' => 0,
+        'due_amount' => 50,
+        'currency' => 'USD',
+        'status' => Status::Partial,
+    ]);
+    DB::table('invoices')->where('id', $usdInvoice->id)->update(['currency' => 'USD']);
+    // Cancelled/paid invoices must be excluded
+    Invoice::factory()->for($cancelledSub)->create([
+        'subscription_fee' => 999,
+        'total_amount' => 999,
+        'paid_amount' => 0,
+        'due_amount' => 999,
+        'currency' => 'INR',
+        'status' => Status::Cancelled,
+    ]);
+
+    $expectedBalance = Currency::format(1500, 'INR').' · '.Currency::format(50, 'USD');
+
+    Livewire::test(ListAttendances::class)
+        ->mountAction('check_in')
+        ->assertSchemaComponentDoesNotExist('checked_in_at_display')
+        ->setActionData(['member_id' => $member->id])
+        ->assertSchemaComponentExists(
+            'membership_status',
+            checkComponentUsing: fn (TextEntry $entry): bool => $entry->getState() === Status::Ongoing->getLabel(),
+        )
+        ->assertSchemaComponentExists(
+            'membership_plan',
+            checkComponentUsing: fn (TextEntry $entry): bool => $entry->getState() === $sub->plan?->name,
+        )
+        ->assertSchemaComponentExists(
+            'membership_expiry',
+            checkComponentUsing: fn (TextEntry $entry): bool => $entry->getState() === __('app.attendance.ends_on', ['date' => '31 Oct 2026']),
+        )
+        ->assertSchemaComponentExists(
+            'outstanding_dues_warning',
+            checkComponentUsing: function (TextEntry $entry) use ($expectedBalance): bool {
+                expect($entry->getState())->toBe($expectedBalance);
+
+                return true;
+            },
+        )
+        ->callMountedAction()
+        ->assertHasNoActionErrors()
+        ->assertNotified(__('app.notifications.member_checked_in'));
+
+    expect(Attendance::query()->whereBelongsTo($member)->count())->toBe(1);
+
+    // Staff without ViewAny:Invoice can still check in, but do not see financial dues
+    $deskRole = Role::findOrCreate('attendance_desk_no_finance', 'web');
+    $deskRole->givePermissionTo([
+        Permission::findOrCreate('ViewAny:Attendance', 'web'),
+        Permission::findOrCreate('Create:Attendance', 'web'),
+    ]);
+    $deskUser = User::factory()->create()->assignRole($deskRole);
+    $this->actingAs($deskUser);
+
+    $secondMember = Member::factory()->create(['status' => Status::Active]);
+    $secondSub = Subscription::factory()->for($secondMember)->create([
+        'start_date' => '2026-10-01',
+        'end_date' => '2026-10-31',
+        'status' => Status::Ongoing,
+    ]);
+    Invoice::factory()->for($secondSub)->create([
+        'subscription_fee' => 800,
+        'total_amount' => 800,
+        'paid_amount' => 0,
+        'due_amount' => 800,
+        'currency' => 'INR',
+        'status' => Status::Overdue,
+    ]);
+
+    Livewire::test(ListAttendances::class)
+        ->mountAction('check_in')
+        ->setActionData(['member_id' => $secondMember->id])
+        ->assertSchemaComponentExists(
+            'outstanding_dues_warning',
+            checkComponentUsing: fn (TextEntry $entry): bool => $entry->getContainer()->getParentComponent()?->getContainer()->getParentComponent()?->isHidden() ?? false,
+        );
+
+    // Dashboard Quick actions modal displays the warning for authorised staff
+    $this->actingAs($this->user);
+
+    $secondExpectedBalance = Currency::format(800, 'INR');
+
+    Livewire::test(Dashboard::class)
+        ->mountAction('check_in')
+        ->assertSchemaComponentDoesNotExist('checked_in_at_display')
+        ->setActionData(['member_id' => $secondMember->id])
+        ->assertSchemaComponentExists(
+            'outstanding_dues_warning',
+            checkComponentUsing: fn (TextEntry $entry): bool => $entry->isVisible()
+                && $entry->getState() === $secondExpectedBalance,
+        )
+        ->callMountedAction()
+        ->assertHasNoActionErrors();
+
+    expect(Attendance::query()->whereBelongsTo($secondMember)->count())->toBe(1);
+});
+
+it('handles stale correction and deletion requests safely without duplicate activity logs', function (): void {
+    $this->travelTo('2026-10-15 12:00:00');
+
+    $member = Member::factory()->create(['status' => Status::Active]);
+    $sub = Subscription::factory()->for($member)->create([
+        'start_date' => '2026-10-01',
+        'end_date' => '2026-10-31',
+        'status' => Status::Ongoing,
+    ]);
+    $attendance = Attendance::factory()->create([
+        'member_id' => $member->id,
+        'subscription_id' => $sub->id,
+        'checked_in_at' => '2026-10-15 08:00:00',
+    ]);
+    $staleCopy = Attendance::query()->findOrFail($attendance->id);
+
+    $service = app(AttendanceService::class);
+    $service->delete($attendance, $this->user, 'Removed first');
+
+    expect(fn () => $service->correct(
+        $staleCopy,
+        Carbon::parse('2026-10-14 09:00:00'),
+        $this->user,
+        'Stale edit after delete',
+    ))->toThrow(DomainException::class, __('app.attendance.record_unavailable'));
+
+    $service->delete($staleCopy, $this->user, 'Duplicate delete');
+
+    expect(Activity::query()
+        ->where('subject_type', Member::class)
+        ->where('subject_id', $member->id)
+        ->where('event', MemberActivityType::AttendanceDeleted->value)
+        ->count())->toBe(1)
+        ->and(Activity::query()
+            ->where('subject_type', Member::class)
+            ->where('subject_id', $member->id)
+            ->where('event', MemberActivityType::AttendanceCorrected->value)
+            ->count())->toBe(0);
 });

@@ -12,4 +12,6 @@ enum MemberActivityType: string
     case SubscriptionCreated = 'subscription_created';
     case SubscriptionRenewed = 'subscription_renewed';
     case SubscriptionStatusChanged = 'subscription_status_changed';
+    case AttendanceCorrected = 'attendance_corrected';
+    case AttendanceDeleted = 'attendance_deleted';
 }

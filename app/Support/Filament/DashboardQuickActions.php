@@ -4,6 +4,7 @@ namespace App\Support\Filament;
 
 use App\Enums\Status;
 use App\Filament\Resources\Attendances\AttendanceResource;
+use App\Filament\Resources\Attendances\Tables\AttendanceTable;
 use App\Filament\Resources\Enquiries\EnquiryResource;
 use App\Filament\Resources\Expenses\ExpenseResource;
 use App\Filament\Resources\Expenses\Schemas\ExpenseForm;
@@ -18,7 +19,6 @@ use App\Services\Invoices\InvoiceTransactionService;
 use App\Support\AppConfig;
 use App\Support\AttendanceAlreadyRecorded;
 use App\Support\Billing\PaymentMethod;
-use Carbon\CarbonImmutable;
 use DomainException;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -28,7 +28,6 @@ use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
-use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
@@ -126,15 +125,7 @@ final class DashboardQuickActions
                     ->preload()
                     ->live()
                     ->required(),
-                TextEntry::make('membership_status')
-                    ->label(__('app.fields.membership_status'))
-                    ->state(fn (Get $get): string => self::membershipSummary($get('member_id')))
-                    ->badge()
-                    ->color(fn (Get $get): string => self::membershipStatusColor($get('member_id')))
-                    ->icon('heroicon-o-ticket'),
-                TextEntry::make('checked_in_at_display')
-                    ->label(__('app.fields.checked_in_at'))
-                    ->state(fn (): string => now()->timezone(AppConfig::timezone())->format('d M Y, h:i A')),
+                ...AttendanceTable::checkInModalSections(),
             ])
             ->action(function (array $data, AttendanceService $service, Action $action): void {
                 $user = auth()->user();
@@ -339,39 +330,6 @@ final class DashboardQuickActions
     private static function memberOptionLabel(?Member $member): ?string
     {
         return $member === null ? null : "{$member->code} · {$member->name}";
-    }
-
-    private static function membershipSummary(mixed $memberId): string
-    {
-        if (! is_numeric($memberId)) {
-            return __('app.placeholders.select_member');
-        }
-
-        $subscription = Member::query()
-            ->find((int) $memberId)
-            ?->currentSubscriptionAt(CarbonImmutable::now(AppConfig::timezone()));
-
-        if ($subscription === null) {
-            return __('app.attendance.no_current_membership');
-        }
-
-        return __('app.attendance.membership_summary', [
-            'plan' => $subscription->plan?->name ?? __('app.placeholders.na'),
-            'date' => $subscription->end_date->format('d M Y'),
-        ]);
-    }
-
-    private static function membershipStatusColor(mixed $memberId): string
-    {
-        if (! is_numeric($memberId)) {
-            return 'gray';
-        }
-
-        $subscription = Member::query()
-            ->find((int) $memberId)
-            ?->currentSubscriptionAt(CarbonImmutable::now(AppConfig::timezone()));
-
-        return $subscription === null ? 'danger' : 'success';
     }
 
     /** @return array<int|string, string> */

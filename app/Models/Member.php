@@ -8,6 +8,7 @@ use App\Helpers\Helpers;
 use App\Models\Concerns\CascadesSoftDeletes;
 use App\Observers\MemberCommunicationObserver;
 use App\Support\AppConfig;
+use App\Support\Billing\Currency;
 use Carbon\CarbonInterface;
 use Database\Factories\MemberFactory;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
@@ -184,6 +185,40 @@ class Member extends Model
     public function attendances(): HasMany
     {
         return $this->hasMany(Attendance::class);
+    }
+
+    /**
+     * Format unpaid payable invoice totals grouped by invoice currency.
+     */
+    public function outstandingDuesSummary(): ?string
+    {
+        $invoices = $this->invoices()
+            ->where('invoices.due_amount', '>', 0)
+            ->whereNotIn('invoices.status', [
+                Status::Cancelled->value,
+                Status::Refund->value,
+                Status::Paid->value,
+            ])
+            ->get(['invoices.id', 'invoices.due_amount', 'invoices.currency']);
+
+        if ($invoices->isEmpty()) {
+            return null;
+        }
+
+        $totalsByCurrency = [];
+
+        foreach ($invoices as $invoice) {
+            $currency = $invoice->currencyCode();
+            $totalsByCurrency[$currency] = ($totalsByCurrency[$currency] ?? 0.0) + (float) $invoice->due_amount;
+        }
+
+        $formatted = [];
+
+        foreach ($totalsByCurrency as $currency => $total) {
+            $formatted[] = Currency::format($total, $currency);
+        }
+
+        return implode(' · ', $formatted);
     }
 
     /**

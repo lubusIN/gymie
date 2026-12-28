@@ -5,9 +5,9 @@ namespace App\Filament\Resources\Attendances\Pages;
 use App\Enums\Status;
 use App\Filament\Pages\ListRecordsWithTableTabs;
 use App\Filament\Resources\Attendances\AttendanceResource;
+use App\Filament\Resources\Attendances\Tables\AttendanceTable;
 use App\Filament\Widgets\AttendanceOverviewWidget;
 use App\Models\Member;
-use App\Models\Subscription;
 use App\Models\User;
 use App\Services\AttendanceService;
 use App\Support\AppConfig;
@@ -18,16 +18,13 @@ use chillerlan\QRCode\QRCode;
 use DomainException;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
-use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Pages\Dashboard\Concerns\HasFilters;
-use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
 use Filament\Tables\Table;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\URL;
 use RuntimeException;
 use Throwable;
@@ -41,9 +38,6 @@ class ListAttendances extends ListRecordsWithTableTabs
     use HasFilters;
 
     protected static string $resource = AttendanceResource::class;
-
-    /** @var array<string, Subscription|null> */
-    private array $selectedSubscriptions = [];
 
     public function mount(): void
     {
@@ -116,15 +110,7 @@ class ListAttendances extends ListRecordsWithTableTabs
                         ->preload()
                         ->live()
                         ->required(),
-                    TextEntry::make('membership_status')
-                        ->label(__('app.fields.membership_status'))
-                        ->state(fn (Get $get): string => $this->membershipSummary($get('member_id')))
-                        ->badge()
-                        ->color(fn (Get $get): string => $this->membershipStatusColor($get('member_id')))
-                        ->icon('heroicon-o-ticket'),
-                    TextEntry::make('checked_in_at_display')
-                        ->label(__('app.fields.checked_in_at'))
-                        ->state(fn (): string => now()->timezone(AppConfig::timezone())->format('d M Y, h:i A')),
+                    ...AttendanceTable::checkInModalSections(),
                 ])
                 ->fillForm(fn (array $arguments): array => [
                     'member_id' => $arguments['member_id'] ?? null,
@@ -199,24 +185,6 @@ class ListAttendances extends ListRecordsWithTableTabs
         return true;
     }
 
-    private function membershipSummary(mixed $memberId): string
-    {
-        if (! is_numeric($memberId)) {
-            return __('app.placeholders.select_member');
-        }
-
-        $subscription = $this->selectedSubscription($memberId);
-
-        if ($subscription === null) {
-            return __('app.attendance.no_current_membership');
-        }
-
-        return __('app.attendance.membership_summary', [
-            'plan' => $subscription->plan?->name ?? __('app.placeholders.na'),
-            'date' => $subscription->end_date->format('d M Y'),
-        ]);
-    }
-
     /**
      * Load a bounded list of active members for the manual check-in selector.
      *
@@ -254,35 +222,6 @@ class ListAttendances extends ListRecordsWithTableTabs
         return $member === null
             ? null
             : "{$member->code} · {$member->name}";
-    }
-
-    private function membershipStatusColor(mixed $memberId): string
-    {
-        if (! is_numeric($memberId)) {
-            return 'gray';
-        }
-
-        return $this->selectedSubscription($memberId) === null
-            ? 'danger'
-            : 'success';
-    }
-
-    private function selectedSubscription(mixed $memberId): ?Subscription
-    {
-        if (! is_numeric($memberId)) {
-            return null;
-        }
-
-        $date = Carbon::now(AppConfig::timezone());
-
-        $cacheKey = (int) $memberId.'|'.$date->toDateString();
-
-        if (! array_key_exists($cacheKey, $this->selectedSubscriptions)) {
-            $this->selectedSubscriptions[$cacheKey] = Member::query()
-                ->find($memberId)?->currentSubscriptionAt($date);
-        }
-
-        return $this->selectedSubscriptions[$cacheKey];
     }
 
     /**

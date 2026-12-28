@@ -8,8 +8,9 @@ use App\Models\Enquiry;
 use App\Models\Member;
 use Filament\Actions\Action;
 use Filament\Schemas\Components\Callout;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Collection;
 
 final class DuplicateContactLink
 {
@@ -26,9 +27,15 @@ final class DuplicateContactLink
         ?Model $record = null,
         ?int $sourceEnquiryId = null,
     ): array {
-        $value = trim((string) $value);
+        $normalizedValue = self::normalizeValue($field, $value);
 
-        if ($value === '' || ! in_array($field, ['email', 'contact'], true)) {
+        if ($normalizedValue === null) {
+            return [];
+        }
+
+        $user = auth()->user();
+
+        if (! $user instanceof Authenticatable) {
             return [];
         }
 
@@ -42,12 +49,8 @@ final class DuplicateContactLink
             default => null,
         };
 
-        $matches = self::memberMatches($field, $value, $ignoredMemberId, $ignoredEnquiryId)
-            ->concat(self::enquiryMatches($field, $value, $ignoredEnquiryId))
-            ->filter(fn (array $match): bool => auth()->user()?->can('view', $match['record']) ?? false)
-            ->values();
-
-        $match = $matches->first();
+        $match = self::findMemberMatch($user, $field, $normalizedValue, $ignoredMemberId, $ignoredEnquiryId)
+            ?? self::findEnquiryMatch($user, $field, $normalizedValue, $ignoredEnquiryId);
 
         if ($match === null) {
             return [];
@@ -70,19 +73,53 @@ final class DuplicateContactLink
     }
 
     /**
-     * Find matching members while excluding the record being edited or converted.
-     *
-     * @return Collection<int, array{type: string, record: Member, url: string}>
+     * Normalize an email address or phone number for duplicate comparison.
      */
-    private static function memberMatches(
+    private static function normalizeValue(string $field, ?string $value): ?string
+    {
+        $trimmed = trim((string) $value);
+
+        if ($trimmed === '') {
+            return null;
+        }
+
+        if ($field === 'email') {
+            return mb_strtolower($trimmed);
+        }
+
+        if ($field === 'contact') {
+            $normalized = str_replace([' ', '-', '(', ')'], '', $trimmed);
+
+            if ($normalized === '' || ! preg_match('/\d/', $normalized)) {
+                return null;
+            }
+
+            return $normalized;
+        }
+
+        return null;
+    }
+
+    /**
+     * Find the latest matching member when the user is authorized to view members.
+     *
+     * @return array{type: string, record: Member, url: string}|null
+     */
+    private static function findMemberMatch(
+        Authenticatable $user,
         string $field,
-        string $value,
+        string $normalizedValue,
         ?int $ignoredMemberId,
         ?int $ignoredEnquiryId,
-    ): Collection {
-        return Member::query()
-            ->select(['id', 'enquiry_id'])
-            ->where($field, $value)
+    ): ?array {
+        if (! $user->can('view', new Member)) {
+            return null;
+        }
+
+        $query = Member::query()->select(['id', 'enquiry_id']);
+        self::applyNormalizedMatch($query, $field, $normalizedValue);
+
+        $member = $query
             ->when($ignoredMemberId !== null, fn ($query) => $query->whereKeyNot($ignoredMemberId))
             ->when($ignoredEnquiryId !== null, fn ($query) => $query->where(function ($query) use ($ignoredEnquiryId): void {
                 $query
@@ -92,34 +129,73 @@ final class DuplicateContactLink
             ->latest('id')
             ->limit(5)
             ->get()
-            ->map(fn (Member $member): array => [
-                'type' => 'member',
-                'record' => $member,
-                'url' => MemberResource::getUrl('view', ['record' => $member]),
-            ]);
+            ->first(fn (Member $member): bool => $user->can('view', $member));
+
+        if ($member === null) {
+            return null;
+        }
+
+        return [
+            'type' => 'member',
+            'record' => $member,
+            'url' => MemberResource::getUrl('view', ['record' => $member]),
+        ];
     }
 
     /**
-     * Find matching enquiries while excluding the current conversion source.
+     * Find the latest matching open enquiry when the user is authorized to view enquiries.
      *
-     * @return Collection<int, array{type: string, record: Enquiry, url: string}>
+     * @return array{type: string, record: Enquiry, url: string}|null
      */
-    private static function enquiryMatches(
+    private static function findEnquiryMatch(
+        Authenticatable $user,
         string $field,
-        string $value,
+        string $normalizedValue,
         ?int $ignoredEnquiryId,
-    ): Collection {
-        return Enquiry::query()
+    ): ?array {
+        if (! $user->can('view', new Enquiry)) {
+            return null;
+        }
+
+        $query = Enquiry::query()
             ->select('id')
-            ->where($field, $value)
+            ->when($user->can('view', new Member), fn (Builder $query) => $query->whereDoesntHave('member'));
+        self::applyNormalizedMatch($query, $field, $normalizedValue);
+
+        $enquiry = $query
             ->when($ignoredEnquiryId !== null, fn ($query) => $query->whereKeyNot($ignoredEnquiryId))
             ->latest('id')
             ->limit(5)
             ->get()
-            ->map(fn (Enquiry $enquiry): array => [
-                'type' => 'enquiry',
-                'record' => $enquiry,
-                'url' => EnquiryResource::getUrl('view', ['record' => $enquiry]),
-            ]);
+            ->first(fn (Enquiry $enquiry): bool => $user->can('view', $enquiry));
+
+        if ($enquiry === null) {
+            return null;
+        }
+
+        return [
+            'type' => 'enquiry',
+            'record' => $enquiry,
+            'url' => EnquiryResource::getUrl('view', ['record' => $enquiry]),
+        ];
+    }
+
+    /**
+     * Apply normalized email or phone matching to the query.
+     *
+     * @param  Builder<Member|Enquiry>  $query
+     */
+    private static function applyNormalizedMatch(Builder $query, string $field, string $normalizedValue): void
+    {
+        if ($field === 'email') {
+            $query->whereRaw('LOWER(TRIM(email)) = ?', [$normalizedValue]);
+
+            return;
+        }
+
+        $query->whereRaw(
+            "REPLACE(REPLACE(REPLACE(REPLACE(contact, ' ', ''), '-', ''), '(', ''), ')', '') = ?",
+            [$normalizedValue],
+        );
     }
 }

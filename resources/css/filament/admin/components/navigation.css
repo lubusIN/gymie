@@ -97,6 +97,26 @@
 }
 
 @media (min-width: 64rem) {
+    .fi-body {
+        --gymie-sidebar-offset: var(--sidebar-width, 13.25rem);
+    }
+
+    .fi-body-has-sidebar-collapsible-on-desktop:not(:has(.fi-sidebar-open)) {
+        --gymie-sidebar-offset: var(--sidebar-collapsed-width, 4.5rem);
+
+        & .fi-topbar-start {
+            @apply lg:w-[calc(var(--sidebar-collapsed-width,4.5rem)-1rem)];
+        }
+    }
+
+    .fi-body-has-sidebar-fully-collapsible-on-desktop:not(:has(.fi-sidebar-open)) {
+        --gymie-sidebar-offset: 0px;
+
+        & .fi-topbar-start {
+            @apply lg:w-auto;
+        }
+    }
+
     .fi-body:not(.fi-body-has-top-navigation) .fi-topbar {
         @apply relative shadow-none ring-0;
 

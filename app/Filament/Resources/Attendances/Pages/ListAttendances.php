@@ -51,6 +51,7 @@ class ListAttendances extends ListRecordsWithTableTabs
         return view('filament.pages.date-range-header', [
             'page' => $this,
             'dateRangeForm' => $this->dateRangeForm,
+            'twoRowMobileHeader' => true,
         ]);
     }
 

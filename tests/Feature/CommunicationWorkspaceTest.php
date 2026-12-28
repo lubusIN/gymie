@@ -615,8 +615,13 @@ it('flags only deliveries queued for more than 60 minutes as stale and clears on
 
     expect($staleStatusHtml)
         ->toContain($warning)
+        ->toContain('inline-flex items-center gap-2 whitespace-nowrap')
+        ->toContain('fi-badge fi-size-sm')
+        ->toContain('fi-icon fi-size-sm')
         ->toContain('<svg')
+        ->not->toContain('<button')
         ->and($freshStatusHtml)
+        ->toContain('fi-badge fi-size-sm')
         ->not->toContain($warning)
         ->not->toContain('<svg');
 

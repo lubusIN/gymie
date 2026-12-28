@@ -14,6 +14,7 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\ViewAction;
 use Filament\Notifications\Notification;
 use Filament\Support\Enums\Alignment;
+use Filament\Support\Enums\IconSize;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -50,7 +51,7 @@ class CommunicationDeliveriesTable
                     ->label(__('app.fields.status'))
                     ->state(function (CommunicationDelivery $record): HtmlString {
                         $badge = Blade::render(
-                            '<x-filament::badge :color="$color">{{ $label }}</x-filament::badge>',
+                            '<x-filament::badge size="sm" :color="$color">{{ $label }}</x-filament::badge>',
                             [
                                 'color' => $record->status->getColor(),
                                 'label' => $record->status->getLabel(),
@@ -63,15 +64,16 @@ class CommunicationDeliveriesTable
 
                         $warning = __('app.communication.stale_queued_warning');
                         $icon = Blade::render(
-                            '<x-filament::icon icon="heroicon-o-exclamation-triangle" class="size-4" />',
+                            '<x-filament::icon icon="heroicon-o-exclamation-triangle" :size="$size" />',
+                            ['size' => IconSize::Small],
                         );
 
                         return new HtmlString(
-                            '<span class="inline-flex items-center gap-1.5">'
+                            '<span class="inline-flex items-center gap-2 whitespace-nowrap align-middle">'
                                 .$badge
-                                .'<button type="button" x-data x-on:click.stop x-tooltip.raw="'.e($warning).'" aria-label="'.e($warning).'" title="'.e($warning).'" class="inline-flex items-center rounded text-warning-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-warning-500 dark:text-warning-400">'
+                                .'<span role="img" tabindex="0" x-data x-on:click.stop x-tooltip.raw="'.e($warning).'" aria-label="'.e($warning).'" title="'.e($warning).'" class="inline-flex shrink-0 items-center justify-center rounded text-warning-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-warning-500 dark:text-warning-400">'
                                 .$icon
-                                .'</button>'
+                                .'</span>'
                             .'</span>',
                         );
                     }),

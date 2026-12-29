@@ -5,9 +5,11 @@ namespace App\Filament\Widgets\Analytics;
 use App\Filament\Resources\Subscriptions\Schemas\SubscriptionRenewalForm;
 use App\Filament\Resources\Subscriptions\SubscriptionResource;
 use App\Helpers\Helpers;
+use App\Models\Member;
 use App\Models\Subscription;
 use App\Services\Subscriptions\SubscriptionRenewalService;
 use App\Support\AppConfig;
+use App\Support\Filament\AuthorizesFinancialWidget;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -26,9 +28,19 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class ExpiringSoonSubscriptionsTableWidget extends TableWidget
 {
+    use AuthorizesFinancialWidget;
+
     protected static ?int $sort = -39;
 
     protected static ?string $heading = null;
+
+    protected static function financialModels(): array
+    {
+        return [
+            Subscription::class,
+            Member::class,
+        ];
+    }
 
     /**
      * @var int | string | array<string, int | null>

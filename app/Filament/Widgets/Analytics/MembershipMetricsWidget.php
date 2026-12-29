@@ -5,8 +5,11 @@ namespace App\Filament\Widgets\Analytics;
 use App\Enums\Status;
 use App\Filament\Resources\Members\MemberResource;
 use App\Filament\Resources\Subscriptions\SubscriptionResource;
+use App\Models\Member;
+use App\Models\Subscription;
 use App\Services\Analytics\AnalyticsService;
 use App\Support\Analytics\AnalyticsDateRange;
+use App\Support\Filament\AuthorizesFinancialWidget;
 use App\Support\Filament\MetricTrend;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget;
@@ -17,6 +20,7 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
  */
 class MembershipMetricsWidget extends StatsOverviewWidget
 {
+    use AuthorizesFinancialWidget;
     use InteractsWithPageFilters;
 
     protected static ?int $sort = -41;
@@ -27,6 +31,14 @@ class MembershipMetricsWidget extends StatsOverviewWidget
      * @var int | array<string, ?int> | null
      */
     protected int|array|null $columns = 4;
+
+    protected static function financialModels(): array
+    {
+        return [
+            Member::class,
+            Subscription::class,
+        ];
+    }
 
     /**
      * @return array<int, Stat>

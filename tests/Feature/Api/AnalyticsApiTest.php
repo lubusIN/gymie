@@ -11,7 +11,7 @@ uses(RefreshDatabase::class);
 it('returns analytics payloads', function (): void {
     app(PermissionRegistrar::class)->forgetCachedPermissions();
     $user = User::factory()->create();
-    foreach (['ViewAny:Analytics', 'ViewAny:Invoice', 'ViewAny:Expense'] as $permission) {
+    foreach (['ViewAny:Analytics', 'ViewAny:Invoice', 'ViewAny:Expense', 'ViewAny:Member', 'ViewAny:Subscription'] as $permission) {
         $user->givePermissionTo(Permission::findOrCreate($permission, 'web'));
     }
     Sanctum::actingAs($user);
@@ -50,4 +50,14 @@ it('does not expose financial analytics through the analytics permission alone',
     Sanctum::actingAs($user);
 
     $this->getJson("/api/v1/analytics/{$endpoint}")->assertForbidden();
-})->with(['financial', 'cashflow-trend', 'expense-categories', 'top-plans', 'recent-transactions']);
+})->with(['financial', 'membership', 'cashflow-trend', 'expense-categories', 'top-plans', 'recent-transactions']);
+
+it('requires both member and subscription view permissions for membership analytics', function (string $grantedPermission): void {
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+    $user = User::factory()->create();
+    $user->givePermissionTo(Permission::findOrCreate('ViewAny:Analytics', 'web'));
+    $user->givePermissionTo(Permission::findOrCreate($grantedPermission, 'web'));
+    Sanctum::actingAs($user);
+
+    $this->getJson('/api/v1/analytics/membership')->assertForbidden();
+})->with(['ViewAny:Member', 'ViewAny:Subscription']);

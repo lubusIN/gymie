@@ -2,19 +2,21 @@
 
 namespace App\Policies;
 
-use Illuminate\Foundation\Auth\User as AuthUser;
+use App\Models\User;
+use App\Support\RoleAssignmentGuard;
 use Illuminate\Auth\Access\HandlesAuthorization;
+use Illuminate\Foundation\Auth\User as AuthUser;
 
 class UserPolicy
 {
     use HandlesAuthorization;
-    
+
     public function viewAny(AuthUser $authUser): bool
     {
         return $authUser->can('ViewAny:User');
     }
 
-    public function view(AuthUser $authUser): bool
+    public function view(AuthUser $authUser, User $user): bool
     {
         return $authUser->can('View:User');
     }
@@ -24,24 +26,24 @@ class UserPolicy
         return $authUser->can('Create:User');
     }
 
-    public function update(AuthUser $authUser): bool
+    public function update(AuthUser $authUser, User $user): bool
     {
-        return $authUser->can('Update:User');
+        return $authUser->can('Update:User') && $this->canManageTargetUser($authUser, $user);
     }
 
-    public function delete(AuthUser $authUser): bool
+    public function delete(AuthUser $authUser, User $user): bool
     {
-        return $authUser->can('Delete:User');
+        return $authUser->can('Delete:User') && $this->canManageTargetUser($authUser, $user);
     }
 
-    public function restore(AuthUser $authUser): bool
+    public function restore(AuthUser $authUser, User $user): bool
     {
-        return $authUser->can('Restore:User');
+        return $authUser->can('Restore:User') && $this->canManageTargetUser($authUser, $user);
     }
 
-    public function forceDelete(AuthUser $authUser): bool
+    public function forceDelete(AuthUser $authUser, User $user): bool
     {
-        return $authUser->can('ForceDelete:User');
+        return $authUser->can('ForceDelete:User') && $this->canManageTargetUser($authUser, $user);
     }
 
     public function forceDeleteAny(AuthUser $authUser): bool
@@ -54,9 +56,9 @@ class UserPolicy
         return $authUser->can('RestoreAny:User');
     }
 
-    public function replicate(AuthUser $authUser): bool
+    public function replicate(AuthUser $authUser, User $user): bool
     {
-        return $authUser->can('Replicate:User');
+        return $authUser->can('Replicate:User') && $this->canManageTargetUser($authUser, $user);
     }
 
     public function reorder(AuthUser $authUser): bool
@@ -64,4 +66,8 @@ class UserPolicy
         return $authUser->can('Reorder:User');
     }
 
+    private function canManageTargetUser(AuthUser $authUser, User $user): bool
+    {
+        return ! RoleAssignmentGuard::isSuperAdmin($user) || RoleAssignmentGuard::isSuperAdmin($authUser);
+    }
 }

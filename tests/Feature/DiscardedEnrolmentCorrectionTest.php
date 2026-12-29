@@ -119,6 +119,8 @@ it('allows expiring upcoming subscriptions only after invoice cancellation witho
     $this->patchJson("/api/v1/subscriptions/{$upcoming->id}", ['status' => Status::Expired->value])
         ->assertForbidden();
 
+    $this->actingAs($this->admin);
+
     Livewire::test(ListSubscriptions::class)
         ->assertTableActionVisible('mark_expired', $upcoming)
         ->callTableAction('mark_expired', $upcoming)

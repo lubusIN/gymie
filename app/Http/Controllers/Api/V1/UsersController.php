@@ -7,11 +7,10 @@ use App\Http\Requests\Api\V1\UserUpdateRequest;
 use App\Http\Resources\V1\UserResource;
 use App\Models\User;
 use App\Services\Api\QueryFilters;
+use App\Support\RoleAssignmentGuard;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-use Illuminate\Validation\ValidationException;
-use Spatie\Permission\Models\Role;
 
 /**
  * Users CRUD endpoints.
@@ -105,6 +104,11 @@ class UsersController extends ApiController
             $this->requirePermission($request, 'Update:User');
         }
 
+        abort_if(
+            RoleAssignmentGuard::isSuperAdmin($user) && ! RoleAssignmentGuard::isSuperAdmin($request->user()),
+            403,
+        );
+
         $data = $request->validated();
 
         if ($isSelf && ! $canUpdateUsers) {
@@ -145,6 +149,11 @@ class UsersController extends ApiController
      */
     public function destroy(Request $request, User $user): JsonResponse
     {
+        abort_if(
+            RoleAssignmentGuard::isSuperAdmin($user) && ! RoleAssignmentGuard::isSuperAdmin($request->user()),
+            403,
+        );
+
         return $this->deleteModel($request, 'Delete:User', $user);
     }
 
@@ -153,6 +162,12 @@ class UsersController extends ApiController
      */
     public function restore(Request $request, int $user): UserResource
     {
+        $target = User::withTrashed()->findOrFail($user);
+        abort_if(
+            RoleAssignmentGuard::isSuperAdmin($target) && ! RoleAssignmentGuard::isSuperAdmin($request->user()),
+            403,
+        );
+
         $record = $this->restoreSoftDeleted($request, 'RestoreAny:User', User::class, $user);
         $record->load('roles');
 
@@ -164,6 +179,12 @@ class UsersController extends ApiController
      */
     public function forceDelete(Request $request, int $user): JsonResponse
     {
+        $target = User::withTrashed()->findOrFail($user);
+        abort_if(
+            RoleAssignmentGuard::isSuperAdmin($target) && ! RoleAssignmentGuard::isSuperAdmin($request->user()),
+            403,
+        );
+
         $this->forceDeleteSoftDeleted($request, 'ForceDeleteAny:User', User::class, $user);
 
         return $this->noContent();
@@ -176,13 +197,7 @@ class UsersController extends ApiController
      */
     private function validateAssignableRoles(Request $request, array $roleIds): void
     {
-        $superAdminRoleId = Role::whereName('super_admin')->first()?->id;
-
-        if (! $request->user()->hasRole('super_admin') && in_array($superAdminRoleId, $roleIds)) {
-            throw ValidationException::withMessages([
-                'role_ids' => ['You cannot assign the super_admin role.'],
-            ]);
-        }
+        RoleAssignmentGuard::validateAssignableRoles($request->user(), $roleIds);
     }
 
     /**
@@ -195,17 +210,7 @@ class UsersController extends ApiController
         }
 
         $this->requirePermission($request, 'Update:Role');
-        $this->validateAssignableRoles($request, $roleIds);
-
-        $actorRoles = $request->user()->roles->pluck('id')->toArray();
-        $allowedRoleIds = array_intersect($roleIds, $actorRoles);
-
-        // Super admins can assign any role they request
-        if ($request->user()->hasRole('super_admin')) {
-            $allowedRoleIds = $roleIds;
-        }
-
-        $roles = Role::query()->whereIn('id', $allowedRoleIds)->get();
-        $user->syncRoles($roles);
+        $allowedRoleIds = RoleAssignmentGuard::resolveSyncableRoleIds($request->user(), $roleIds);
+        $user->syncRoles($allowedRoleIds);
     }
 }

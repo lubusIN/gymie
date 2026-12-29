@@ -10,7 +10,12 @@ use App\Filament\Widgets\Analytics\MembershipOverviewSubscriptionsTableWidget;
 use App\Filament\Widgets\Analytics\RecentTransactionsTableWidget;
 use App\Filament\Widgets\Analytics\TopMembershipPlansWidget;
 use App\Filament\Widgets\AttendanceOverviewWidget;
+use App\Models\User;
 use Filament\Schemas\Components\Livewire;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Role;
+
+uses(RefreshDatabase::class);
 
 /**
  * Collect Livewire component class names from a schema component tree.
@@ -71,6 +76,9 @@ it('renders the dashboard grid as 10 columns on md', function (): void {
 });
 
 it('includes membership overview on the dashboard', function (): void {
+    Role::findOrCreate('super_admin', 'web');
+    $this->actingAs(User::factory()->create()->assignRole('super_admin'));
+
     $dashboard = new Dashboard;
 
     $widgetsComponent = $dashboard->getWidgetsContentComponent();

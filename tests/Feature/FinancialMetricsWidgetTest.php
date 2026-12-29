@@ -34,6 +34,8 @@ beforeEach(function (): void {
     $owner->givePermissionTo(
         Permission::findOrCreate('ViewAny:Invoice', 'web'),
         Permission::findOrCreate('ViewAny:Expense', 'web'),
+        Permission::findOrCreate('ViewAny:Member', 'web'),
+        Permission::findOrCreate('ViewAny:Subscription', 'web'),
     );
     $this->actingAs(User::factory()->create()->assignRole($owner));
 });

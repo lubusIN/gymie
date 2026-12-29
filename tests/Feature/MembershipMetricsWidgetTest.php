@@ -5,11 +5,18 @@ use App\Helpers\Helpers;
 use App\Models\Member;
 use App\Models\Plan;
 use App\Models\Subscription;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
 
 uses(RefreshDatabase::class);
+
+beforeEach(function (): void {
+    Role::findOrCreate('super_admin', 'web');
+    $this->actingAs(User::factory()->create()->assignRole('super_admin'));
+});
 
 afterEach(function (): void {
     Helpers::setTestSettingsOverride(null);

@@ -6,6 +6,8 @@ use App\Http\Resources\V1\InvoiceTransactionResource;
 use App\Models\Expense;
 use App\Models\Invoice;
 use App\Models\InvoiceTransaction;
+use App\Models\Member;
+use App\Models\Subscription;
 use App\Services\Analytics\AnalyticsService;
 use App\Support\Analytics\AnalyticsDateRange;
 use Illuminate\Http\JsonResponse;
@@ -49,6 +51,8 @@ class AnalyticsController extends ApiController
     public function membership(Request $request): JsonResponse
     {
         $this->requirePermission($request, 'ViewAny:Analytics');
+        Gate::authorize('viewAny', Member::class);
+        Gate::authorize('viewAny', Subscription::class);
 
         $range = $this->dateRange($request);
         $metrics = $this->analyticsService->membershipMetrics($range);

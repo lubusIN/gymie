@@ -21,6 +21,7 @@ final class StatusAction
 
         return Action::make($name)
             ->icon($icon)
+            ->authorize('update')
             ->requiresConfirmation()
             ->modalIcon(null);
     }

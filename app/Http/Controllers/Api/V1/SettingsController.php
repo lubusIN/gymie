@@ -14,7 +14,10 @@ use Illuminate\Http\Request;
  */
 class SettingsController extends ApiController
 {
-    public function __construct(private readonly SettingsRepository $settingsRepository) {}
+    public function __construct(
+        private readonly SettingsRepository $settingsRepository,
+        private readonly SettingsUpdater $settingsUpdater,
+    ) {}
 
     /**
      * Get the persisted settings JSON.
@@ -70,7 +73,7 @@ class SettingsController extends ApiController
             return $merged;
         };
 
-        $updated = app(SettingsUpdater::class)->update($merge, $this->settingsRepository);
+        $updated = $this->settingsUpdater->update($merge, $this->settingsRepository);
 
         return response()->json([
             'data' => $updated,
